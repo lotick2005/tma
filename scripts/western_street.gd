@@ -8,6 +8,7 @@ extends Node3D
 signal level_finished
 
 const D := preload("res://data/level_1_western_street.gd")
+const P := preload("res://data/props.gd")
 ## Насколько низ построек уходит под мостовую, м: чтобы на уклоне не было щелей.
 const SINK := 0.3
 ## Тонкие жерди лесов не режем на ячейки по 1 м: текстура на них почти не плывёт.
@@ -54,6 +55,8 @@ var _day_sounds: Array[SoundEmitter] = []
 var _dark_sounds: Array[SoundEmitter] = []
 ## Герой в доме с подвалом, куда сложили мёртвых (звучит слой dark_ambience).
 var _in_cellar := false
+## Святой у выхода из подвала: 0 — ещё не было, 1 — ждёт снаружи, 2 — было (DEAD_CELLAR.watcher).
+var _cellar_watch := 0
 ## Стелс (этап 5): предметы с физикой, святые, первый святой и его катсцена.
 var _phys: PhysProps
 var _saints: Array[Saint] = []
@@ -71,6 +74,14 @@ var _notes_ui: NotesUI
 var _hints: Hints
 ## Сколько секунд пекся навмеш (для отчёта / отладки).
 var nav_bake_ms := 0
+## Расстановщик предметов и тел (полировка демо 6).
+var _placer: PropPlacer
+var _corpses: CorpsePlacer
+## Головы тел по id (CORPSES, опция id).
+var _body_heads := {}
+## Предметы с физикой и записки — места посчитаны расстановщиком при сборке: [вид, точка, поворот (, внутри)].
+var _phys_spawns: Array = []
+var _note_spots: Array = []
 
 @onready var _player: Player = $Player
 @onready var _geometry: Node3D = $Geometry
@@ -91,16 +102,7 @@ func _ready() -> void:
 	_quarter = QuarterBuilder.new(_b, _m, q, D.QUARTER_MAP, D.TERRACES,
 		WorldCoords.point(D.QUARTER.x, D.QUARTER.y), _plaza_y, _wall_top)
 	_quarter.build()
-	# Предметы квартала у площади, которых днём ещё нет, — в отдельный узел «после тьмы»
-	var split := _split_aftermath(D.PROPS + _trail_props(), D.WALL_PROPS)
-	var props := QuarterProps.new(_quarter, _b, D.PROP_DENSITY, _glows)
-	props.build(D.ROOMS, split.props, split.walls)
-	_b.local = true
-	for e in D.PLAZA_PROPS:
-		props.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
-	_b.local = false
-	_build_aftermath(props, split)
-	_build_dead_cellar()
+	# Сначала вся геометрия, потом предметы: расстановщик опускает их лучом на то, что уже построено
 	_build_ground()
 	_build_temple_mount()
 	_build_royal_stoa()
@@ -110,6 +112,7 @@ func _ready() -> void:
 	_build_construction()
 	_build_antonia()
 	_build_bounds()
+	_build_props()
 	_build_lights()
 	# Запечённый свет (Свет 1): тёплые пятна у огоньков в нишах и жаровен
 	_b.warm_spots = _glows.light_spots()
@@ -156,6 +159,98 @@ func _split_aftermath(props_list: Array, walls_list: Array) -> Dictionary:
 	return out
 
 
+## Все предметы и тела уровня — через расстановщик (PropPlacer, CorpsePlacer; реестр data/props.gd).
+## Что в рядах от INTRO.aftermath_from_row (видно с площади) и следы тьмы на площади — в узел «после тьмы».
+func _build_props() -> void:
+	var t0 := Time.get_ticks_msec()
+	_placer = PropPlacer.new(_b.place_world(), _quarter, _b, _glows, int(D.PROP_DENSITY.get("seed", 7)))
+	_placer.route_points = _route_points()
+	var split := _split_aftermath(D.PROPS + _trail_props(), D.WALL_PROPS)
+	var props := QuarterProps.new(_quarter, _placer, D.PROP_DENSITY)
+	props.build(D.ROOMS, split.props, split.walls)
+	_b.local = true
+	# Предметы с физикой: место и высоту считает расстановщик, тела RigidBody3D появятся со стелсом
+	for e in D.PHYS_PROPS:
+		var off := Vector3(e[4] if e.size() > 4 else 0.0, 0.0, e[5] if e.size() > 5 else 0.0)
+		_placer.place(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]), {"phys": true})
+	_phys_spawns = _placer.phys_spawns
+	# Записки: на полу или поверх того, что лежит (подстилка в подвале)
+	for e in D.NOTES:
+		var opts: Dictionary = e[e.size() - 1] if e[e.size() - 1] is Dictionary else {}
+		var p := cell_point(e[1], e[2]) + Vector3(e[4] if e.size() > 4 and not e[4] is Dictionary else 0.0, 0.0,
+			e[5] if e.size() > 5 and not e[5] is Dictionary else 0.0)
+		p.y = _placer.rest_height(p, -0.35 if opts.get("below", false) else 1.2)
+		_note_spots.append([e[0], p, deg_to_rad(e[3]), _quarter.cell(e[1], e[2]) in QuarterBuilder.INDOOR])
+	for e in _quarter.barricades:
+		_placer.place_set("barricade", e[0], e[1], {"indoor": true})
+	for e in D.PLAZA_PROPS:
+		_placer.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
+	_corpses = CorpsePlacer.new(_placer)
+	for e in D.CORPSES:
+		if e[3] < D.INTRO.aftermath_from_row:
+			_place_corpse(e)
+	_build_dead_cellar()
+	_b.local = false
+	_build_aftermath(props, split)
+	_corpses.free_models()
+	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
+	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
+		print(_placer.report("уровень 1"))
+		print("Тела на виду: %d (не считая груды)\n  %s" % [_corpses.visible_count, "\n  ".join(_corpses.lines)])
+
+
+## Точки маршрутов святых: рядом с ними ничего не ставится (PropPlacer.ROUTE_CLEAR).
+func _route_points() -> Array:
+	var out := []
+	for e in D.SAINTS:
+		out.append(cell_point(e[1], e[2]))
+		for c: Vector2i in e[5]:
+			out.append(cell_point(c.x, c.y))
+	var fs: Dictionary = D.FIRST_SAINT
+	for c: Vector2i in fs.patrol + fs.leaves_to:
+		out.append(cell_point(c.x, c.y))
+	return out
+
+
+## Тело из CORPSES: [модель, как погиб или поза, колонка, ряд, голова °, (сдвиг x, z), {опции}].
+func _place_corpse(e: Array) -> void:
+	var opts: Dictionary = {}
+	var nums := []
+	for i in range(4, e.size()):
+		if e[i] is Dictionary:
+			opts = e[i]
+		else:
+			nums.append(e[i])
+	var spec := opts.duplicate()
+	spec.model = e[0]
+	if P.POSES.has(e[1]):
+		spec.pose = e[1]
+	else:
+		spec.death = e[1]
+	spec.at = cell_point(e[2], e[3]) + Vector3(float(nums[1]) if nums.size() > 1 else 0.0, 0.0,
+		float(nums[2]) if nums.size() > 2 else 0.0)
+	spec.head = NAN if nums.is_empty() or nums[0] == null else deg_to_rad(float(nums[0]))
+	if opts.has("side"):
+		var d: Vector2i = QuarterProps.SIDES[opts.side]
+		spec.side = Vector3(d.x, 0.0, d.y)
+	var res: Dictionary = _corpses.place_body(spec)
+	if res.is_empty():
+		return
+	var story: Dictionary = opts.get("story", {})
+	if story.get("cover", false):
+		# Полотно по телу: у меша полотна бугор головы — на 1,5 м по −Z от его точки, ступни выходят к +Z
+		var to: Vector3 = res.head - (res.xf as Transform3D).origin
+		to.y = 0.0
+		var at: Vector3 = res.head - to.normalized() * 1.4
+		var g := _placer.world.floor_at(at, 0.6)
+		at.y = (res.xf as Transform3D).origin.y if is_nan(g) else g
+		# Полотно выше, чем сшито (×1,4 по высоте): тело-модель толще той фигуры, по которой оно делалось
+		var cxf := Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.z)).scaled(Vector3(1.05, 1.4, 1.0)), at)
+		_placer.emit("cover_cloth", cxf, false)
+	if opts.has("id"):
+		_body_heads[opts.id] = res.head
+
+
 ## Узел «после тьмы»: свой строитель (пакеты, коллизия) и свои огоньки; спрятан, пока вступление не прошло.
 func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 	_aftermath = Node3D.new()
@@ -167,19 +262,24 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 	props.set_builder(_after_b, _after_glows)
 	props.place_list(split.after_props, split.after_walls)
 	_after_b.local = true
+	for e in D.CORPSES:
+		if e[3] >= D.INTRO.aftermath_from_row:
+			_place_corpse(e)
 	for e in D.PLAZA_AFTERMATH:
-		props.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
+		_placer.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
 	# На местах людей толпы — брошенное и растоптанное (сами люди убежали или их унесли)
 	for e in D.INTRO.crowd:
 		if e[5] != "":
-			props.place(e[5], map_point(Vector2(e[0], e[1])), deg_to_rad(e[2]))
-	# Затоптанные лежат там, где упали в панике
+			_placer.place(e[5], map_point(Vector2(e[0], e[1])), deg_to_rad(e[2]))
+	# Затоптанные лежат там, где упали в панике: последний кадр той же анимации падения, точка — конец root motion
 	for f: Dictionary in Intro.falls(D.INTRO, self):
-		props.place(f.kind, f.at, f.yaw)
+		var k: Array = Corpses.KINDS[f.kind]
+		_corpses.place_body({"model": k[0], "anim": k[1] + "@999", "at": f.at, "yaw": f.yaw, "origin_root": true,
+			"fixed": true, "pose": "prone", "story": {"pool": "body"}, "label": "затоптан на площади (%s)" % f.anim})
 	# То, что опрокинули: лоток на боку, кувшин вдребезги
 	for e in D.INTRO.day_props:
 		var yaw := deg_to_rad(e[4])
-		props.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw)
+		_placer.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw, {"force": true})
 	_after_b.local = false
 	props.set_builder(_b, _glows)
 	_after_b.commit()
@@ -229,25 +329,21 @@ func _trail_props() -> Array:
 	return out
 
 
-## Подвал, куда сложили мёртвых (DEAD_CELLAR): тела свалены грудой друг на друга — три слоя (5 + 4 + 3 тела), каждое на
-## своём месте и под своим углом (DEAD_CELLAR.heap.bodies), верхние лежат неровно (наклон). По видам — MultiMesh.
+## Подвал, куда сложили мёртвых (DEAD_CELLAR): тела свалены грудой — кладутся по очереди снизу вверх, каждое на пол
+## или на нижние (CorpsePlacer, heap), поза — из DEATHS.heap, у соседних разная.
 func _build_dead_cellar() -> void:
 	var heap: Dictionary = D.DEAD_CELLAR.heap
 	var center: Vector2 = heap.center
 	var floor_y: float = _quarter.ground[floori(center.y)] - D.QUARTER.basement_depth
-	_b.layer = LevelBuilder.INTERIOR_LAYER
+	var i := 0
 	for e: Array in heap.bodies:
-		var kind: String = e[0]
-		var basis := Basis(Vector3.UP, deg_to_rad(float(e[3]))) \
-			* Basis(Vector3.RIGHT, deg_to_rad(float(e[5]))) * Basis(Vector3.BACK, deg_to_rad(float(e[6])))
-		var xf := Transform3D(basis, Vector3(_quarter.x0 + center.x + float(e[1]), floor_y + float(e[4]),
-			_quarter.z0 + center.y + float(e[2])))
-		PropRegistry.add(kind, xf)
-		_b.add_instance(Corpses.mesh(kind), xf, Corpses.material(kind))
-		# Тени-пятна — только под нижним слоем груды (на полу)
-		if float(e[4]) < 0.15:
-			_b.blobs.add(xf, Corpses.mesh(kind).get_aabb(), 0.8)
-	_b.layer = 1
+		var spec := {"model": e[0], "death": "heap", "heap": true, "fixed": true, "indoor": true, "vary": i * 3,
+			"at": Vector3(_quarter.x0 + center.x + float(e[2]), floor_y, _quarter.z0 + center.y + float(e[3])),
+			"head": deg_to_rad(float(e[4])), "label": "в груде %d" % (i + 1)}
+		if e[1] != null:
+			spec.dye = e[1]
+		_corpses.place_body(spec)
+		i += 1
 
 
 ## В подвале с мёртвыми и на лестнице к нему — тёмный гул поверх фона тьмы (плавно).
@@ -259,7 +355,7 @@ func _process(_delta: float) -> void:
 		_check_peek_hint()
 		if not _pending_checkpoint.is_empty() and not _control_busy():
 			var c := _pending_checkpoint
-			_set_checkpoint(c[0], c[1], c[2])
+			_set_checkpoint(c[0], c[1], c[2], c[3])
 	var z: Array = D.DEAD_CELLAR.zone
 	var c := floori(_player.global_position.x - _quarter.x0)
 	var r := floori(_player.global_position.z - _quarter.z0)
@@ -271,6 +367,34 @@ func _process(_delta: float) -> void:
 		AudioManager.set_layer("cellar", "dark_ambience", D.DEAD_CELLAR.fade_in)
 	else:
 		AudioManager.clear_layer("cellar", D.DEAD_CELLAR.fade_out)
+	_cellar_watcher(inside)
+
+
+## Святой у выхода из подвала (полировка демо 6, DEAD_CELLAR.watcher) — один раз: пока герой в доме, первый святой
+## (если бродит спокойно) встаёт в 4–5 м от двери лицом к ней; герой вышел — он смотрит look с и уходит по своему
+## маршруту (FIRST_SAINT.patrol мимо подвала больше не проходит). Раньше маршрут шёл мимо самой двери, и святой
+## оказывался вплотную при каждом выходе.
+func _cellar_watcher(inside: bool) -> void:
+	var w: Dictionary = D.DEAD_CELLAR.watcher
+	var fs: Saint = _first_saint
+	if fs == null or not _first_scene:
+		return
+	if inside and _cellar_watch == 0:
+		if fs.state != Saint.State.WANDER and fs.state != Saint.State.PRAY:
+			return
+		var at := cell_point(w.cell.x, w.cell.y)
+		var door := cell_point(w.door.x, w.door.y)
+		var to := door - at
+		fs.setup(at, atan2(-to.x, -to.z), [], Saint.State.PRAY)
+		_cellar_watch = 1
+	elif not inside and _cellar_watch == 1:
+		_cellar_watch = 2
+		await get_tree().create_timer(float(w.look)).timeout
+		if fs.state == Saint.State.PRAY:
+			var pts := []
+			for c: Vector2i in D.FIRST_SAINT.patrol:
+				pts.append(cell_point(c.x, c.y))
+			fs.setup(fs.global_position, fs.rotation.y, pts, Saint.State.WANDER)
 
 
 func show_aftermath() -> void:
@@ -369,15 +493,13 @@ func _start_stealth() -> void:
 	_phys = PhysProps.new()
 	_phys.name = "PhysProps"
 	add_child(_phys)
-	for e in D.PHYS_PROPS:
-		var off := Vector3(e[4] if e.size() > 4 else 0.0, 0.0, e[5] if e.size() > 5 else 0.0)
-		_phys.spawn(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]))
+	for e: Array in _phys_spawns:
+		_phys.spawn(e[0], e[1], e[2])
 	_notes = Notes.new()
 	_notes.name = "Notes"
 	add_child(_notes)
-	for e in D.NOTES:
-		var noff := Vector3(e[4] if e.size() > 4 else 0.0, e[6] if e.size() > 6 else 0.0, e[5] if e.size() > 5 else 0.0)
-		_notes.spawn(e[0], cell_point(e[1], e[2]) + noff, deg_to_rad(e[3]), _quarter.cell(e[1], e[2]) in QuarterBuilder.INDOOR)
+	for e: Array in _note_spots:
+		_notes.spawn(e[0], e[1], e[2], e[3])
 	if _player.hands():
 		_player.hands().props = _phys
 		_player.hands().notes = _notes
@@ -455,31 +577,34 @@ func _place_first_saint() -> void:
 		_first_saint.start_strikes()
 
 
-## Голова жертвы первого святого (тело corpse_beaten в клетке FIRST_SAINT.victim, PROPS): сюда падает камень.
+## Голова жертвы первого святого (тело с id "victim" в CORPSES): сюда падает камень.
 func _victim_head() -> Vector3:
+	if _body_heads.has("victim"):
+		return _body_heads.victim + Vector3.UP * 0.06
 	var v: Vector2i = D.FIRST_SAINT.victim
-	for e: Array in D.PROPS:
-		if e[0] == "corpse_beaten" and e[1] == v.x and e[2] == v.y:
-			var at := cell_point(v.x, v.y) + Vector3(e[4] if e.size() > 4 else 0.0, e[6] if e.size() > 6 else 0.0,
-				e[5] if e.size() > 5 else 0.0)
-			return at + Basis(Vector3.UP, deg_to_rad(e[3])) * Corpses.head_point("corpse_beaten") + Vector3.UP * 0.06
 	return cell_point(v.x, v.y) + Vector3.UP * 0.15
 
 
 ## Чекпойнт сохраняется только когда игрок сам управляет героем: пройдён во время катсцены, обморока или «очнулся» —
 ## ждёт, пока управление вернётся (_process), и тогда сохраняется со вспышкой.
-func _set_checkpoint(id: String, at: Vector3, yaw: float) -> void:
+## Рука снимается в момент входа в зону (held_at_entry — [вид, сколько]), а не когда чекпойнт сохранится: полировка
+## демо 6 — раньше отложенный чекпойнт запоминал то, что оказалось в руке позже, и после поимки «возвращал» кувшин,
+## которого на чекпойнте не было.
+func _set_checkpoint(id: String, at: Vector3, yaw: float, held_at_entry: Array = []) -> void:
 	if GameState.current_checkpoint == id and GameState.has_checkpoint:
 		return
+	if held_at_entry.is_empty():
+		var h := _player.hands()
+		held_at_entry = [h.held_kind if h else "", h.held_count if h else 0]
 	if _control_busy():
-		_pending_checkpoint = [id, at, yaw]
+		_pending_checkpoint = [id, at, yaw, held_at_entry]
 		return
 	_pending_checkpoint = []
 	GameState.current_checkpoint = id
 	GameState.checkpoint_position = at
 	GameState.checkpoint_yaw = yaw
 	GameState.has_checkpoint = true
-	_take_snapshot()
+	_take_snapshot(held_at_entry)
 	_flash_checkpoint()
 
 
@@ -488,20 +613,24 @@ func _control_busy() -> bool:
 
 
 ## Снимок мира на чекпойнте: все предметы с физикой (вид, положение) и что в левой руке.
-func _take_snapshot() -> void:
+func _take_snapshot(held: Array) -> void:
 	var items := []
 	if _phys:
 		for p in _phys.bodies:
 			if is_instance_valid(p):
 				items.append([p.kind, p.global_transform])
-	var hands := _player.hands()
-	_snapshot = {"items": items, "held_kind": hands.held_kind if hands else "", "held_count": hands.held_count if hands else 0}
+	var count: int = held[1]
+	_snapshot = {"items": items, "held_kind": held[0] if count > 0 else "", "held_count": count}
 
 
 ## Вернуть мир к снимку: предметы — по местам (подобранные и разбитые возвращаются, брошенные — туда, где лежали),
 ## в руке — то, что было на чекпойнте.
 func _restore_snapshot() -> void:
+	var hands0 := _player.hands()
 	if _snapshot.is_empty() or _phys == null:
+		# Снимка нет — рука пустая, как в начале уровня
+		if hands0:
+			hands0.set_held("", 0)
 		return
 	for p in _phys.bodies.duplicate():
 		if is_instance_valid(p):
@@ -604,6 +733,25 @@ func first_saint_freeze() -> void:
 func first_saint_leave() -> void:
 	if _first_saint and _first_saint.state == Saint.State.SCENE:
 		_first_saint.stand_and_leave()
+		# Вставая, роняет камень рядом с телом (полировка демо 6): глухой стук, камень лежит у головы убитого
+		await get_tree().create_timer(0.45).timeout
+		var from := _first_saint.drop_stone()
+		if from == Vector3.INF:
+			return
+		var head := _victim_head()
+		var side := (from - head)
+		side.y = 0.0
+		var at := head + (side.normalized() if side.length() > 0.05 else Vector3.RIGHT) * 0.32
+		var y := _placer.world.floor_at(at, 0.6) if _placer else NAN
+		at.y = head.y - 0.1 if is_nan(y) else y
+		var mi := MeshInstance3D.new()
+		mi.name = "DroppedStone"
+		mi.mesh = PropLibrary.mesh("stone_bloody")
+		mi.material_override = PropLibrary.material()
+		add_child(mi)
+		mi.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), at)
+		PropRegistry.add("stone_bloody", mi.global_transform)
+		AudioManager.play_3d("stone_drop", at, {"db": -2.0})
 
 
 ## «Q / E — выглянуть» — у первого угла рядом со святым (PEEK_HINT), один раз за игру.

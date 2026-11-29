@@ -89,6 +89,11 @@ static func material(kind: String) -> Material:
 static var _dyed_mats := {}
 
 
+## Материал модели с перекрашенной одеждой (для тел из corpse_placer.gd).
+static func dyed_material(model: String, dye: Color) -> Material:
+	return _dyed(model, dye)
+
+
 ## Материал модели с перекрашенной одеждой: насыщенные красные и синие пиксели текстуры (плащи, туники, покрывала)
 ## получают оттенок краски, яркость и складки остаются; кожа, волосы, некрашеная ткань не меняются.
 static func _dyed(model: String, dye: Color) -> Material:

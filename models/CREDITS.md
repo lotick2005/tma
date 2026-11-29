@@ -30,6 +30,8 @@
 | `prop_basket.glb` | плетёная корзина с двумя ручками | 464 | Ø 0,41, выс. 0,32 | тело вращения по профилю исходника + ручки, текстура запечена с исходника (`tools/models/basket_lathe.py`): обычное упрощение рвало тонкие стенки плетения | Meshy: CC BY 4.0 |
 | `prop_stool.glb` | табурет, стоит (опрокидывает физика) | 300 | выс. 0,46 | `prop_lowpoly.py` | Meshy: CC BY 4.0 |
 | `prop_sack.glb` | мешок с зерном, стоит, завязан | 300 | выс. 0,60 | так же | Meshy: CC BY 4.0 |
+| `prop_jug_small.glb` | маленький глиняный кувшин с ручкой (для броска, в левой руке) | 250 | выс. 0,22 | `tools/models/prop_lowpoly.py` | Meshy: CC BY 4.0 |
+| `prop_jug_large.glb` | большой кувшин для хранения, две ручки | 350 | выс. 0,80 | так же | Meshy: CC BY 4.0 |
 
 Анимации — `animations/` (список — `animations/README.md`): из Mixamo, а также из бесплатной Universal Animation Library от [Quaternius](https://quaternius.com) (CC0; исходник — `tools/models/src/quaternius/`).
 

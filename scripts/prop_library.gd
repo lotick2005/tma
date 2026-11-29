@@ -4,8 +4,8 @@ extends RefCounted
 ## из 24 процедурных текстур 64×64 (глина, дерево, лён, солома, камень…). Поэтому весь «быт»
 ## куска уровня рисуется за один вызов. Меш каждого предмета строится один раз и кешируется.
 ## Предмет в редакторе — сцена res://scenes/props/prop.tscn (поле kind), все сразу — catalog.tscn.
-## Новый предмет: функция _make_<имя>() ниже + строка в KINDS.
-## Предметы-модели (models/prop_*.glb из Meshy, models/CREDITS.md «Предметы»): в KINDS поле "model" — имя файла;
+## Новый предмет: функция _make_<имя>() ниже + строка в data/props.gd (PROPS); у модели — только строка с "model".
+## Предметы-модели (models/prop_*.glb из Meshy, models/CREDITS.md «Предметы»): в реестре поле "model" — имя файла;
 ## _make_<имя>() запекает меш модели в нужную позу (_model), материал — PS1 с текстурой модели
 ## (CharacterModel.material, как у светильника oil_lamp.glb), не атлас: такие предметы рисуются своим вызовом на кусок.
 
@@ -16,168 +16,8 @@ enum Tile { CLAY, CLAY_DARK, WOOD, WOOD_DARK, LINEN, CLOTH_RED, CLOTH_BLUE, STRA
 	CLOTH_FADED, CLOTH_SAND, CLOTH_WHITE }
 const ATLAS_ROWS := 8
 
-## Свойства предметов: collide — размер коробки коллизии (ноль — без неё, можно пройти/перешагнуть), collide_at — её сдвиг;
-## mm — часто повторяется, рисуется через MultiMeshInstance3D; wall — вешается на стену (точка — у стены);
-## glow — огоньки (Glows): [точка в координатах предмета, радиус м, яркость, true — виден издалека];
-## model — меш и текстура из models/<model>.glb (материал свой, см. выше);
-## also — что ставится вместе с предметом: [[вид, сдвиг в координатах предмета, поворот рад], …] (корзина под плодами,
-## череп в оссуарии) — у части из модели и у части из атласа разные материалы, поэтому это два вида;
-## smoke — дым (Glows): [точка, радиус клуба м].
-## Масштаб — по человеку (герой 1,75 м): стол 0,7 м, табурет 0,45 м, большой кувшин 0,8 м, дверь 2,1 м;
-## низкий стол для трапезы лёжа — 0,4 м. Всё видно рядом с фигурой героя в каталоге (scenes/props/catalog.tscn).
-const KINDS := {
-	# Быт
-	"jar_small": {"collide": Vector3.ZERO, "mm": true},
-	"jar_large": {"collide": Vector3(0.5, 0.75, 0.5)},
-	"jug": {"collide": Vector3.ZERO, "mm": true},
-	"stone_vessel": {"collide": Vector3.ZERO},
-	"basket": {"collide": Vector3.ZERO, "model": "prop_basket"},
-	"sack": {"collide": Vector3(0.45, 0.6, 0.45), "model": "prop_sack"},
-	"mat_rolled": {"collide": Vector3.ZERO},
-	"mat": {"collide": Vector3.ZERO},
-	"lamp_niche": {"collide": Vector3.ZERO, "wall": true},
-	"lamp_niche_lit": {"collide": Vector3.ZERO, "wall": true, "glow": [[Vector3(0.0, 1.385, -0.15), 0.07, 1.0]]},
-	"rope_coil": {"collide": Vector3.ZERO},
-	"laundry": {"collide": Vector3.ZERO},
-	"herbs": {"collide": Vector3.ZERO, "wall": true},
-	"table": {"collide": Vector3(1.1, 0.72, 0.65)},
-	"mattress": {"collide": Vector3.ZERO},
-	"pillow": {"collide": Vector3.ZERO},
-	"bed": {"collide": Vector3(1.95, 0.6, 0.9)},
-	"lamp_floor": {"collide": Vector3.ZERO, "mm": true},
-	"lamp_floor_lit": {"collide": Vector3.ZERO, "glow": [[Vector3(0.0, 0.05, -0.085), 0.05, 0.9]]},
-	"shutter": {"collide": Vector3.ZERO, "wall": true},
-	# Рынок
-	"stall": {"collide": Vector3(2.0, 1.0, 1.0)},
-	"scales": {"collide": Vector3.ZERO},
-	"weights": {"collide": Vector3.ZERO},
-	"crate": {"collide": Vector3(0.6, 0.5, 0.5)},
-	"fruit": {"collide": Vector3.ZERO, "mm": true},
-	"basket_pomegranates": {"collide": Vector3.ZERO, "also": [["basket", Vector3.ZERO, 0.0]]},
-	"basket_figs": {"collide": Vector3.ZERO, "also": [["basket", Vector3.ZERO, 0.0]]},
-	"coins": {"collide": Vector3.ZERO, "mm": true},
-	"stall_overturned": {"collide": Vector3(2.0, 0.9, 1.1)},
-	# Полотнища на каркасах лотков и высыпанное зерно (полировка демо 4); точка — та же, что у лотка (stall), тот же поворот
-	"stall_cloth_red": {"collide": Vector3.ZERO},
-	"stall_cloth_ochre": {"collide": Vector3.ZERO},
-	"stall_cloth_white": {"collide": Vector3.ZERO},
-	"grain_spill": {"collide": Vector3.ZERO},
-	"bread": {"collide": Vector3.ZERO, "mm": true},
-	# Пасха
-	"palm_branch": {"collide": Vector3.ZERO, "mm": true},
-	"lamb_pen": {"collide": Vector3(2.2, 0.9, 1.6)},
-	# Прерванная пасхальная трапеза: низкий стол, ложа, опресноки, чаши, горькие травы, кости ягнёнка
-	"table_feast": {"collide": Vector3(2.0, 0.4, 0.9)},
-	"couch": {"collide": Vector3(2.0, 0.5, 0.8)},
-	"cushion": {"collide": Vector3.ZERO},
-	"matzah": {"collide": Vector3.ZERO, "mm": true},
-	"cup": {"collide": Vector3.ZERO, "mm": true},
-	"cup_spilled": {"collide": Vector3.ZERO},
-	"bitter_herbs": {"collide": Vector3.ZERO},
-	"lamb_bones": {"collide": Vector3.ZERO},
-	# Мастерская гончара
-	"kiln": {"collide": Vector3(1.7, 1.7, 1.7), "glow": [[Vector3(0.0, 0.35, -0.86), 0.16, 1.1], [Vector3(0.0, 0.4, -0.95), 0.4, 0.35]],
-		"smoke": [[Vector3(0.0, 1.9, 0.0), 0.7]]},
-	"potters_wheel": {"collide": Vector3(0.7, 0.6, 0.7)},
-	"pot_shelf": {"collide": Vector3(1.6, 1.8, 0.45), "collide_at": Vector3(0.0, 0.0, -0.23), "wall": true},
-	"shard_heap": {"collide": Vector3.ZERO},
-	# Следы землетрясения (Мф 27:51)
-	"crack": {"collide": Vector3.ZERO, "wall": true},
-	"rubble_block": {"collide": Vector3.ZERO, "mm": true},
-	"beam": {"collide": Vector3.ZERO},
-	"beam_leaning": {"collide": Vector3.ZERO},
-	"shards": {"collide": Vector3.ZERO, "mm": true},
-	# Следы людей
-	"sandals": {"collide": Vector3.ZERO, "mm": true},
-	"cloak": {"collide": Vector3.ZERO},
-	"litter": {"collide": Vector3(1.9, 0.5, 0.7)},
-	# Полотно, которым накрыли убитого: кладётся поверх тела-модели (Corpses: corpse_laid) в ту же точку
-	"cover_cloth": {"collide": Vector3.ZERO},
-	# Ужас: кровь (тёмно-бордовая, не красная), святые прошли — пелены и пыль
-	"blood_pool": {"collide": Vector3.ZERO, "mat": "blood"},
-	"blood_drag": {"collide": Vector3.ZERO, "mat": "blood"},
-	"blood_steps": {"collide": Vector3.ZERO, "mat": "blood"},
-	"blood_splatter": {"collide": Vector3.ZERO, "wall": true, "mat": "blood"},
-	# Тела унесли: куски следа волочения 0,6 × 2,4 м (кладутся цепочкой, DRAG_TRAILS). Четыре рисунка на своей
-	# текстуре с прозрачностью (trail_material): 1 — ровный след, 2 — с разрывом и отпечатком ладони, 3 — смаз,
-	# 4 — борозды от пяток и отпечатки ступней
-	"blood_trail_1": {"collide": Vector3.ZERO, "mm": true, "mat": "trail"},
-	"blood_trail_2": {"collide": Vector3.ZERO, "mm": true, "mat": "trail"},
-	"blood_trail_3": {"collide": Vector3.ZERO, "mm": true, "mat": "trail"},
-	"blood_trail_4": {"collide": Vector3.ZERO, "mm": true, "mat": "trail"},
-	# Забиты святыми: окровавленный камень и кирпич рядом с телом
-	"stone_bloody": {"collide": Vector3.ZERO},
-	"brick_bloody": {"collide": Vector3.ZERO},
-	# Сожжены ангелом: кучка пепла с вещью внутри (пряжка римского пояса), выжженный силуэт на стене
-	"ash_pile": {"collide": Vector3.ZERO},
-	"scorch_silhouette": {"collide": Vector3.ZERO, "wall": true},
-	# Рука свисает с края крыши (одноэтажный дом, парапет на 4,5 м); растоптанная корзина
-	"hand_hanging": {"collide": Vector3.ZERO, "wall": true},
-	"basket_crushed": {"collide": Vector3.ZERO, "mm": true, "model": "prop_basket"},
-	"shroud_strip": {"collide": Vector3.ZERO},
-	"burial_dust": {"collide": Vector3.ZERO},
-	"table_overturned": {"collide": Vector3(1.1, 0.75, 0.65)},
-	# Маленькие истории
-	"shroud_pile": {"collide": Vector3.ZERO},
-	"graffiti_greek": {"collide": Vector3.ZERO, "wall": true},
-	"rope_cut": {"collide": Vector3.ZERO},
-	"bucket": {"collide": Vector3.ZERO},
-	"toy_bird": {"collide": Vector3.ZERO},
-	"toy_cart": {"collide": Vector3.ZERO},
-	"hearth_embers": {"collide": Vector3.ZERO,
-		"glow": [[Vector3(0.05, 0.08, 0.0), 0.1, 0.8], [Vector3(-0.1, 0.07, 0.08), 0.07, 0.6], [Vector3(0.0, 0.1, -0.1), 0.06, 0.5]]},
-	"bowl_food": {"collide": Vector3.ZERO},
-	"ladder_fallen": {"collide": Vector3.ZERO},
-	# Зелень в щелях и на крышах
-	"grass_tuft": {"collide": Vector3.ZERO, "mm": true},
-	"bush_small": {"collide": Vector3.ZERO},
-	"herb_pot": {"collide": Vector3.ZERO},
-	# Зелень
-	"olive_tree": {"collide": Vector3(0.5, 2.0, 0.5)},
-	"fig_tree": {"collide": Vector3(0.5, 2.0, 0.5)},
-	"pergola": {"collide": Vector3.ZERO},
-	# Римское
-	"shield": {"collide": Vector3.ZERO, "model": "prop_shield"},
-	"shield_leaning": {"collide": Vector3.ZERO, "wall": true, "model": "prop_shield"},
-	"spear_broken": {"collide": Vector3.ZERO, "model": "prop_spear"},
-	"helmet": {"collide": Vector3.ZERO},
-	"spear": {"collide": Vector3.ZERO, "model": "prop_spear"},
-	"spear_fallen": {"collide": Vector3.ZERO, "model": "prop_spear"},
-	"caliga": {"collide": Vector3.ZERO, "mm": true},
-	"brazier_overturned": {"collide": Vector3.ZERO,
-		"glow": [[Vector3(0.5, 0.05, 0.2), 0.08, 0.7], [Vector3(0.8, 0.04, -0.1), 0.06, 0.5], [Vector3(0.35, 0.05, -0.25), 0.07, 0.6]]},
-	"brazier_smoldering": {"collide": Vector3(0.6, 1.0, 0.6),
-		"glow": [[Vector3(0.0, 1.03, 0.0), 0.22, 0.7, true], [Vector3(0.0, 1.15, 0.0), 0.6, 0.25, true]]},
-	"brazier": {"collide": Vector3(0.6, 1.0, 0.6),
-		"glow": [[Vector3(0.0, 1.05, 0.0), 0.3, 1.2, true], [Vector3(0.0, 1.3, 0.0), 0.9, 0.45, true]]},
-	# Двери: кровавые отпечатки ладоней и царапины (на створке), мебель, которой заваливают дверь изнутри
-	"blood_hands": {"collide": Vector3.ZERO, "wall": true},
-	"curtain": {"collide": Vector3.ZERO},
-	# Фасады: деревянная горница-балкон, навесы трёх цветов, решётка на окне, наружная лестница к горнице
-	"balcony": {"collide": Vector3.ZERO, "wall": true},
-	"awning_ochre": {"collide": Vector3.ZERO, "wall": true},
-	"awning_blue": {"collide": Vector3.ZERO, "wall": true},
-	"awning_red": {"collide": Vector3.ZERO, "wall": true},
-	"window_grille": {"collide": Vector3.ZERO, "wall": true},
-	"stair_ext": {"collide": Vector3(3.9, 3.3, 0.9), "collide_at": Vector3(0.3, 0.0, -0.45), "wall": true},
-	"table_tipped": {"collide": Vector3.ZERO},
-	"chest": {"collide": Vector3(0.9, 0.55, 0.5)},
-	# Интерьер
-	"table_low": {"collide": Vector3(1.0, 0.4, 0.6)},
-	"stool": {"collide": Vector3.ZERO, "model": "prop_stool"},
-	"loom": {"collide": Vector3(1.4, 1.8, 0.5)},
-	"oven": {"collide": Vector3(0.8, 0.6, 0.8)},
-	"quern": {"collide": Vector3.ZERO},
-	"cistern": {"collide": Vector3(1.1, 0.5, 1.1)},
-	# Предметы с физикой (этап 5, scripts/phys_prop.gd): один черепок, камень для броска, камень в руке святого
-	"shard_piece": {"collide": Vector3.ZERO},
-	"stone_throw": {"collide": Vector3.ZERO},
-	"stone_held": {"collide": Vector3.ZERO},
-	# Открытый оссуарий (маленькая история, CLAUDE.md §6): каменный ящик для костей, крышка сдвинута и лежит рядом,
-	# внутри кости и череп (череп — модель, отдельным видом). Точка — у стены (задняя сторона ящика к +Z).
-	"ossuary": {"collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.14, 0.13, 0.0), 2.6]]},
-	"skull": {"collide": Vector3.ZERO, "model": "prop_skull"},
-}
+## Свойства предметов (коллизия, огоньки, модель, на что ставить…) — реестр data/props.gd (PROPS).
+const P := preload("res://data/props.gd")
 
 static var _material: ShaderMaterial
 static var _meshes := {}
@@ -193,7 +33,7 @@ static func material() -> ShaderMaterial:
 ## Материал предмета: у следов волочения — свой (текстура с прозрачностью), у моделей — своя текстура,
 ## у остальных — общий атлас.
 static func material_for(kind: String) -> ShaderMaterial:
-	var inf: Dictionary = KINDS.get(kind, {})
+	var inf: Dictionary = P.PROPS.get(kind, {})
 	if inf.has("model"):
 		return CharacterModel.material(inf.model)
 	match inf.get("mat", ""):
@@ -201,18 +41,47 @@ static func material_for(kind: String) -> ShaderMaterial:
 			return trail_material()
 		"blood":
 			return blood_material()
+		"dust":
+			return dust_material()
 	return material()
 
 
+## Меш вида: процедурный (_make_<вид>), а если такой функции нет — модель из реестра ("model": models/<имя>.glb как есть).
 static func mesh(kind: String) -> Mesh:
 	if not _meshes.has(kind):
-		var m: Mesh = Callable(PropLibrary, "_make_" + kind).call()
+		var m: Mesh
+		var maker := "_make_" + kind
+		if _static_has(maker):
+			m = Callable(PropLibrary, maker).call()
+		else:
+			var inf := info(kind)
+			assert(inf.has("model"), "PropLibrary: нет меша для «%s»" % kind)
+			m = _model(inf.model)
 		_meshes[kind] = m
 	return _meshes[kind]
 
 
+static var _makers := {}
+
+
+static func _static_has(fn: String) -> bool:
+	if _makers.is_empty():
+		var scr: Script = load("res://scripts/prop_library.gd")
+		for md: Dictionary in scr.get_script_method_list():
+			_makers[md.name] = true
+	return _makers.has(fn)
+
+
 static func info(kind: String) -> Dictionary:
-	return KINDS.get(kind, {})
+	return P.PROPS.get(kind, {})
+
+
+static func has(kind: String) -> bool:
+	return P.PROPS.has(kind)
+
+
+static func kinds() -> Array:
+	return P.PROPS.keys()
 
 
 # ─── Предметы-модели ─────────────────────────────────────────────────────────
@@ -277,7 +146,7 @@ static func _clip_x(poly: Array, at: float, side: float) -> Array:
 	return out
 
 
-## Череп без нижней челюсти (модель prop_skull, 0,2 м; лицо — к +Z). Ставится в оссуарий (KINDS ossuary: also).
+## Череп без нижней челюсти (модель prop_skull, 0,2 м; лицо — к +Z). Ставится в оссуарий (реестр: ossuary, also).
 static func _make_skull() -> Mesh:
 	return _model("prop_skull")
 
@@ -531,28 +400,7 @@ static func _rng(seed: int) -> RandomNumberGenerator:
 
 # ─── Быт ─────────────────────────────────────────────────────────────────────
 
-static func _make_jar_small() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.07, 0), Vector2(0.12, 0.08), Vector2(0.13, 0.2), Vector2(0.08, 0.3),
-		Vector2(0.05, 0.33), Vector2(0.065, 0.37), Vector2(0.03, 0.36)], 7, Tile.CLAY)
-	return b.commit()
 
-
-static func _make_jar_large() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.1, 0.0), Vector2(0.22, 0.15), Vector2(0.26, 0.4), Vector2(0.22, 0.6),
-		Vector2(0.12, 0.7), Vector2(0.1, 0.76), Vector2(0.13, 0.8), Vector2(0.05, 0.78)], 8, Tile.CLAY_DARK)
-	b.box(Vector3(0.2, 0.62, 0), Vector3(0.05, 0.12, 0.04), Tile.CLAY_DARK)
-	b.box(Vector3(-0.2, 0.62, 0), Vector3(0.05, 0.12, 0.04), Tile.CLAY_DARK)
-	return b.commit()
-
-
-static func _make_jug() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.06, 0), Vector2(0.1, 0.06), Vector2(0.1, 0.16), Vector2(0.05, 0.24),
-		Vector2(0.045, 0.3), Vector2(0.06, 0.32), Vector2(0.02, 0.31)], 6, Tile.CLAY)
-	b.box(Vector3(0.1, 0.22, 0), Vector3(0.03, 0.14, 0.03), Tile.CLAY)
-	return b.commit()
 
 
 static func _make_stone_vessel() -> Mesh:
@@ -588,7 +436,7 @@ static func _make_mat() -> Mesh:
 
 
 ## Ниша для светильника: тёмное углубление в стене (копоть), каменная рамка и полка, на полке — светильник.
-## Точка — у стены на высоте 0, ниша смотрит в −Z. Горящий вариант — lamp_niche_lit (огонёк из KINDS).
+## Точка — у стены на высоте 0, ниша смотрит в −Z. Горящий вариант — lamp_niche_lit (огонёк из реестра).
 static func _make_lamp_niche() -> Mesh:
 	var b := PB.new()
 	# Тёмное «углубление» и копоть над ним
@@ -971,7 +819,7 @@ static func _make_caliga() -> Mesh:
 	return b.commit()
 
 
-## Жаровня на треноге: железная чаша с углями. Огонь — огоньки из KINDS.
+## Жаровня на треноге: железная чаша с углями. Огонь — огоньки из реестра data/props.gd.
 static func _make_brazier() -> Mesh:
 	var b := PB.new()
 	for i in 3:
@@ -1155,15 +1003,27 @@ static func _make_bed() -> Mesh:
 
 
 ## Глиняный светильник на полу (носик в −Z).
+## Погасший светильник (полировка демо 6): опрокинут — лежит на боку носиком вбок, масло вытекло тёмным пятном.
+## Потухшие на уровне — только такие (выпал из руки, опрокинули), горящие стоят (lamp_floor_lit).
 static func _make_lamp_floor() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.04, 0), Vector2(0.05, 0.02), Vector2(0.022, 0.038), Vector2(0, 0.033)], 6, Tile.CLAY)
-	b.box(Vector3(0, 0.022, -0.055), Vector3(0.032, 0.018, 0.06), Tile.CLAY)
+	var tip := Basis(Vector3.BACK, 1.45) * Basis(Vector3.UP, 0.5)
+	b.xf = Transform3D(tip, Vector3(0.0, 0.05, 0.0))
+	_lamp_body(b)
+	b.xf = Transform3D()
+	_blob(b, Vector3(0.06, 0.005, -0.03), 0.09, 0.06, Tile.SOOT, 211, 7)
 	return b.commit()
 
 
 static func _make_lamp_floor_lit() -> Mesh:
-	return _make_lamp_floor()
+	var b := PB.new()
+	_lamp_body(b)
+	return b.commit()
+
+
+static func _lamp_body(b: PB) -> void:
+	b.lathe([Vector2(0, 0), Vector2(0.04, 0), Vector2(0.05, 0.02), Vector2(0.022, 0.038), Vector2(0, 0.033)], 6, Tile.CLAY)
+	b.box(Vector3(0, 0.022, -0.055), Vector3(0.032, 0.018, 0.06), Tile.CLAY)
 
 
 # ─── Рынок ───────────────────────────────────────────────────────────────────
@@ -1178,7 +1038,7 @@ static func _make_basket_figs() -> Mesh:
 	return _fruit_basket(Tile.BASALT, 0.035, 43)
 
 
-## Плоды горкой; сама корзина — модель (вид basket, KINDS: also), её край — на 0,32 м.
+## Плоды горкой; сама корзина — модель (вид basket, реестр: also), её край — на 0,32 м.
 static func _fruit_basket(tile: int, r: float, seed: int) -> Mesh:
 	var b := PB.new()
 	var rng := _rng(seed)
@@ -1280,7 +1140,7 @@ static func _make_lamb_bones() -> Mesh:
 
 # ─── Гончар ──────────────────────────────────────────────────────────────────
 
-## Печь для обжига: высокий глиняный купол, топка внизу (смотрит в −Z, там светятся угли), дым — из KINDS.
+## Печь для обжига: высокий глиняный купол, топка внизу (смотрит в −Z, там светятся угли), дым — из реестра data/props.gd.
 static func _make_kiln() -> Mesh:
 	var b := PB.new()
 	b.lathe([Vector2(0.85, 0), Vector2(0.88, 0.6), Vector2(0.75, 1.2), Vector2(0.45, 1.6), Vector2(0.25, 1.75), Vector2(0.2, 1.8),
@@ -1297,13 +1157,44 @@ static func _make_kiln() -> Mesh:
 
 
 ## Гончарный круг: нижний маховик, ось, верхний круг с недоделанным горшком.
+## Гончарный круг (полировка демо 6: раньше не узнавался): внизу тяжёлый каменный маховик (его крутят ногой), из него
+## вверх — деревянная ось, наверху — маленький рабочий круг с недоделанным горшком (мокрая глина, вытянутые стенки);
+## рядом низкая скамья гончара. Миска с водой и ком глины — отдельными видами (реестр: also).
 static func _make_potters_wheel() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0, 0.02), Vector2(0.33, 0.02), Vector2(0.33, 0.1), Vector2(0, 0.1)], 9, Tile.WOOD_DARK)
-	b.box(Vector3(0, 0.3, 0), Vector3(0.05, 0.42, 0.05), Tile.WOOD)
-	b.lathe([Vector2(0, 0.5), Vector2(0.2, 0.5), Vector2(0.2, 0.55), Vector2(0, 0.55)], 8, Tile.WOOD)
-	b.lathe([Vector2(0, 0.55), Vector2(0.08, 0.55), Vector2(0.1, 0.62), Vector2(0.07, 0.7), Vector2(0.05, 0.69), Vector2(0, 0.6)], 6, Tile.CLAY)
-	b.box(Vector3(0.45, 0.22, 0), Vector3(0.3, 0.44, 0.3), Tile.WOOD)
+	# Маховик: толстый каменный диск Ø 0,7 м с ободом
+	b.lathe([Vector2(0, 0.0), Vector2(0.3, 0.0), Vector2(0.35, 0.04), Vector2(0.35, 0.13), Vector2(0.3, 0.16), Vector2(0, 0.16)],
+		12, Tile.STONE)
+	# Ось и подпятник
+	b.lathe([Vector2(0, 0.16), Vector2(0.035, 0.16), Vector2(0.03, 0.74), Vector2(0, 0.74)], 6, Tile.WOOD_DARK)
+	b.box(Vector3(0, 0.45, 0.0), Vector3(0.6, 0.05, 0.06), Tile.WOOD_DARK)
+	b.box(Vector3(0.28, 0.25, 0.0), Vector3(0.05, 0.45, 0.05), Tile.WOOD_DARK)
+	b.box(Vector3(-0.28, 0.25, 0.0), Vector3(0.05, 0.45, 0.05), Tile.WOOD_DARK)
+	# Рабочий круг Ø 0,4 м и на нём горшок: широкое дно, вытянутые тонкие стенки, край неровный
+	b.lathe([Vector2(0, 0.74), Vector2(0.2, 0.74), Vector2(0.2, 0.79), Vector2(0, 0.79)], 10, Tile.WOOD)
+	b.lathe([Vector2(0, 0.79), Vector2(0.11, 0.79), Vector2(0.13, 0.84), Vector2(0.12, 0.92), Vector2(0.085, 0.99),
+		Vector2(0.095, 1.03), Vector2(0.08, 1.02), Vector2(0.07, 0.97), Vector2(0.1, 0.9), Vector2(0, 0.85)], 9, Tile.CLAY)
+	# Скамья гончара сзади
+	b.box(Vector3(0.0, 0.42, 0.62), Vector3(0.55, 0.06, 0.3), Tile.WOOD)
+	b.box(Vector3(-0.22, 0.2, 0.62), Vector3(0.06, 0.4, 0.26), Tile.WOOD_DARK)
+	b.box(Vector3(0.22, 0.2, 0.62), Vector3(0.06, 0.4, 0.26), Tile.WOOD_DARK)
+	return b.commit()
+
+
+## Миска с водой у гончарного круга: глиняная миска, тёмная вода.
+static func _make_water_bowl() -> Mesh:
+	var b := PB.new()
+	b.lathe([Vector2(0, 0), Vector2(0.09, 0), Vector2(0.15, 0.06), Vector2(0.16, 0.1), Vector2(0.14, 0.1), Vector2(0.13, 0.07),
+		Vector2(0, 0.07)], 8, Tile.CLAY_DARK)
+	b.lathe([Vector2(0, 0.075), Vector2(0.135, 0.075), Vector2(0, 0.076)], 8, Tile.SOOT)
+	return b.commit()
+
+
+## Ком сырой глины на доске: неровный бугор.
+static func _make_clay_lump() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 0.012, 0), Vector3(0.36, 0.024, 0.26), Tile.WOOD)
+	_lump(b, Vector3(0.0, 0.024, 0.0), 0.12, 0.1, 0.13, Tile.CLAY_DARK, 233)
 	return b.commit()
 
 
@@ -1858,7 +1749,7 @@ static func _make_spear_broken() -> Mesh:
 	])
 
 
-## Жаровня опрокинута: тренога на боку, чаша лежит рядом, угли и зола рассыпаны веером (тлеющие — огоньки из KINDS).
+## Жаровня опрокинута: тренога на боку, чаша лежит рядом, угли и зола рассыпаны веером (тлеющие — огоньки из реестра).
 static func _make_brazier_overturned() -> Mesh:
 	var b := PB.new()
 	# Тренога на боку: три ножки и кольцо
@@ -1990,25 +1881,61 @@ static func _make_shroud_strip() -> Mesh:
 
 
 ## Погребальная пыль: россыпь серо-белых пятен и цепочка босых следов из неё (по −Z), бледнеющих.
+## Погребальная пыль (полировка демо 6: раньше — непрозрачные белые бугры, «куча соли»): тонкий полупрозрачный налёт
+## на плитах — неровные пятна с мягким краем (своя текстура пыли, dust_material), сквозь них видны швы; дорожка
+## рассыпанной пыли и цепочка бледных босых следов по −Z.
 static func _make_burial_dust() -> Mesh:
-	var b := PB.new()
+	var d := DB.new()
 	var rng := _rng(71)
-	for i in 6:
-		_blob(b, Vector3(rng.randf_range(-0.4, 0.4), 0.011, 0.6 + rng.randf_range(-0.3, 0.3)), rng.randf_range(0.12, 0.3),
-			rng.randf_range(0.1, 0.22), Tile.DUST, 72 + i, 7)
-	# Дорожка рассыпанной пыли вдоль следов
-	for i in 12:
-		_blob(b, Vector3(rng.randf_range(-0.08, 0.15) + i * 0.015, 0.01, 0.2 - i * 0.32), rng.randf_range(0.1, 0.18),
-			rng.randf_range(0.12, 0.2), Tile.DUST, 140 + i, 6)
+	# Налёт: крупные бледные пятна внахлёст
+	for i in 7:
+		var sz := rng.randf_range(0.35, 0.7)
+		d.floor_spot(Vector3(rng.randf_range(-0.35, 0.35), 0.006 + i * 0.0004, 0.6 + rng.randf_range(-0.35, 0.35)), sz,
+			sz * rng.randf_range(0.6, 1.1), rng.randf() * TAU, rng.randf_range(0.6, 0.9), i % 2 == 0)
+	# Дорожка рассыпанной пыли вдоль следов — реже и бледнее к концу
+	for i in 10:
+		var k := 1.0 - i / 10.0
+		var sz := rng.randf_range(0.18, 0.32)
+		d.floor_spot(Vector3(rng.randf_range(-0.12, 0.12) + i * 0.015, 0.0065, 0.15 - i * 0.34), sz, sz * rng.randf_range(0.7, 1.3),
+			rng.randf() * TAU, 0.7 * k + 0.2)
+	# Босые следы: пятка и носок — маленькие пятна, бледнеют
 	for i in 7:
 		var side := -1.0 if i % 2 else 1.0
-		var c := Vector3(side * 0.12 + i * 0.03, 0.013, 0.1 - i * 0.55)
-		# Босая ступня: пятка, свод и пальцы
-		_blob(b, c, 0.04, 0.06, Tile.DUST, 80 + i, 6)
-		_blob(b, c + Vector3(side * 0.01, 0, -0.11), 0.045, 0.05, Tile.DUST, 90 + i, 6)
-		for t in 4:
-			b.box(c + Vector3(-0.03 + t * 0.02, 0, -0.18), Vector3(0.014, 0.002, 0.02), Tile.DUST)
-	return b.commit()
+		var c := Vector3(side * 0.12 + i * 0.03, 0.007, 0.1 - i * 0.55)
+		var a := 1.0 - i * 0.09
+		d.floor_spot(c, 0.08, 0.11, 0.0, a)
+		d.floor_spot(c + Vector3(side * 0.01, 0, -0.13), 0.09, 0.1, 0.0, a)
+	return d.commit()
+
+
+## Материал пыли: тот же шейдер, что у крови (мягкий край, альфа-смешивание), текстура — серо-белое пятно.
+static func dust_material() -> ShaderMaterial:
+	if _dust_mat == null:
+		_dust_mat = PsxMaterial.make_blood(_dust_spot_texture())
+	return _dust_mat
+
+
+static var _dust_mat: ShaderMaterial
+
+
+## Пятно пыли 32×32: рваный контур, внутри неравномерно (шум — проплешины), край мягкий; цвет — серо-бежевый.
+static func _dust_spot_texture() -> ImageTexture:
+	var n := 32
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.16
+	noise.seed = 19
+	for y in n:
+		for x in n:
+			var p := (Vector2(x + 0.5, y + 0.5) / n - Vector2(0.5, 0.5)) * 2.0
+			var d := p.length()
+			var ns := noise.get_noise_2d(x, y)
+			var r := 0.62 + 0.18 * ns
+			var a := (1.0 - smoothstep(r - 0.35, r + 0.05, d)) * clampf(0.6 + 0.6 * ns, 0.0, 1.0) * 0.85
+			var c := Color(0.78, 0.76, 0.7) * (0.92 + 0.1 * ns)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, a))
+	return ImageTexture.create_from_image(img)
 
 
 ## Сброшенные погребальные пелены: длинные льняные ленты кольцами и комом на полу.
@@ -2140,7 +2067,7 @@ static func _make_toy_cart() -> Mesh:
 	return b.commit()
 
 
-## Очаг: кольцо камней, зола, угли ещё тлеют (огоньки из KINDS); над ним вертел на рогатинах — жарили ягнёнка.
+## Очаг: кольцо камней, зола, угли ещё тлеют (огоньки из реестра); над ним вертел на рогатинах — жарили ягнёнка.
 static func _make_hearth_embers() -> Mesh:
 	var b := PB.new()
 	_blob(b, Vector3(0, 0.01, 0), 0.32, 0.32, Tile.BASALT, 117, 9)

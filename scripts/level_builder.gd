@@ -174,6 +174,12 @@ func _inflate() -> float:
 	return 0.01 + 0.006 * (_inflate_counter % 7)
 
 
+## Геометрия для расстановщика предметов (PlaceWorld): всё, что уже собрано как заслонители (коробки, треугольники).
+## Вызвать до commit() — там заслонители очищаются.
+func place_world() -> PlaceWorld:
+	return PlaceWorld.new(_occ_boxes, _occ_faces)
+
+
 ## Создаёт MeshInstance3D из накопленных пакетов. Вызвать один раз в конце сборки.
 func commit() -> void:
 	var t0 := Time.get_ticks_msec()
@@ -224,7 +230,8 @@ func commit() -> void:
 		mmi.layers = 1 << (int(entry[2]) - 1)
 		mmi.position = entry[3]
 		mmi.visibility_range_end = detail_range
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Мелочь отбрасывает тень только от светильника, когда его тени включены (у остального света теней нет)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		local_instances.append(mmi)
 		root.add_child(mmi)
 		i += 1

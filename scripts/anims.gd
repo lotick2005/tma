@@ -38,6 +38,8 @@ const LIST := {
 	# Quaternius UAL1 (CC0, свой скелет — models/quaternius_bone_map.tres): на коленях, руки работают у земли;
 	# удар сверху (меч) — замах правой для удара камнем
 	"kneel_fix": ["loop", 0.0], "sword_attack": ["once", 0.0],
+	# Полировка демо 6: падение замертво (тела — scripts/corpse_placer.gd)
+	"death01": ["once", 0.0],
 }
 
 ## Дорожка кости Root — для AnimationMixer.root_motion_track.

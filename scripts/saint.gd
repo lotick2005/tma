@@ -254,6 +254,8 @@ func _ready() -> void:
 	add_child(_label)
 	NoiseSystem.noise.connect(_on_noise)
 	NoiseSystem.debug_changed.connect(func(on: bool) -> void: _label.visible = on)
+	add_to_group("lamp_shadow_casters")
+	set_cast_shadows(OilLamp.shadows_on)
 	var players := get_tree().get_nodes_in_group("player")
 	if not players.is_empty():
 		_player = players[0]
@@ -349,7 +351,9 @@ func state_name() -> String:
 func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> void:
 	if maker == self or state == State.CATCH or state == State.SCENE or not is_inside_tree():
 		return
-	if hold_ground and source != "step" and state == State.PRAY:
+	# На посту (hold_ground): стук предмета — рывок головы и тишина, с места не сходит. Полировка демо 6: и когда он
+	# уже насторожился от шагов (раньше — только в молитве, а насторожившийся на кувшин не реагировал вовсе)
+	if hold_ground and source != "step" and state in [State.PRAY, State.ALERT, State.INVESTIGATE, State.SEARCH]:
 		if _hears(pos, radius * object_hearing):
 			_startle_on(pos)
 		return
@@ -389,7 +393,7 @@ func _update_startle(delta: float) -> void:
 	# Рывок — за 0,1 с (жуть в резкости), назад — медленно
 	_startle_w = move_toward(_startle_w, 1.0, delta / 0.1)
 	_startle -= delta
-	if _startle <= 0.0 or state != State.PRAY:
+	if _startle <= 0.0 or state in [State.CHASE, State.CATCH, State.SCENE]:
 		_startle = 0.0
 		if state == State.PRAY:
 			_voice("normal")
@@ -920,14 +924,22 @@ func _update_sounds(delta: float) -> void:
 				AudioManager.play_3d("saint_growl", head_point())
 
 
+## Угроза герою (ThreatDirector, CLAUDE.md §5): [сила вплотную, дальше скольких метров не страшно] по состоянию.
+## Полировка демо 6: раньше спокойный святой давал вплотную 0,3 — дыхание (с 0,5) и сердце рядом с ним не включались.
+## Теперь спокойный в 2 м — ≈0,6 (дыхание, сердце), в 6 м — ≈0,3 (только сердце, тихо); ищет — сильнее; гонится — 1.
+const THREAT_CALM := Vector2(0.8, 10.0)
+const THREAT_ALERT := Vector2(0.9, 16.0)
+const THREAT_CHASE := Vector2(1.0, 22.0)
+
+
 func _report_threat() -> void:
 	match state:
 		State.PRAY, State.WANDER:
-			ThreatDirector.report_threat(global_position, 0.3, 10.0, self)
+			ThreatDirector.report_threat(global_position, THREAT_CALM.x, THREAT_CALM.y, self)
 		State.ALERT, State.INVESTIGATE, State.SEARCH:
-			ThreatDirector.report_threat(global_position, 0.6, 16.0, self)
+			ThreatDirector.report_threat(global_position, THREAT_ALERT.x, THREAT_ALERT.y, self)
 		State.CHASE, State.CATCH:
-			ThreatDirector.report_threat(global_position, 1.0, 22.0, self)
+			ThreatDirector.report_threat(global_position, THREAT_CHASE.x, THREAT_CHASE.y, self)
 
 
 # ─── Схватил ─────────────────────────────────────────────────────────────────
@@ -1004,6 +1016,7 @@ func start_strikes() -> void:
 		_stone.material_override = PropLibrary.material()
 		add_child(_stone)
 		_stone.top_level = true
+	_stone.visible = true
 
 
 ## Катсцена: бить ровно, без пауз (true) — удар раз в STRIKE_PERIOD.
@@ -1027,6 +1040,22 @@ func scene_look(point: Vector3, on := true) -> void:
 ## Точка камня в руке (катсцена: вставка «камень в руке»).
 func stone_point() -> Vector3:
 	return _stone.global_position if _stone else head_point()
+
+
+## Тени светильника (эксперимент, панель 0): святой отбрасывает тень на стены и пол.
+func set_cast_shadows(on: bool) -> void:
+	for m in character.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Разжать руку: камень выпадает (полировка демо 6 — раньше уходил с камнем в руке навсегда). Вернёт, где был камень.
+func drop_stone() -> Vector3:
+	if _stone == null or not _stone.visible:
+		return Vector3.INF
+	var at := _stone.global_position
+	_stone.visible = false
+	return at
 
 
 ## Встать и уйти вглубь (после катсцены): встаёт, потом бродит по патрулю.
