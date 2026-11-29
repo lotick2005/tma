@@ -87,10 +87,11 @@
 | `throw_big_left` | бросок левой рукой с замахом и шагом (зеркальная копия) | разово | 168 (5.6) | — | +0.77 вперёд, +0.05 вправо | Throwing (зеркало) | B |
 | `kneel_fix` | на коленях, руки работают у земли (основа удара первого святого: отрезок 1,1–3,7 с — на коленях) | цикл | 156 (5.2) | на месте | — | Quaternius UAL1: Fixing_Kneeling | Q |
 | `sword_attack` | удар мечом сверху (у первого святого — только кости правой руки: замах камнем) | разово | 46 (1.5) | — | — | Quaternius UAL1: Sword_Attack | Q |
+| `death01` | падает замертво навзничь (позы тел — `scripts/corpse_placer.gd`, кадр «легло») | разово | — | — | — | Quaternius UAL1: Death01 | Q |
 
 ## Quaternius (скелет Q)
 
-`kneel_fix`, `sword_attack` — из Universal Animation Library от Quaternius (CC0, исходник `tools/models/src/quaternius/UAL1_Standard.glb`). Свой скелет (`pelvis`, `spine_01…03`, `upperarm_r`…), не Mixamo: ретаргет — `models/quaternius_bone_map.tres` (в `.import` файла). Файл — одна анимация со скелетом и треугольником `anim_skin`, выгружен без Blender: `python3 tools/models/extract_quaternius.py <имя в UAL1> animations/<имя>.glb`. В UAL1 нет root motion.
+`kneel_fix`, `sword_attack`, `death01` — из Universal Animation Library от Quaternius (CC0, исходник `tools/models/src/quaternius/UAL1_Standard.glb`). Свой скелет (`pelvis`, `spine_01…03`, `upperarm_r`…), не Mixamo: ретаргет — `models/quaternius_bone_map.tres` (в `.import` файла). Файл — одна анимация со скелетом и треугольником `anim_skin`, выгружен без Blender: `python3 tools/models/extract_quaternius.py <имя в UAL1> animations/<имя>.glb`. В UAL1 нет root motion.
 
 ## Второй набор (ноябрь): паника, давка, схватка, броски
 

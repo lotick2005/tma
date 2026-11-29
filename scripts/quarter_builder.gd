@@ -28,6 +28,8 @@ var x0 := 0.0
 var z0 := 0.0
 ## Уровень земли в каждом ряду (нижняя ступень в переходах между террасами).
 var ground: PackedFloat32Array
+## Завалы за заколоченными дверями: [точка, поворот] — ставит уровень (PropPlacer, набор "barricade").
+var barricades: Array = []
 ## Верх моста Уилсона (Y).
 var deck_y := 0.0
 
@@ -936,19 +938,10 @@ func _build_doors() -> void:
 					_b.add_mesh(leaf_mesh, Transform3D(basis, p), _mat.door)
 
 
-## Мебель за заваленной дверью (внутри, у проёма): опрокинутый стол, сундук, кувшин. Виден в щель.
+## Мебель за заваленной дверью (внутри, у проёма): опрокинутый стол, сундук, кувшин — виден в щель.
+## Ставит уровень через расстановщик (набор "barricade", data/props.gd): здесь только [точка, поворот].
 func _barricade(at: Vector3, yaw: float) -> void:
-	var layer_prev := _b.layer
-	_b.layer = LevelBuilder.INTERIOR_LAYER
-	var basis := Basis(Vector3.UP, yaw)
-	var mat := PropLibrary.material()
-	_b.add_mesh(PropLibrary.mesh("table_tipped"), Transform3D(basis, at + basis * Vector3(0.0, 0.0, 0.25)), mat)
-	PropRegistry.add("table_tipped", Transform3D(basis, at + basis * Vector3(0.0, 0.0, 0.25)))
-	_b.add_mesh(PropLibrary.mesh("chest"), Transform3D(basis.rotated(Vector3.UP, 0.3), at + basis * Vector3(0.3, 0.0, -0.4)), mat)
-	_b.add_mesh(PropLibrary.mesh("jar_large"), Transform3D(basis, at + basis * Vector3(-0.55, 0.0, -0.3)), mat)
-	_b.add_mesh(PropLibrary.mesh("stool"), Transform3D(basis.rotated(Vector3.FORWARD, 1.4), at + basis * Vector3(-0.1, 0.62, 0.0)),
-		PropLibrary.material_for("stool"))
-	_b.layer = layer_prev
+	barricades.append([at, yaw])
 
 
 func _inner_rank(k: String) -> int:

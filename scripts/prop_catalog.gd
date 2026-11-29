@@ -20,7 +20,7 @@ func _ready() -> void:
 		c.queue_free()
 	var hero_meshes := _hero_meshes()
 	var i := 0
-	for kind in PropLibrary.KINDS:
+	for kind in PropLibrary.kinds():
 		var mi := MeshInstance3D.new()
 		mi.mesh = PropLibrary.mesh(kind)
 		mi.material_override = PropLibrary.material_for(kind)

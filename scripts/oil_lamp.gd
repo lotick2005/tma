@@ -1,3 +1,4 @@
+class_name OilLamp
 extends Node3D
 ## «Иродианский» глиняный масляный светильник Иудеи I века: круглое тело размером с ладонь,
 ## отверстие для масла сверху, широкий плоский носик, срезанный ножом, без ручки.
@@ -66,12 +67,23 @@ func _ready() -> void:
 
 ## Тень от светильника: кубическая (CubeMap — dual paraboloid в Compatibility не работает), радиус — как у света.
 ## Тело, голова и руки героя в неё не попадают (shadow_caster_mask ниже), иначе рука закрывает свет.
+## Полировка демо 6: тени были почти не видны — смещения тени (bias 0,08, normal bias 1,5) съедали тени мелких
+## предметов и ног, а святые теней не отбрасывали вовсе. Теперь смещения меньше, а святые и мелкие предметы (MultiMesh)
+## отбрасывают тень, пока переключатель включён (группа lamp_shadow_casters, set_cast_shadows).
 func set_shadows(on: bool) -> void:
 	shadows = on
+	shadows_on = on
 	_light.shadow_enabled = on
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
-	_light.shadow_bias = 0.08
-	_light.shadow_normal_bias = 1.5
+	_light.shadow_bias = 0.025
+	_light.shadow_normal_bias = 0.45
+	_light.shadow_opacity = 1.0
+	if is_inside_tree():
+		get_tree().call_group("lamp_shadow_casters", "set_cast_shadows", on)
+
+
+## Включены ли тени светильника (новые святые берут отсюда).
+static var shadows_on := false
 
 
 func _process(delta: float) -> void:

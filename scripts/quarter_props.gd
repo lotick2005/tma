@@ -16,25 +16,24 @@ extends RefCounted
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const SIDES := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "E": Vector2i(1, 0), "W": Vector2i(-1, 0)}
 ## У стен переулка: вещей с коллизией мало, кувшинов немного.
-const ALLEY_WALL := ["basket", "sack", "rubble_block", "jar_small", "rope_coil", "crate", "stone_vessel", "jar_large"]
+const ALLEY_WALL := ["basket", "sack", "rubble_block", "jug_small", "rope_coil", "crate", "stone_vessel", "jug_large"]
 ## На земле переулка: черепки, камни, брошенное.
 const ALLEY_FLOOR := ["shards", "shards", "rubble_block", "sandals", "basket"]
 ## Что ставить в комнате каждого типа: «у стены» по очереди, «на середину» — по одному.
 const ROOM_SETS := {
-	"living": {"wall": ["mattress", "mat_rolled", "basket", "jug", "mattress", "jar_small", "pillow"], "mid": ["mat"]},
-	"bedroom": {"wall": ["bed", "chest", "jar_large", "stool", "cushion"], "mid": ["table"]},
-	"kitchen": {"wall": ["oven", "quern", "jar_large", "basket", "sack", "jug"], "mid": ["table"]},
-	"storage": {"wall": ["jar_large", "sack", "jar_large", "basket", "stone_vessel", "sack"], "mid": []},
-	"basement": {"wall": ["jar_large", "sack", "jar_large"], "mid": []},
+	"living": {"wall": ["mattress", "mat_rolled", "basket", "jug_small", "mattress", "jug_small", "pillow"], "mid": ["mat"]},
+	"bedroom": {"wall": ["bed", "chest", "jug_large", "stool", "cushion"], "mid": ["table"]},
+	"kitchen": {"wall": ["oven", "quern", "jug_large", "basket", "sack", "jug_small"], "mid": ["table"]},
+	"storage": {"wall": ["jug_large", "sack", "jug_large", "basket", "stone_vessel", "sack"], "mid": []},
+	"basement": {"wall": ["jug_large", "sack", "jug_large"], "mid": []},
 	"hall": {"wall": ["mat_rolled", "basket"], "mid": []},
 }
 
 var _q: QuarterBuilder
-var _b: LevelBuilder
-var _glows: Glows
+## Всё ставится через расстановщик.
+var placer: PropPlacer
 var _d: Dictionary
 var _rng := RandomNumberGenerator.new()
-var _mat: Material
 ## Клетки, где ничего с коллизией ставить нельзя (двери, лестницы и их концы, своды, мостки).
 var _keep_clear := {}
 ## Клетки, уже занятые крупным предметом.
@@ -51,13 +50,11 @@ var _empty := {}
 var _suppress := false
 
 
-func _init(quarter: QuarterBuilder, builder: LevelBuilder, density: Dictionary, glows: Glows) -> void:
+func _init(quarter: QuarterBuilder, prop_placer: PropPlacer, density: Dictionary) -> void:
 	_q = quarter
-	_b = builder
-	_glows = glows
+	placer = prop_placer
 	_d = density
 	_rng.seed = int(density.get("seed", 7))
-	_mat = PropLibrary.material()
 	for rect: Array in density.get("keep_empty", []):
 		for r in range(rect[1], rect[3] + 1):
 			for c in range(rect[0], rect[2] + 1):
@@ -65,7 +62,7 @@ func _init(quarter: QuarterBuilder, builder: LevelBuilder, density: Dictionary, 
 
 
 func build(rooms: Array, explicit: Array, on_walls: Array = []) -> void:
-	_b.local = true
+	placer.builder.local = true
 	for e in rooms:
 		_types[Vector2i(e[0], e[1])] = e[2]
 	_mark_clear()
@@ -74,81 +71,61 @@ func build(rooms: Array, explicit: Array, on_walls: Array = []) -> void:
 	_furnish_alleys()
 	_furnish_facades()
 	place_list(explicit, on_walls)
-	_b.local = false
-	_b.layer = 1
+	placer.builder.local = false
 
 
-## Предметы по списку: explicit — как PROPS, on_walls — как WALL_PROPS (см. файл данных уровня).
+## Предметы по списку (формат PROPS и WALL_PROPS — см. файл данных уровня):
+##   PROPS: [вид или "set:набор", колонка, ряд, поворот ° (null — по правилу реестра), сдвиг x, сдвиг z, {опции}]
+##   WALL_PROPS: [вид, колонка, ряд, сторона клетки со стеной "N"/"S"/"E"/"W", сдвиг вдоль стены]
+## Опции — как у PropPlacer.place: on (table, roof…), below (подвал под комнатой), scale, phys.
 func place_list(explicit: Array, on_walls: Array = []) -> void:
-	_b.local = true
+	placer.builder.local = true
 	for e in explicit:
 		var c: int = e[1]
 		var r: int = e[2]
-		var p := _q.cell_center(c, r) + Vector3(e[4] if e.size() > 4 else 0.0, e[6] if e.size() > 6 else 0.0,
-			e[5] if e.size() > 5 else 0.0)
-		place(e[0], p, deg_to_rad(e[3]), _q.cell(c, r) in QuarterBuilder.INDOOR, e[7] if e.size() > 7 else 1.0)
+		var opts: Dictionary = {}
+		var nums := []
+		for i in range(3, e.size()):
+			if e[i] is Dictionary:
+				opts = e[i]
+			else:
+				nums.append(e[i])
+		var yaw: float = NAN if nums.is_empty() or nums[0] == null else deg_to_rad(float(nums[0]))
+		var p := _q.cell_center(c, r) + Vector3(float(nums[1]) if nums.size() > 1 else 0.0, 0.0,
+			float(nums[2]) if nums.size() > 2 else 0.0)
+		var kind: String = e[0]
+		if kind.begins_with("set:"):
+			placer.place_set(kind.substr(4), p, 0.0 if is_nan(yaw) else yaw, opts)
+		else:
+			placer.place(kind, p, yaw, opts)
 	for e in on_walls:
 		var d: Vector2i = SIDES[e[3]]
 		var c: int = e[1]
 		var r: int = e[2]
-		if not _is_wall(_q.cell(c + d.x, r + d.y)):
-			push_warning("WALL_PROPS: у клетки (%d, %d) со стороны %s нет стены" % [c, r, e[3]])
 		var along: float = e[4] if e.size() > 4 else 0.0
-		place(e[0], _at_wall(c, r, d, 0.0, along), _yaw_from_wall(d), _q.cell(c, r) in QuarterBuilder.INDOOR)
-	_b.local = false
-	_b.layer = 1
+		placer.place(e[0], _at_wall(c, r, d, 0.3, along), NAN, {"on": "wall", "side": Vector3(d.x, 0, d.y)})
+	placer.builder.local = false
 
 
 ## Ставить дальше в другой строитель и огоньки (например, предметы «после тьмы» — отдельным узлом).
 func set_builder(builder: LevelBuilder, glows: Glows) -> void:
-	_b = builder
-	_glows = glows
+	placer.set_builder(builder, glows)
 
 
-## Поставить предмет: MultiMesh для частых, иначе в общий пакет; коллизия — коробка по KINDS.
-## scale — масштаб (дерево побольше, детская одежда поменьше).
-func place(kind: String, pos: Vector3, yaw: float, indoor: bool = false, scale: float = 1.0) -> void:
+## Поставить предмет через расстановщик (scripts/prop_placer.gd): pos — примерное место, yaw — поворот (NAN — по правилу
+## реестра), opts — как у PropPlacer.place (on, side, phys…). scale — масштаб.
+func place(kind: String, pos: Vector3, yaw: float, _indoor: bool = false, scale: float = 1.0, opts: Dictionary = {}) -> void:
 	if _suppress:
 		return
-	if Corpses.has(kind):
-		# Тело — модель персонажа в запечённой позе (scripts/corpses.gd), без коллизии
-		var cxf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), pos)
-		PropRegistry.add(kind, cxf)
-		_b.layer = LevelBuilder.INTERIOR_LAYER if indoor else 1
-		_b.add_mesh(Corpses.mesh(kind), cxf, Corpses.material(kind))
-		_b.blobs.add(cxf, Corpses.mesh(kind).get_aabb())
-		_b.layer = 1
-		return
-	var inf := PropLibrary.info(kind)
-	if not _solid_ok and inf.get("collide", Vector3.ZERO) != Vector3.ZERO:
+	if not _solid_ok and PropLibrary.info(kind).get("collide", Vector3.ZERO) != Vector3.ZERO:
 		kind = "basket"
-		inf = PropLibrary.info(kind)
-	var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), pos)
-	PropRegistry.add(kind, xf)
-	_b.layer = LevelBuilder.INTERIOR_LAYER if indoor else 1
-	# Атлас, своя текстура следов крови или модели (KINDS: mat, model)
-	var mat: Material = PropLibrary.material_for(kind) if inf.has("mat") or inf.has("model") else _mat
-	if inf.get("mm", false):
-		_b.add_instance(PropLibrary.mesh(kind), xf, mat)
-	else:
-		_b.add_mesh(PropLibrary.mesh(kind), xf, mat)
-	var size: Vector3 = inf.get("collide", Vector3.ZERO)
-	if size != Vector3.ZERO:
-		var at: Vector3 = inf.get("collide_at", Vector3.ZERO)
-		var rot := Basis(Vector3.UP, yaw)
-		# Коробка коллизии предмета не заслоняет запечённый свет: иначе предмет внутри неё весь чёрный
-		_b.occlude = false
-		_b.collision_box(Transform3D(rot, pos + xf.basis * at + Vector3.UP * size.y * scale * 0.5), size * scale)
-		_b.occlude = true
-	for g: Array in inf.get("glow", []):
-		var far: bool = g.size() > 3 and g[3]
-		_glows.add(xf * (g[0] as Vector3), g[1] * scale, Glows.Kind.FAR if far else Glows.Kind.NEAR, Glows.FIRE, g[2])
-	for sm: Array in inf.get("smoke", []):
-		_glows.add_smoke(xf * (sm[0] as Vector3), sm[1])
-	_b.layer = 1
-	# Что стоит вместе с предметом (корзина под плодами, череп в оссуарии)
-	for al: Array in inf.get("also", []):
-		place(al[0], xf * (al[1] as Vector3), yaw + float(al[2]), indoor, scale)
+	var o := opts.duplicate()
+	# Предмет на стене с поворотом: +Z поворота смотрит в стену
+	if (PropLibrary.info(kind).get("on", ["floor"]) as Array)[0] == "wall" and not is_nan(yaw) and not o.has("side"):
+		o.side = Basis(Vector3.UP, yaw) * Vector3.BACK
+	if not is_equal_approx(scale, 1.0):
+		o.scale = scale
+	placer.place(kind, pos, yaw, o)
 
 
 func _mark_clear() -> void:
@@ -282,7 +259,8 @@ func _furnish_room(cells: Array, kind: String, dead_end: bool) -> void:
 	if not edge.is_empty() and kind != "basement":
 		var e: Array = edge[0]
 		var d: Vector2i = e[1][0]
-		place("lamp_niche_lit" if _rng.randf() < 0.35 else "lamp_niche", _at_wall(e[0].x, e[0].y, d, 0.0), _yaw_from_wall(d), true)
+		_rng.randf()
+		place("lamp_niche_lit", _at_wall(e[0].x, e[0].y, d, 0.3), NAN, true, 1.0, {"on": "wall", "side": Vector3(d.x, 0, d.y)})
 	var items: Array = set.wall
 	for i in mini(items.size(), edge.size()):
 		var e: Array = edge[i]
@@ -303,8 +281,8 @@ func _furnish_room(cells: Array, kind: String, dead_end: bool) -> void:
 			place(it, center, _rng.randf_range(-0.2, 0.2), true)
 			if it == "table":
 				place("stool", center + Vector3(0.75, 0, 0.1), _rng.randf() * TAU, true)
-				place("jug", center + Vector3(-0.2, 0.705, 0), 0.0, true)
-				place("bread", center + Vector3(0.2, 0.705, 0.05), 0.0, true)
+				place("jug_small", center + Vector3(-0.2, 0, 0), 0.0, true, 1.0, {"on": "table"})
+				place("bread", center + Vector3(0.2, 0, 0.05), 0.0, true, 1.0, {"on": "table"})
 
 
 # ─── Дворы ───────────────────────────────────────────────────────────────────
@@ -347,7 +325,7 @@ func _furnish_courts() -> void:
 					continue
 				var p: Vector2i = e[0]
 				var d: Vector2i = e[1][0]
-				var it: String = _pick(["jar_large", "basket", "quern", "mat_rolled", "jug", "sack"])
+				var it: String = _pick(["jug_large", "basket", "quern", "mat_rolled", "jug_small", "sack"])
 				place(it, _at_wall(p.x, p.y, d, 0.35, _rng.randf_range(-0.25, 0.25)), _rng.randf() * TAU)
 
 
@@ -380,9 +358,13 @@ func _furnish_alleys() -> void:
 			# На ступенях террас случайных вещей нет: они стоят по высоте клетки и тонут в ступени (полировка демо 5)
 			_suppress = _empty.has(cell) or _q.in_terrace(r)
 			if k == "*":
-				# Вокруг завала — разлетевшиеся камни (без коллизии)
-				for i in 2:
-					place("rubble_block", center + Vector3(_rng.randf_range(-0.5, 0.5), 0, _rng.randf_range(-0.5, 0.5)), _rng.randf() * TAU)
+				# Вокруг завала — разлетевшиеся камни: на открытых клетках рядом, у края завала
+				for d: Vector2i in DIRS:
+					var roll := _rng.randf()
+					var nk := _q.cell(c + d.x, r + d.y)
+					if roll < 0.35 and nk in ".,+" and not _q.in_terrace(r + d.y):
+						place("rubble_block", center + Vector3(d.x, 0, d.y) * 0.85 + Vector3(_rng.randf_range(-0.3, 0.3), 0,
+							_rng.randf_range(-0.3, 0.3)) * Vector3(absf(d.y), 0, absf(d.x)), _rng.randf() * TAU)
 				continue
 			var ws := _walls_around(c, r)
 			# Трава в щелях у стен и между плит — чуть-чуть
@@ -413,8 +395,8 @@ func _furnish_alleys() -> void:
 			if ws.size() == 1 and _rng.randf() < p_laundry:
 				var d: Vector2i = ws[0]
 				if _width_across(c, r, d) == 2:
-					var mid := _q.cell_center(c, r) - Vector3(d.x, 0, d.y) * 0.5 + Vector3.UP * 2.7
-					place("laundry", mid, _yaw_from_wall(d))
+					var mid := _q.cell_center(c, r) - Vector3(d.x, 0, d.y) * 0.5
+					place("laundry", mid, _yaw_from_wall(d), false, 1.0, {"lift": 2.7})
 		_suppress = false
 
 

@@ -176,6 +176,17 @@ func _build() -> void:
 	lamp_sh_btn.button_pressed = _lamp.shadows
 	lamp_sh_btn.toggled.connect(func(on: bool) -> void: _lamp.set_shadows(on))
 	pic.add_child(lamp_sh_btn)
+	# Полировка демо 6: проверка расстановщика (PropPlacer, CorpsePlacer)
+	var boxes_btn := CheckButton.new()
+	boxes_btn.text = "Показать габариты предметов"
+	boxes_btn.button_pressed = PlaceDebug.is_shown(_level, PlaceDebug.BOXES)
+	boxes_btn.toggled.connect(func(on: bool) -> void: PlaceDebug.show_boxes(_level, on))
+	pic.add_child(boxes_btn)
+	var points_btn := CheckButton.new()
+	points_btn.text = "Показать точки опоры тел"
+	points_btn.button_pressed = PlaceDebug.is_shown(_level, PlaceDebug.POINTS)
+	points_btn.toggled.connect(func(on: bool) -> void: PlaceDebug.show_points(_level, on))
+	pic.add_child(points_btn)
 
 	# ─── Звук ───
 	var sgrid := _make_grid(snd)

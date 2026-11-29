@@ -16,9 +16,12 @@ extends Node
 const GATE_TUGS := 3
 const HAMMER_PAUSE := Vector2(1.5, 2.6)
 ## Пауза после рывков (поворот к скале, звуки, крест), с; поворот головы, с; крест поднимается последние CROSS_TIME с.
-const PAUSE_TIME := 7.0
-const TURN_TIME := 4.0
-const CROSS_TIME := 2.0
+## Полировка демо 6: на 1,8 с дольше (было 7 / 4 / 2) — крест поднимается медленнее, до него дольше тишина.
+const PAUSE_TIME := 8.8
+const TURN_TIME := 4.6
+const CROSS_TIME := 3.2
+## Пауза между ударом молотка и криком, с (была 0,35 — крик сразу за ударом; теперь — тишина, потом крик).
+const SCREAM_DELAY := 1.1
 ## Сколько раз скрипит балка, пока поднимается крест (wood_strain).
 const WOOD_STRAINS := 2
 ## Удар, после которого крик.
@@ -119,7 +122,7 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	for i in WOOD_STRAINS:
 		_after(CROSS_TIME * i / WOOD_STRAINS + 0.1, func() -> void:
 			AudioManager.play_3d("wood_strain", _behind + Vector3.UP * 2.0, {"db": ROCK_DB, "occlude": false}))
-	var ct := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var ct := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	ct.tween_property(_cross, "global_position", _cross_to, CROSS_TIME)
 	await _wait(CROSS_TIME)
 	_blackout()
@@ -133,7 +136,7 @@ func _hammer_loop() -> void:
 		AudioManager.play_3d("hammer_far", _behind, {"db": ROCK_DB, "occlude": false})
 		hits += 1
 		if hits == SCREAM_AFTER:
-			_after(0.35, func() -> void: AudioManager.play_3d("scream_pain", _behind + Vector3.UP, {"db": ROCK_DB, "occlude": false}))
+			_after(SCREAM_DELAY, func() -> void: AudioManager.play_3d("scream_pain", _behind + Vector3.UP, {"db": ROCK_DB, "occlude": false}))
 		elif hits > SCREAM_AFTER and hits % 2 == 0:
 			_after(0.4, func() -> void: AudioManager.play_3d("groan_pain", _behind + Vector3.UP, {"db": ROCK_DB, "occlude": false}))
 		await _wait(randf_range(HAMMER_PAUSE.x, HAMMER_PAUSE.y))

@@ -9,13 +9,18 @@ extends RefCounted
 static var _items: Array = []
 
 
+## Все предметы: [kind, Transform3D, AABB] (отладка: габариты предметов).
+static func items() -> Array:
+	return _items
+
+
 static func clear() -> void:
 	_items.clear()
 
 
 static func add(kind: String, xf: Transform3D) -> void:
 	var mesh := Corpses.mesh(kind) if Corpses.has(kind) else PropLibrary.mesh(kind)
-	var aabb := mesh.get_aabb().grow(0.04)
+	var aabb := mesh.get_aabb()
 	_items.append([kind, xf, aabb])
 
 
@@ -33,7 +38,7 @@ static func pick(from: Vector3, dir: Vector3, max_dist: float, hit_limit: float 
 		if xf.origin.distance_to(from) > max_dist + 4.0:
 			continue
 		var inv := xf.affine_inverse()
-		var hit: Variant = (it[2] as AABB).intersects_ray(inv * from, inv.basis * dir)
+		var hit: Variant = (it[2] as AABB).grow(0.04).intersects_ray(inv * from, inv.basis * dir)
 		if hit == null:
 			continue
 		var d := from.distance_to(xf * (hit as Vector3))
