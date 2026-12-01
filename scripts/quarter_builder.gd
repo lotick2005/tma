@@ -30,6 +30,9 @@ var z0 := 0.0
 var ground: PackedFloat32Array
 ## Завалы за заколоченными дверями: [точка, поворот] — ставит уровень (PropPlacer, набор "barricade").
 var barricades: Array = []
+## Украшения дверей (кровавые ладони на створке, занавесь в проёме): [вид, Transform3D] — ставит расстановщик
+## (PropPlacer.emit): точное место задаёт створка, а не данные.
+var door_decor: Array = []
 ## Верх моста Уилсона (Y).
 var deck_y := 0.0
 
@@ -910,8 +913,7 @@ func _build_doors() -> void:
 					if k == "H":
 						# Кровавые ладони и царапины на наружной стороне створки
 						var face := center + in3 * (0.42 - leaf_size.z * 0.5) + Vector3.UP * 0.02
-						_b.add_mesh(PropLibrary.mesh("blood_hands"), Transform3D(Basis.looking_at(out3), face), PropLibrary.material())
-						PropRegistry.add("blood_hands", Transform3D(Basis.looking_at(out3), face))
+						door_decor.append(["blood_hands", Transform3D(Basis.looking_at(out3), face)])
 				"B":
 					# Приоткрыта на щель, изнутри подпёрта мебелью: не пройти, но в щель видно завал
 					var basis := Basis(Vector3.UP, yaw - deg_to_rad(18.0 + _rng.randf() * 6.0))
@@ -922,8 +924,7 @@ func _build_doors() -> void:
 				"c":
 					# Занавесь в проёме, край отогнут; за ней темно, пройти нельзя
 					var xf := Transform3D(Basis(Vector3.UP, yaw), center + out3 * 0.2)
-					_b.add_mesh(PropLibrary.mesh("curtain"), xf, PropLibrary.material())
-					PropRegistry.add("curtain", xf)
+					door_decor.append(["curtain", xf])
 					_b.collision_box(Transform3D(Basis(Vector3.UP, yaw), center + in3 * 0.2 + Vector3.UP * 1.05), Vector3(1.0, 2.1, 0.4))
 				"d":
 					var open := deg_to_rad(65.0 + _rng.randf() * 20.0)

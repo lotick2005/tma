@@ -63,6 +63,8 @@ func _init(parent: Node3D) -> void:
 
 ## Меш с трансформом в общий пакет материала (с текущими layer и local).
 func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
+	if SceneLog.enabled:
+		SceneLog.add(mesh, xform)
 	var center := xform * mesh.get_aabb().get_center()
 	var size := LOCAL_CHUNK if local else CHUNK
 	var cx := floori(center.x / size)
@@ -81,6 +83,8 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 
 ## Экземпляр повторяющегося предмета (MultiMeshInstance3D по кускам INSTANCE_CHUNK м, «местный»).
 func add_instance(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
+	if SceneLog.enabled:
+		SceneLog.add(mesh, xform)
 	var cx := floori(xform.origin.x / INSTANCE_CHUNK)
 	var cz := floori(xform.origin.z / INSTANCE_CHUNK)
 	var key := "%d:%d:%d:%d" % [mesh.get_instance_id(), layer, cx, cz]
@@ -99,15 +103,23 @@ func box(base: Vector3, size: Vector3, mat: Material, tile: float = 1.0, collide
 	var xform := Transform3D(Basis(Vector3.UP, yaw), base + Vector3.UP * size.y * 0.5)
 	var c := cell_override if cell_override > 0.0 else cell
 	var e := minf(_inflate(), size[size.min_axis_index()] * 0.1)
-	add_mesh(PsxMesh.box(size + Vector3.ONE * e * 2.0, tile, c, skip_faces), xform, mat)
+	var vis := size + Vector3.ONE * e * 2.0
+	add_mesh(PsxMesh.box(vis, tile, c, skip_faces), xform, mat)
+	# Заслонитель (и опора для расстановщика, PlaceWorld) — по ВИДИМОЙ коробке, а не по коллизии: иначе предмет на
+	# крыше, ступени, постаменте ставится на 1–4,6 см ниже видимого верха и тонет в нём (полировка демо 7)
 	if collide:
+		var occ := occlude
+		occlude = false
 		collision_box(xform, size)
+		occlude = occ
+		if occlude:
+			_occ_boxes.append([xform, vis])
 	elif occlude:
 		# Видимая коробка без коллизии (парапет, перемычка) тоже заслоняет; жерди и брусья (два размера < 0,4 м) — нет
 		var dims := [size.x, size.y, size.z]
 		dims.sort()
 		if dims[1] >= 0.4:
-			_occ_boxes.append([xform, size])
+			_occ_boxes.append([xform, vis])
 
 
 ## Ящик по двум углам (min, max).

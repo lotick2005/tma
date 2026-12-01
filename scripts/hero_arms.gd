@@ -109,6 +109,11 @@ var _hold_target := 0.0
 ## Как держит: "palm" — в ладони, "neck" — за горло (тогда _hold_neck = [высота горла, радиус], _hold_h — толщина предмета).
 var _hold_grip := "palm"
 var _hold_neck := Vector2(0.3, 0.05)
+## Поворот предмета в руке вокруг вертикали (рад) и как он стоит в мире, пока его просто держат (не бросают):
+## ровно, горлом вверх — даже если рука чуть не дотянулась до цели IK.
+var _hold_yaw := 0.0
+var _hold_level := Basis()
+var _hold_level_w := 0.0
 var _hold_h := 0.05
 var _left_geo: Basis
 ## Предмет относительно кости левой кисти (жёстко в кисти — и в замахе, и в броске).
@@ -189,14 +194,16 @@ func set_lamp_out(out: bool, instant: bool = false) -> void:
 	lamp_changed.emit(out)
 
 
-## Левая держит предмет (HeroHands). grip: "palm" — лежит в ладони (thickness — его толщина, м),
-## "neck" — кувшин за горло (neck — [высота горла над дном, радиус горла], м).
-func set_left_holding(on: bool, grip := "palm", thickness := 0.05, neck := Vector2(0.3, 0.05)) -> void:
+## Левая держит предмет (HeroHands; как — data/props.gd: hold). grip: "palm" — лежит в ладони (thickness — его
+## толщина, м), "neck" — кувшин за горло (neck — [высота горла над дном, радиус горла], м); yaw — поворот предмета
+## вокруг вертикали, °: куда смотрит ручка.
+func set_left_holding(on: bool, grip := "palm", thickness := 0.05, neck := Vector2(0.3, 0.05), yaw := 0.0) -> void:
 	_hold_target = 1.0 if on else 0.0
 	if on:
 		_hold_grip = grip
 		_hold_h = thickness
 		_hold_neck = neck
+		_hold_yaw = deg_to_rad(yaw)
 
 
 ## Кости руки side ("Left", "Right", "Both") — из анимации anim_name в момент time с весом weight (0 — выкл).
@@ -346,17 +353,21 @@ func _apply(delta: float) -> void:
 			palm = (right_s - fwd_s * 0.2 + up_s * 0.1).normalized()
 			item = hp + fingers * palm_forward * 0.9 + palm * (_hold_neck.y + 0.012) - up_s * _hold_neck.x
 		else:
-			# В ладони: ладонь вверх, пальцы вперёд и чуть внутрь
+			# В ладони: ладонь вверх, пальцы вперёд и чуть внутрь; низ предмета (меш «посажен» низом на 0) — на ладони
 			fingers = (fwd_s + right_s * 0.35).normalized()
 			palm = up_s
-			item = hp + fingers * palm_forward + palm * (palm_up + _hold_h * 0.5)
+			item = hp + fingers * palm_forward + palm * palm_up
 		var hand_b := _frame(fingers, palm) * _left_geo.inverse()
-		_left_item = Transform3D(hand_b, hp).affine_inverse() * Transform3D(level, item)
+		var item_b := level * Basis(Vector3.UP, _hold_yaw)
+		_left_item = Transform3D(hand_b, hp).affine_inverse() * Transform3D(item_b, item)
+		_hold_level = (skel.global_transform.basis * item_b).orthonormalized()
+		_hold_level_w = hold_w
 		if hold_w > 0.001:
 			_solve_arm("Left", Transform3D(hand_b, hp), body_basis * Vector3(-0.8, -1.0, 0.35), false, hold_w)
 		_curl("Left", (left_curl_neck if _hold_grip == "neck" else left_curl_palm) * _hold)
 	else:
 		_hold_ready = false
+		_hold_level_w = 0.0
 
 	# Бросок: кости руки — из анимации (кадр ведёт HeroHands)
 	if throw_w > 0.001:
@@ -376,6 +387,11 @@ func _apply(delta: float) -> void:
 
 	# Предмет — в настоящей левой кисти (и в замахе, и в броске)
 	_left_grip = skel.global_transform * skel.get_bone_global_pose(_bones["LeftHand"]) * _left_item
+	if _hold_level_w > 0.001:
+		# Просто держит — предмет стоит ровно (кувшин горлом вверх), точка хвата остаётся в кисти
+		var grip := _left_grip * Vector3(0.0, _hold_neck.x if _hold_grip == "neck" else 0.0, 0.0)
+		var b := _left_grip.basis.orthonormalized().slerp(_hold_level, _hold_level_w)
+		_left_grip = Transform3D(b, grip - b * Vector3(0.0, _hold_neck.x if _hold_grip == "neck" else 0.0, 0.0))
 	for i in _left_nodes.size():
 		var n: Node3D = _left_nodes[i]
 		if is_instance_valid(n):

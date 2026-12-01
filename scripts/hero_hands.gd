@@ -213,6 +213,7 @@ func _update_held() -> void:
 	var info: Dictionary = S.KINDS[held_kind]
 	for i in held_count:
 		var mi := MeshInstance3D.new()
+		mi.set_meta("placed_by", "held")
 		mi.mesh = PropLibrary.mesh(info.mesh)
 		# Обычный слой: свой светильник и свет вокруг освещают предмет так же, как всё остальное
 		mi.material_override = PropLibrary.material_for(info.mesh)
@@ -221,11 +222,12 @@ func _update_held() -> void:
 		mi.top_level = true
 		_held_meshes.append(mi)
 	_arms.set_left_items(_held_meshes)
-	if info.has("neck"):
-		var n: Array = info.neck
-		_arms.set_left_holding(true, "neck", 0.0, Vector2(n[0], n[1]))
+	# Как держать — data/props.gd (hold): за горло (точка хвата, радиус) или в ладони; поворот — куда ручка
+	var hold: Dictionary = PropLibrary.info(info.mesh).get("hold", {})
+	if hold.get("grip", "palm") == "neck":
+		_arms.set_left_holding(true, "neck", 0.0, Vector2((hold.at as Vector3).y, hold.get("radius", 0.04)), hold.get("yaw", 0.0))
 	else:
-		_arms.set_left_holding(true, "palm", (info.size as Array)[1])
+		_arms.set_left_holding(true, "palm", (info.size as Array)[1], Vector2.ZERO, hold.get("yaw", 0.0))
 
 
 # ─── Бросить ─────────────────────────────────────────────────────────────────

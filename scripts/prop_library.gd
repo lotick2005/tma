@@ -57,8 +57,43 @@ static func mesh(kind: String) -> Mesh:
 			var inf := info(kind)
 			assert(inf.has("model"), "PropLibrary: нет меша для «%s»" % kind)
 			m = _model(inf.model)
+		if rests(kind):
+			m = MeshRest.rest(m, info(kind).has("model"), info(kind).get("settle", false))
+		elif info(kind).get("lean", false):
+			m = MeshRest.lean(m)
 		_meshes[kind] = m
 	return _meshes[kind]
+
+
+## Верх мебели под точкой (lx, lz) в координатах предмета: самый высокий видимый треугольник не выше hint + 0,15 м
+## (над прилавком бывает навес). NAN — над точкой мебели нет. Для расстановщика: что ставят на стол — на его видимый верх.
+static func top_at(kind: String, lx: float, lz: float, hint := INF) -> float:
+	if not _faces.has(kind):
+		_faces[kind] = mesh(kind).get_faces()
+	var f: PackedVector3Array = _faces[kind]
+	var best := -INF
+	var from := Vector3(lx, 10.0, lz)
+	for i in range(0, f.size(), 3):
+		var hit: Variant = Geometry3D.segment_intersects_triangle(from, Vector3(lx, -1.0, lz), f[i], f[i + 1], f[i + 2])
+		if hit == null:
+			continue
+		var y: float = (hit as Vector3).y
+		if y <= hint + 0.15 and y > best:
+			best = y
+	return NAN if best == -INF else best
+
+
+static var _faces := {}
+
+
+## Стоит или лежит (на полу, столе, полке, в нише, на крыше): меш «садится» на пол (MeshRest).
+## Не трогаются: плоское (кровь, пыль), то, что на стене и поверх других, прислонённое (lean), содержимое (contents)
+## и "rest": false.
+static func rests(kind: String) -> bool:
+	var inf := info(kind)
+	if inf.get("flat", false) or inf.get("lean", false) or inf.get("contents", false) or not inf.get("rest", true):
+		return false
+	return (inf.get("on", ["floor"]) as Array)[0] in ["floor", "table", "shelf", "niche", "roof"]
 
 
 static var _makers := {}
@@ -70,6 +105,14 @@ static func _static_has(fn: String) -> bool:
 		for md: Dictionary in scr.get_script_method_list():
 			_makers[md.name] = true
 	return _makers.has(fn)
+
+
+## Вид предмета по мешу ("" — не меш PropLibrary): для аудита (SceneLog).
+static func kind_of(m: Mesh) -> String:
+	for k: String in _meshes:
+		if _meshes[k] == m:
+			return k
+	return ""
 
 
 static func info(kind: String) -> Dictionary:
@@ -735,14 +778,6 @@ static func _make_sandals() -> Mesh:
 	return b.commit()
 
 
-## Брошенный плащ: смятая ткань бугром.
-static func _make_cloak() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0, 0.0), Vector2(0.55, 0.0), Vector2(0.45, 0.06), Vector2(0.25, 0.14), Vector2(0, 0.16)], 7,
-		Tile.CLOTH_RED, Vector3.ZERO, Basis(Vector3.UP, 0.4), Vector2(1.0, 0.65))
-	return b.commit()
-
-
 # ─── Зелень ──────────────────────────────────────────────────────────────────
 
 ## Олива: кривой ствол и низкая серо-зелёная крона из нескольких комков.
@@ -787,25 +822,27 @@ static func _make_pergola() -> Mesh:
 
 # ─── Римское (брошено у поста стражи) ────────────────────────────────────────
 
+## Шлем (модель prop_helmet) лежит на боку: модель повёрнута набок, устойчивое положение находит MeshRest.
 static func _make_helmet() -> Mesh:
-	var b := PB.new()
-	# Шлем типа Coolus: полусфера и назатыльник, на боку
-	var tilt := Basis(Vector3.BACK, 1.3)
-	b.lathe([Vector2(0.11, 0), Vector2(0.12, 0.05), Vector2(0.1, 0.12), Vector2(0.05, 0.16), Vector2(0, 0.17)], 7,
-		Tile.METAL, Vector3(0, 0.11, 0), tilt)
-	b.box(Vector3(-0.05, 0.03, 0.0), Vector3(0.12, 0.02, 0.2), Tile.METAL, tilt)
-	return b.commit()
+	return _model("prop_helmet", Transform3D(Basis(Vector3.BACK, 1.45) * Basis(Vector3.UP, 0.3), Vector3.ZERO))
 
 
 ## Копьё прислонено к стене: точка — у стены, древко наклонено к ней (модель prop_spear: вдоль X, наконечник — +X).
 static func _make_spear() -> Mesh:
-	var lean := Basis(Vector3.RIGHT, -0.2)
+	var lean := Basis(Vector3.RIGHT, 0.2)
 	return _model("prop_spear", Transform3D(lean * Basis(Vector3.BACK, PI * 0.5), lean * Vector3(0.0, 0.99, 0.0)))
 
 
 ## Копьё, упавшее на мостовую: вдоль Z, наконечник — к −Z.
 static func _make_spear_fallen() -> Mesh:
 	return _model("prop_spear", Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.0, 0.002, 0.0)))
+
+
+## Камень, на котором лежит светильник героя у места пробуждения (western_street._spawn_lamp; коллизию даёт уровень).
+static func _make_lamp_stone() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0.0, 0.16, 0.0), Vector3(0.46, 0.32, 0.38), Tile.STONE)
+	return b.commit()
 
 
 ## Калига: солдатская сандалия на толстой подошве с ремешками, слетела с ноги на бегу.
@@ -816,18 +853,6 @@ static func _make_caliga() -> Mesh:
 	for z in [-0.08, -0.01, 0.06]:
 		b.box(Vector3(0, 0.06, z), Vector3(0.12, 0.05, 0.025), Tile.SACK, tilt)
 	b.box(Vector3(0, 0.1, 0.11), Vector3(0.1, 0.09, 0.04), Tile.SACK, tilt)
-	return b.commit()
-
-
-## Жаровня на треноге: железная чаша с углями. Огонь — огоньки из реестра data/props.gd.
-static func _make_brazier() -> Mesh:
-	var b := PB.new()
-	for i in 3:
-		var a := TAU * i / 3.0
-		b.box(Vector3(cos(a) * 0.2, 0.42, sin(a) * 0.2), Vector3(0.04, 0.9, 0.04), Tile.IRON,
-			Basis(Vector3(-sin(a), 0, cos(a)), -0.18))
-	b.lathe([Vector2(0.08, 0.82), Vector2(0.3, 0.9), Vector2(0.34, 1.02), Vector2(0.3, 1.0), Vector2(0, 0.95)], 8, Tile.IRON)
-	b.lathe([Vector2(0.28, 0.99), Vector2(0.15, 1.06), Vector2(0, 1.07)], 7, Tile.CLAY_DARK)
 	return b.commit()
 
 
@@ -892,16 +917,6 @@ static func _make_table_tipped() -> Mesh:
 	for x in [-0.42, 0.42]:
 		for y in [0.06, 0.54]:
 			b.box(Vector3(x, y, 0.2), Vector3(0.05, 0.05, 0.36), Tile.WOOD_DARK)
-	return b.commit()
-
-
-## Деревянный сундук с обитыми углами.
-static func _make_chest() -> Mesh:
-	var b := PB.new()
-	b.box(Vector3(0, 0.25, 0), Vector3(0.9, 0.5, 0.5), Tile.WOOD_DARK)
-	b.box(Vector3(0, 0.52, 0), Vector3(0.92, 0.05, 0.52), Tile.WOOD)
-	for x in [-0.43, 0.43]:
-		b.box(Vector3(x, 0.27, 0), Vector3(0.05, 0.52, 0.53), Tile.IRON)
 	return b.commit()
 
 
@@ -1044,8 +1059,8 @@ static func _fruit_basket(tile: int, r: float, seed: int) -> Mesh:
 	var rng := _rng(seed)
 	for i in 9:
 		var a := rng.randf() * TAU
-		var d := rng.randf() * 0.15
-		var y := 0.26 + (0.15 - d) * 0.4 + rng.randf() * 0.03
+		var d := rng.randf() * 0.1
+		var y := 0.26 + (0.12 - d) * 0.4 + rng.randf() * 0.03
 		b.lathe([Vector2(0, -r), Vector2(r, -r * 0.3), Vector2(r * 0.9, r * 0.5), Vector2(0, r)], 5, tile,
 			Vector3(cos(a) * d, y, sin(a) * d))
 	return b.commit()
@@ -1064,15 +1079,6 @@ static func _make_coins() -> Mesh:
 
 
 # ─── Пасхальная трапеза ──────────────────────────────────────────────────────
-
-## Низкий стол для трапезы лёжа (0,4 м).
-static func _make_table_feast() -> Mesh:
-	var b := PB.new()
-	b.box(Vector3(0, 0.38, 0), Vector3(2.0, 0.05, 0.9), Tile.WOOD)
-	for p in [Vector2(-0.9, -0.38), Vector2(0.9, -0.38), Vector2(0.9, 0.38), Vector2(-0.9, 0.38)]:
-		b.box(Vector3(p.x, 0.18, p.y), Vector3(0.07, 0.36, 0.07), Tile.WOOD_DARK)
-	return b.commit()
-
 
 ## Ложе для трапезы: деревянное основание, тюфяк, валик.
 static func _make_couch() -> Mesh:
@@ -1730,7 +1736,7 @@ static func _make_basket_crushed() -> Mesh:
 
 ## Щит лежит лицом вверх, чуть перекошен (модель prop_shield: 1,10 × 0,48, длинная ось — X, лицо — +Y).
 static func _make_shield() -> Mesh:
-	return _model("prop_shield", Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(0.0, 0.01, 0.0)))
+	return _model("prop_shield")
 
 
 ## Щит прислонён к стене (точка у стены, лицо щита — в −Z), низ на земле: длинная ось модели — вверх, к стене.
@@ -1749,32 +1755,21 @@ static func _make_spear_broken() -> Mesh:
 	])
 
 
-## Жаровня опрокинута: тренога на боку, чаша лежит рядом, угли и зола рассыпаны веером (тлеющие — огоньки из реестра).
+## Опрокинутая жаровня: та же модель prop_brazier на боку (устойчивое положение — MeshRest), без огня;
+## рассыпанные угли и зола — отдельный вид coals_scattered (also в реестре: у модели свой материал, у углей — атлас).
 static func _make_brazier_overturned() -> Mesh:
+	return _model("prop_brazier", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO))
+
+
+## Рассыпанные угли и зола веером (у опрокинутой жаровни): плоское пятно золы и мелкие угли, остывшие.
+static func _make_coals_scattered() -> Mesh:
 	var b := PB.new()
-	# Тренога на боку: три ножки и кольцо
-	var tip := Basis(Vector3.BACK, PI * 0.5)
-	for i in 3:
-		var a := TAU * i / 3.0
-		var foot := Vector3(-0.85, 0.2 + sin(a) * 0.17, cos(a) * 0.42)
-		_limb(b, foot, Vector3(-0.1, 0.2 + sin(a) * 0.12, cos(a) * 0.12), 0.035, Tile.IRON)
-	b.lathe([Vector2(0.12, -0.02), Vector2(0.15, -0.02), Vector2(0.15, 0.02), Vector2(0.12, 0.02)], 8, Tile.IRON,
-		Vector3(-0.1, 0.2, 0.0), tip)
-	# Чаша на боку, отверстием к углям
-	b.lathe([Vector2(0.06, 0.0), Vector2(0.26, 0.06), Vector2(0.3, 0.17), Vector2(0.27, 0.17), Vector2(0, 0.12)], 9, Tile.IRON,
-		Vector3(0.15, 0.28, -0.05), Basis(Vector3.BACK, -PI * 0.5 + 0.25))
-	# Зола и угли веером
-	_blob(b, Vector3(0.55, 0.008, 0.0), 0.45, 0.32, Tile.BASALT, 105, 9)
+	_blob(b, Vector3(0.0, 0.006, 0.0), 0.45, 0.32, Tile.BASALT, 105, 9)
 	var rng := _rng(106)
 	for i in 12:
-		b.box(Vector3(rng.randf_range(0.3, 0.9), 0.02, rng.randf_range(-0.3, 0.3)), Vector3(0.045, 0.03, 0.04),
+		b.box(Vector3(rng.randf_range(-0.3, 0.35), 0.015, rng.randf_range(-0.28, 0.28)), Vector3(0.045, 0.03, 0.04),
 			Tile.SOOT if i % 3 else Tile.CLAY_DARK, Basis(Vector3.UP, rng.randf() * PI))
 	return b.commit()
-
-
-## Тлеющая жаровня (брошенный пост): та же тренога, вместо пламени угли — огоньки поменьше.
-static func _make_brazier_smoldering() -> Mesh:
-	return _make_brazier()
 
 
 # ─── Кровь ───────────────────────────────────────────────────────────────────
@@ -2114,8 +2109,10 @@ static func _make_grass_tuft() -> Mesh:
 	for i in 6:
 		var a := TAU * i / 6.0 + rng.randf() * 0.5
 		var h := rng.randf_range(0.12, 0.26)
+		# Основания травинок — по кругу 3 см (кустик опирается на землю, а не на одну точку)
+		var root := Vector3(cos(a) * 0.03, 0.0, sin(a) * 0.03)
 		var tip := Vector3(cos(a) * 0.08, h, sin(a) * 0.08)
-		b.quad(Vector3(-0.015, 0, 0), Vector3(0.015, 0, 0), tip + Vector3(0.005, 0, 0), tip - Vector3(0.005, 0, 0),
+		b.quad(root + Vector3(-0.015, 0, 0), root + Vector3(0.015, 0, 0), tip + Vector3(0.005, 0, 0), tip - Vector3(0.005, 0, 0),
 			Tile.GRASS if i % 3 else Tile.LEAF, true)
 	return b.commit()
 

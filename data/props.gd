@@ -25,12 +25,19 @@ extends RefCounted
 ##   low      — низкое (до ~0,2 м), можно перешагнуть: не занимает место, но и в стену не лезет;
 ##   collide  — коробка коллизии (ноль — без неё), collide_at — её сдвиг; mm — MultiMesh;
 ##   glow     — огоньки (Glows): [точка, радиус м, яркость, true — виден издалека]; smoke — дым: [точка, радиус];
-##   also     — что ставится вместе: [[вид, сдвиг, поворот рад], …]; mat — свой материал (кровь, следы).
+##   also     — что ставится вместе: [[вид, сдвиг, поворот рад], …]; mat — свой материал (кровь, следы);
+##   lean     — прислонён к стене (on: wall): меш касается стены (z = 0 сзади) и пола (MeshRest.lean);
+##   contents — лежит внутри другого предмета из also (плоды в корзине): на пол не «садится», опору не проверяют;
+##   rest     — false: меш не «садить» на пол (MeshRest.rest: низ на 0 и ровный);
+##   settle   — лежит на боку: меш поворачивается в устойчивое положение рядом с авторским (MeshRest);
+##   hold     — как держать в левой руке (вид из data/stealth.gd KINDS): точка хвата в координатах меша и поворот.
 ## Масштаб — по человеку (герой 1,75 м): стол 0,7 м, табурет 0,45 м, большой кувшин 0,8 м, дверь 2,1 м.
 const PROPS := {
 	# Быт
 	# Кувшины — модели Meshy: маленький (подбирают и бросают, он же в левой руке героя) и большой (у стен, на рынке)
-	"jug_small": {"collide": Vector3.ZERO, "mm": true, "model": "prop_jug_small", "phys": true, "scale": 0.08, "on": ["floor", "table", "shelf"]},
+	"jug_small": {"collide": Vector3.ZERO, "mm": true, "model": "prop_jug_small", "phys": true, "scale": 0.08, "on": ["floor", "table", "shelf"],
+		# В левой руке — кулак на горле (0,15 м над дном, радиус 4 см), ручка (у модели — к +X) к ладони
+		"hold": {"grip": "neck", "at": Vector3(0.0, 0.15, 0.0), "radius": 0.042, "yaw": 180.0}},
 	"jug_large": {"collide": Vector3(0.48, 0.8, 0.48), "model": "prop_jug_large", "phys": true, "scale": 0.06},
 	"stone_vessel": {"collide": Vector3.ZERO},
 	"basket": {"collide": Vector3.ZERO, "model": "prop_basket", "scale": 0.08},
@@ -55,8 +62,8 @@ const PROPS := {
 	"weights": {"collide": Vector3.ZERO, "on": ["table"]},
 	"crate": {"collide": Vector3(0.6, 0.5, 0.5)},
 	"fruit": {"collide": Vector3.ZERO, "mm": true, "low": true},
-	"basket_pomegranates": {"collide": Vector3.ZERO, "also": [["basket", Vector3.ZERO, 0.0]]},
-	"basket_figs": {"collide": Vector3.ZERO, "also": [["basket", Vector3.ZERO, 0.0]]},
+	"basket_pomegranates": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
+	"basket_figs": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"coins": {"collide": Vector3.ZERO, "mm": true, "flat": true},
 	"stall_overturned": {"collide": Vector3(2.0, 0.9, 1.1)},
 	# Полотнища на каркасах лотков и высыпанное зерно (полировка демо 4); точка — та же, что у лотка (stall), тот же поворот
@@ -69,9 +76,9 @@ const PROPS := {
 	"palm_branch": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	"lamb_pen": {"collide": Vector3(2.2, 0.9, 1.6)},
 	# Прерванная пасхальная трапеза: низкий стол, ложа, опресноки, чаши, горькие травы, кости ягнёнка
-	"table_feast": {"collide": Vector3(2.0, 0.4, 0.9), "surface": "table", "top": 0.405},
+	"table_feast": {"collide": Vector3(1.2, 0.38, 0.77), "surface": "table", "top": 0.37, "model": "prop_low_table"},
 	"couch": {"collide": Vector3(2.0, 0.5, 0.8)},
-	"cushion": {"collide": Vector3.ZERO, "low": true},
+	"cushion": {"collide": Vector3.ZERO, "low": true, "settle": true},
 	"matzah": {"collide": Vector3.ZERO, "mm": true, "on": ["table"]},
 	"cup": {"collide": Vector3.ZERO, "mm": true, "on": ["table"]},
 	"cup_spilled": {"collide": Vector3.ZERO, "on": ["table"]},
@@ -93,7 +100,7 @@ const PROPS := {
 	"shards": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	# Следы людей
 	"sandals": {"collide": Vector3.ZERO, "mm": true, "low": true},
-	"cloak": {"collide": Vector3.ZERO, "low": true},
+	"cloak": {"collide": Vector3.ZERO, "model": "prop_cloak", "low": true},
 	"litter": {"collide": Vector3(1.9, 0.5, 0.7), "low": true},
 	# Полотно, которым накрыли убитого: кладётся поверх тела-модели (Corpses: corpse_laid) в ту же точку
 	"cover_cloth": {"collide": Vector3.ZERO, "flat": true},
@@ -141,19 +148,25 @@ const PROPS := {
 	"fig_tree": {"collide": Vector3(0.5, 2.0, 0.5), "size": Vector3(0.7, 2.0, 0.7)},
 	"pergola": {"collide": Vector3.ZERO},
 	# Римское
-	"shield": {"collide": Vector3.ZERO, "model": "prop_shield", "low": true},
-	"shield_leaning": {"collide": Vector3.ZERO, "model": "prop_shield", "on": ["wall"], "rot": "wall"},
-	"spear_broken": {"collide": Vector3.ZERO, "model": "prop_spear", "low": true},
-	"helmet": {"collide": Vector3.ZERO, "low": true},
-	"spear": {"collide": Vector3.ZERO, "model": "prop_spear"},
-	"spear_fallen": {"collide": Vector3.ZERO, "model": "prop_spear", "low": true},
+	"shield": {"collide": Vector3.ZERO, "model": "prop_shield", "low": true, "settle": true},
+	"shield_leaning": {"collide": Vector3.ZERO, "model": "prop_shield", "on": ["wall"], "rot": "wall", "lean": true},
+	"spear_broken": {"collide": Vector3.ZERO, "model": "prop_spear", "low": true, "settle": true},
+	"helmet": {"collide": Vector3.ZERO, "model": "prop_helmet", "low": true, "settle": true},
+	"spear": {"collide": Vector3.ZERO, "model": "prop_spear", "on": ["wall"], "rot": "wall", "lean": true},
+	"spear_fallen": {"collide": Vector3.ZERO, "model": "prop_spear", "low": true, "settle": true},
 	"caliga": {"collide": Vector3.ZERO, "mm": true, "low": true},
-	"brazier_overturned": {"collide": Vector3.ZERO,
-		"glow": [[Vector3(0.5, 0.05, 0.2), 0.08, 0.7], [Vector3(0.8, 0.04, -0.1), 0.06, 0.5], [Vector3(0.35, 0.05, -0.25), 0.07, 0.6]]},
-	"brazier_smoldering": {"collide": Vector3(0.6, 1.0, 0.6),
-		"glow": [[Vector3(0.0, 1.03, 0.0), 0.22, 0.7, true], [Vector3(0.0, 1.15, 0.0), 0.6, 0.25, true]]},
-	"brazier": {"collide": Vector3(0.6, 1.0, 0.6),
-		"glow": [[Vector3(0.0, 1.05, 0.0), 0.3, 1.2, true], [Vector3(0.0, 1.3, 0.0), 0.9, 0.45, true]]},
+		# Жаровни — модель prop_brazier (0,8 м). С огнём каждая одной записью несёт всё: огоньки (glow), настоящий тёплый
+	# свет и треск огня (fire: свет [высота, яркость, радиус м], звук) и тень-пятно (blob). Опрокинутая — та же модель
+	# на боку, без огня, с рассыпанными углями.
+	"brazier_overturned": {"collide": Vector3.ZERO, "model": "prop_brazier", "blob": 0.6, "settle": true,
+		"also": [["coals_scattered", Vector3(0.0, 0.0, 0.55), 0.0]]},
+	"coals_scattered": {"collide": Vector3.ZERO, "low": true},
+	"brazier_smoldering": {"collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
+		"glow": [[Vector3(0.0, 0.79, 0.0), 0.22, 0.7, true], [Vector3(0.0, 0.9, 0.0), 0.6, 0.25, true]],
+		"fire": {"light": [1.0, 0.5, 4.0], "sound": "fire_crackle"}},
+	"brazier": {"collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
+		"glow": [[Vector3(0.0, 0.8, 0.0), 0.3, 1.2, true], [Vector3(0.0, 1.05, 0.0), 0.9, 0.45, true]],
+		"fire": {"light": [1.2, 1.0, 7.0], "sound": "fire_crackle"}},
 	# Двери: кровавые отпечатки ладоней и царапины (на створке), мебель, которой заваливают дверь изнутри
 	"blood_hands": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"curtain": {"collide": Vector3.ZERO},
@@ -165,7 +178,7 @@ const PROPS := {
 	"window_grille": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"stair_ext": {"collide": Vector3(3.9, 3.3, 0.9), "collide_at": Vector3(0.3, 0.0, -0.45), "on": ["wall"], "rot": "wall"},
 	"table_tipped": {"collide": Vector3.ZERO},
-	"chest": {"collide": Vector3(0.9, 0.55, 0.5), "surface": "table", "top": 0.55},
+	"trunk": {"collide": Vector3(0.9, 0.41, 0.54), "surface": "table", "top": 0.41, "model": "prop_trunk"},
 	# Интерьер
 	"table_low": {"collide": Vector3(1.0, 0.4, 0.6), "surface": "table", "top": 0.405},
 	"stool": {"collide": Vector3.ZERO, "model": "prop_stool", "phys": true},
@@ -174,12 +187,16 @@ const PROPS := {
 	"quern": {"collide": Vector3.ZERO},
 	"cistern": {"collide": Vector3(1.1, 0.5, 1.1)},
 	# Предметы с физикой (этап 5, scripts/phys_prop.gd): один черепок, камень для броска, камень в руке святого
-	"shard_piece": {"collide": Vector3.ZERO, "phys": true, "low": true},
-	"stone_throw": {"collide": Vector3.ZERO, "phys": true, "low": true},
+	"shard_piece": {"collide": Vector3.ZERO, "phys": true, "low": true, "hold": {"grip": "palm", "at": Vector3.ZERO, "yaw": 0.0}},
+	"stone_throw": {"collide": Vector3.ZERO, "phys": true, "low": true, "hold": {"grip": "palm", "at": Vector3.ZERO, "yaw": 0.0}},
 	"stone_held": {"collide": Vector3.ZERO, "low": true},
+	# Камень под светильником героя у места пробуждения (ставит уровень отдельным узлом, коллизия — его)
+	"lamp_stone": {"collide": Vector3.ZERO},
 	# Открытый оссуарий (маленькая история, CLAUDE.md §6): каменный ящик для костей, крышка сдвинута и лежит рядом,
 	# внутри кости и череп (череп — модель, отдельным видом). Точка — у стены (задняя сторона ящика к +Z).
-	"ossuary": {"collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.14, 0.13, 0.0), 2.6]]},
+	# Череп лежит на костях: сдвиг, высота и поворот подобраны перебором по видимым мешам (касается костей в 12 точках,
+	# ни во что не входит глубже 9 мм) — при правке меша оссуария или черепа подобрать заново
+	"ossuary": {"collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.06, 0.1542, 0.0), 3.316]]},
 	"skull": {"collide": Vector3.ZERO, "model": "prop_skull"},
 }
 
@@ -189,8 +206,8 @@ const PROPS := {
 ## поворот ° относительно набора (null — по правилу реестра), {опции расстановщика}]. Расстановщик ставит каждый сам:
 ## опускает на землю, сдвигает от стен и друг от друга.
 const SETS := {
-	# Брошенный римский пост: тлеющая жаровня, щит на земле, плащ (солдаты отступали к Антонии)
-	"post": [["brazier_smoldering", 0.0, 0.0, 0.0], ["shield", 1.1, 0.9, 60.0], ["cloak", -1.0, 0.8, 30.0]],
+	# Брошенный римский пост: тлеющая жаровня, щит на земле, шлем на боку, плащ (солдаты отступали к Антонии)
+	"post": [["brazier_smoldering", 0.0, 0.0, 0.0], ["shield", 1.1, 0.9, 60.0], ["helmet", 0.9, -0.7, 140.0], ["cloak", -1.0, 0.8, 30.0]],
 	# Тот же пост, но жаровня опрокинута
 	"post_overturned": [["brazier_overturned", 0.0, 0.0, 120.0], ["cloak", -1.0, 0.9, 70.0]],
 	# Лоток рынка: каркас, полотнище, светильник на прилавке, большой кувшин и корзины рядом
@@ -204,35 +221,41 @@ const SETS := {
 	"money_changer": [["table", 0.0, 0.0, 0.0], ["scales", 0.0, 0.0, 0.0, {"on": "table"}], ["weights", 0.35, 0.1, 0.0, {"on": "table"}],
 		["lamp_floor_lit", -0.35, -0.1, 30.0, {"on": "table"}], ["coins", 0.0, 1.0, 0.0], ["coins", 1.2, 0.3, 40.0], ["coins", -1.0, -0.6, 0.0]],
 	# Пасхальный стол прерванной трапезы (на низком столе)
+	# Низкий стол — модель prop_low_table 1,2 × 0,77 м; на нём всё через расстановщик (on: table, верх — по мешу)
 	"seder_table": [["table_feast", 0.0, 0.0, 0.0],
-		["matzah", -0.1, -0.2, 0.0, {"on": "table"}], ["matzah", 1.2, 0.2, 0.0, {"on": "table"}], ["matzah", 0.3, 0.25, 0.0, {"on": "table"}],
-		["cup", -0.4, 0.15, 0.0, {"on": "table"}], ["cup", 1.35, -0.15, 0.0, {"on": "table"}], ["cup_spilled", 0.8, 0.05, 60.0, {"on": "table"}],
-		["jug_small", 0.9, -0.25, 0.0, {"on": "table"}], ["bitter_herbs", 0.4, -0.1, 0.0, {"on": "table"}], ["lamb_bones", 1.0, 0.0, 0.0, {"on": "table"}],
-		["lamp_floor_lit", -0.35, -0.3, 90.0, {"on": "table"}], ["lamp_floor_lit", 1.35, 0.0, 270.0, {"on": "table"}]],
+		["matzah", -0.3, -0.14, 0.0, {"on": "table"}], ["matzah", 0.06, 0.2, 0.0, {"on": "table"}], ["matzah", 0.2, -0.12, 0.0, {"on": "table"}],
+		["cup", -0.46, 0.2, 0.0, {"on": "table"}], ["cup", 0.46, 0.2, 0.0, {"on": "table"}], ["cup_spilled", 0.08, -0.2, 60.0, {"on": "table"}],
+		["jug_small", -0.2, 0.22, 0.0, {"on": "table"}], ["bitter_herbs", -0.04, -0.03, 0.0, {"on": "table"}], ["lamb_bones", 0.28, 0.12, 0.0, {"on": "table"}],
+		["lamp_floor_lit", -0.45, -0.22, 90.0, {"on": "table"}], ["lamp_floor_lit", 0.44, -0.22, 270.0, {"on": "table"}]],
 	# Завал изнутри у заколоченной двери (видно в щель): опрокинутый столик, сундук, большой кувшин, табурет на боку
-	"barricade": [["table_tipped", 0.0, 0.25, 0.0], ["chest", 0.3, -0.4, 17.0], ["jug_large", -0.55, -0.3, 0.0]],
+	"barricade": [["table_tipped", 0.0, 0.25, 0.0], ["trunk", 0.3, -0.4, 17.0], ["jug_large", -0.55, -0.3, 0.0]],
 }
 
 
-## ─── Тела (scripts/corpse_placer.gd) ─────────────────────────────────────────────
-## Позы: как лежит тело. anims — анимации гибели по порядку (кого пробовать): "имя" — разовая анимация, берётся кадр,
-## где тело уже легло (скорость таза ≈ 0); "имя@t" — кадр t, с (позы-циклы: dying, lying_idle, crawl_back).
-## anchor — место по умолчанию: floor (у стены: «посреди» сдвигается к стене до 2 м), wall_sit (спиной к стене,
-## ноги вперёд), doorway (поперёк порога, голова на улице), stairs (ноги на ступени выше, голова ниже),
-## under_stairs, corner. Точки опоры у каждой позы одни и те же: голова, таз, кисти, ступни (BONES в corpse_placer.gd).
+## ─── Тела (scripts/corpse_placer.gd, запекание — tools/models/bake_corpses.gd) ────
+## Разрешённые позы (полировка демо 7): только явно «лежачие» кадры и сидя у стены, каждый посмотрен кадром
+## (docs/qa/polish7/poses.png). Кости не гнутся: тело в позе роняет физика (запекание), в игре поза только ставится.
+## anim — анимация, t — кадр, с (−1 — где тело уже легло: таз и голова до конца больше не двигаются);
+## anchor — как начинать падение при запекании: floor (у стены: «посреди» сдвигается к стене до 2 м),
+## wall_sit (спиной к стене, ноги вперёд), doorway (поперёк порога, голова на улице).
+## Вычеркнуты по кадрам: конец fall_back (полусидит, голова и плечи в воздухе), конец hit_fall (нога торчит вверх),
+## конец lying_pose (подол стоит торчком), scared_cower (висит на корточках), idle_defeated (стоя).
 const POSES := {
-	"prone": {"anims": ["fall_flat", "lying_idle@1.9"], "anchor": "floor", "desc": "ничком"},
-	"supine": {"anims": ["death01", "lying_pose", "fall_back"], "anchor": "floor", "desc": "навзничь"},
-	"side": {"anims": ["dying@3.3", "dying@4.6"], "anchor": "floor", "desc": "на боку"},
-	"curled": {"anims": ["dying@2.2", "dying@3.3"], "anchor": "floor", "desc": "свернувшись"},
-	"wall_sit": {"anims": ["crawl_back@0.0", "crawl_back@0.3"], "anchor": "wall_sit", "desc": "сидя у стены"},
-	"doorway": {"anims": ["fall_flat"], "anchor": "doorway", "desc": "наполовину в дверном проёме"},
-	"stairs": {"anims": ["fall_back", "hit_fall"], "anchor": "stairs", "desc": "свисает со ступени"},
-	"laid": {"anims": ["lying_idle@0.0", "lying_pose", "lying_idle@1.6"], "anchor": "floor", "desc": "уложен на спину"},
+	"prone": {"anim": "fall_flat", "t": -1.0, "anchor": "floor", "desc": "ничком"},
+	"supine": {"anim": "death01", "t": -1.0, "anchor": "floor", "desc": "навзничь"},
+	"side": {"anim": "dying", "t": 3.3, "anchor": "floor", "desc": "на боку"},
+	"curled": {"anim": "hit_collapse", "t": -1.0, "anchor": "floor", "desc": "свернувшись на боку"},
+	"sprawled": {"anim": "dying", "t": 2.2, "anchor": "floor", "desc": "раскинувшись на спине"},
+	"dying_end": {"anim": "dying", "t": 4.6, "anchor": "floor", "desc": "на боку, вытянувшись"},
+	"laid": {"anim": "lying_idle", "t": 0.0, "anchor": "floor", "desc": "уложен на спину"},
+	"collapse": {"anim": "walk_collapse", "t": -1.0, "anchor": "floor", "desc": "шёл и упал"},
+	"hit_collapse": {"anim": "hit_collapse", "t": -1.0, "anchor": "floor", "desc": "согнулся и завалился"},
+	"wall_sit": {"anim": "crawl_back", "t": 0.0, "anchor": "wall_sit", "desc": "сидя у стены"},
+	# В дверях — ничком, руки под собой (конец walk_collapse): с раскинутыми руками (fall_flat) не помещается в проём 1 м
+	"doorway": {"anim": "walk_collapse", "t": -1.0, "anchor": "doorway", "desc": "наполовину в дверном проёме"},
 }
 
-## Как погиб → позы (по порядку). Расстановщик берёт первую, что встала без пересечений со стенами и мебелью,
-## потом следующую, потом поворот ±30°.
+## Как погиб → позы (по порядку; берётся первая).
 const DEATHS := {
 	"trampled": ["prone"],
 	"beaten": ["supine", "side"],
@@ -241,9 +264,9 @@ const DEATHS := {
 	"curled": ["curled", "side"],
 	"fled": ["prone", "side"],
 	"laid": ["laid"],
-	"stairs": ["stairs", "supine"],
+	"stairs": ["supine"],
 	# В груде («места, куда сложили мёртвых»): тела свалены как дрова — все позы вперемешку
-	"heap": ["laid", "prone", "side", "supine", "curled"],
+	"heap": ["laid", "prone", "side", "supine", "curled", "sprawled"],
 }
 
 ## Что лежит вокруг тела (story у тела в данных уровня): pool — лужа под головой ("head") или телом ("body");
