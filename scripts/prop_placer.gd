@@ -16,6 +16,9 @@ extends RefCounted
 const P := preload("res://data/props.gd")
 ## Зазор между низом предмета и опорой, м.
 const GAP := 0.004
+## Плоское на полу (кровь, пыль, следы, пелены) — выше видимого пола на столько, м (полировка демо 8: 0,5–1 см;
+## вместе со сдвигом глубины в шейдере не мерцает при движении камеры).
+const FLAT_GAP := 0.008
 ## Насколько можно сдвинуть предмет, чтобы он встал, м, и шаг поиска.
 const SHIFT_MAX := 0.5
 const SHIFT_STEP := 0.1
@@ -216,7 +219,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 		if is_nan(y):
 			why = "нет ровной опоры (ступень, край)"
 			continue
-		var origin := Vector3(p.x, y - ab.position.y + GAP, p.z)
+		var origin := Vector3(p.x, y - ab.position.y + (FLAT_GAP if flat else GAP), p.z)
 		var bad := _blocked(kind, origin, yaw, ab, opts, flat)
 		if bad != "":
 			why = bad
@@ -259,7 +262,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 			y = world.floor_at(approx, up, 3.5)
 		if not is_nan(y):
 			stats.moved_notes.append("%s у %s: поставлен как в катсцене (%s)" % [kind, _where(approx), why])
-			return Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, y - ab.position.y + GAP, approx.z))
+			return Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, y - ab.position.y + (FLAT_GAP if flat else GAP), approx.z))
 	_skip(kind, approx, why)
 	return null
 
@@ -337,7 +340,7 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 		# одно из них совсем тонкое (до 1,2 см: монеты, черепки) — иначе видно, как одно входит в другое
 		if not e[3] and not me_solid and minf((e[2] as AABB).size.y, ab.size.y) < 0.012:
 			continue
-		if PropLibrary.info(e[0]).get("flat", false):
+		if PropLibrary.info(e[0]).get("flat", false) or PropLibrary.info(e[0]).get("shell", false):
 			continue
 		# Совсем тонкое низкое (монеты, черепки) крупному не мешает — оно на нём не «стоит»
 		if not e[3] and (e[2] as AABB).size.y < 0.04:
@@ -457,7 +460,7 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 	var inf := PropLibrary.info(kind)
 	PropRegistry.add(kind, xf)
 	builder.layer = LevelBuilder.INTERIOR_LAYER if indoor else 1
-	var mat: Material = PropLibrary.material_for(kind) if inf.has("mat") or inf.has("model") else _mat
+	var mat: Material = PropLibrary.material_for(kind) if inf.has("mat") or inf.has("model") or inf.get("flat", false) else _mat
 	if inf.get("mm", false):
 		builder.add_instance(PropLibrary.mesh(kind), xf, mat)
 	else:
@@ -473,9 +476,22 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 		builder.occlude = true
 		# Мебель с коллизией — опора и препятствие для следующих предметов и тел
 		_last_box = world.add_box(cxf, size * scl)
+	# Коллизия частями (караулка): каждая коробка — и препятствие для следующих предметов (опора, стена)
+	for part: Array in inf.get("parts", []):
+		var psize: Vector3 = (part[0] as Vector3) * scl
+		var prot := xf.basis.orthonormalized()
+		var pxf := Transform3D(prot, xf.origin + xf.basis * (part[1] as Vector3) + Vector3.UP * psize.y * 0.5)
+		builder.collision_box(pxf, psize)
+		world.add_box(pxf, psize)
 	for g: Array in inf.get("glow", []):
 		var far: bool = g.size() > 3 and g[3]
 		glows.add(xf * (g[0] as Vector3), g[1] * scl, Glows.Kind.FAR if far else Glows.Kind.NEAR, Glows.FIRE, g[2])
+	# Огонь светильника — одинаковый у всех (data/props.gd FLAME): ядро (даёт тёплое пятно) и ореол
+	if inf.has("flame"):
+		var fl: Dictionary = P.FLAME
+		var tip: Vector3 = xf * (inf.flame as Vector3) + Vector3.UP * float(fl.lift) * scl
+		glows.add(tip, float(fl.core[0]) * scl, Glows.Kind.NEAR, Glows.FIRE, float(fl.core[1]))
+		glows.add(tip, float(fl.halo[0]) * scl, Glows.Kind.NEAR, Glows.FIRE, float(fl.halo[1]), false)
 	for sm: Array in inf.get("smoke", []):
 		glows.add_smoke(xf * (sm[0] as Vector3), sm[1])
 	# Огонь (жаровня): настоящий свет и треск — уровень создаёт их по списку fires после сборки

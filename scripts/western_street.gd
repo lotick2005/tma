@@ -120,7 +120,9 @@ func _ready() -> void:
 	_build_props()
 	_build_lights()
 	# Запечённый свет (Свет 1): тёплые пятна у огоньков в нишах и жаровен
-	_b.warm_spots = _glows.light_spots()
+	# Огоньки «после тьмы» (светильники на площади и у её переулков) греют те же плиты: их строитель свет не
+	# запекает (полировка демо 8 — раньше у этих светильников не было тёплого пятна)
+	_b.warm_spots = _glows.light_spots() + _after_glows.light_spots()
 	_b.commit()
 	print("Запечённый свет: %d мс" % _b.bake_ms)
 	_glows.commit(_geometry)
@@ -480,8 +482,14 @@ func _build_navigation() -> void:
 		hi = maxf(hi, g)
 	nm.filter_baking_aabb = AABB(Vector3(_quarter.x0 - 1.0, lo - 3.0, _quarter.z0 - 1.0),
 		Vector3(_quarter.w + 2.0, hi - lo + 5.0, _quarter.h + 2.0))
+	# Полировка демо 8: и то, что «после тьмы» (предметы с коллизией у площади и в нижних рядах): навмеш строится после
+	# расстановки всех предметов и тел, святые не упираются в лотки и сундуки, которых нет в навмеше
 	var src := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, src, _geometry)
+	if _aftermath:
+		var src2 := NavigationMeshSourceGeometryData3D.new()
+		NavigationServer3D.parse_source_geometry_data(nm, src2, _aftermath)
+		src.merge(src2)
 	NavigationServer3D.bake_from_source_geometry_data(nm, src)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)
 	var region := NavigationRegion3D.new()

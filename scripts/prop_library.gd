@@ -43,7 +43,24 @@ static func material_for(kind: String) -> ShaderMaterial:
 			return blood_material()
 		"dust":
 			return dust_material()
+		"cloak":
+			return cloak_material(kind)
+	if inf.get("flat", false):
+		return flat_material()
 	return material()
+
+
+static var _flat_material: ShaderMaterial
+
+
+## Плоское на полу без своего материала (пелены, зерно, монеты, полотно): тот же атлас, но со сдвигом глубины к камере,
+## как у крови (полировка демо 8: не мерцает с плитами).
+static func flat_material() -> ShaderMaterial:
+	if _flat_material == null:
+		_flat_material = material().duplicate()
+		_flat_material.set_shader_parameter("depth_pull_base", 0.01)
+		_flat_material.set_shader_parameter("depth_pull_k", 0.006)
+	return _flat_material
 
 
 ## Меш вида: процедурный (_make_<вид>), а если такой функции нет — модель из реестра ("model": models/<имя>.glb как есть).
@@ -481,9 +498,19 @@ static func _make_mat() -> Mesh:
 ## Ниша для светильника: тёмное углубление в стене (копоть), каменная рамка и полка, на полке — светильник.
 ## Точка — у стены на высоте 0, ниша смотрит в −Z. Горящий вариант — lamp_niche_lit (огонёк из реестра).
 static func _make_lamp_niche() -> Mesh:
+	return _niche(false)
+
+
+## Горящая ниша (полировка демо 8): глубь ниши — закопчённая глина, а не чёрная дыра: её греет огонь (тёплое пятно
+## запечённого света), копоть — только над нишей.
+static func _make_lamp_niche_lit() -> Mesh:
+	return _niche(true)
+
+
+static func _niche(lit: bool) -> Mesh:
 	var b := PB.new()
-	# Тёмное «углубление» и копоть над ним
-	b.box(Vector3(0, 1.52, -0.012), Vector3(0.36, 0.38, 0.02), Tile.SOOT)
+	# «Углубление» (у горящей — освещённая огнём глина) и копоть над ним
+	b.box(Vector3(0, 1.52, -0.012), Vector3(0.36, 0.38, 0.02), Tile.CLAY_DARK if lit else Tile.SOOT)
 	b.box(Vector3(0, 1.88, -0.008), Vector3(0.24, 0.2, 0.012), Tile.SOOT)
 	# Рамка из светлого тёсаного камня и выступающая полка
 	b.box(Vector3(0, 1.31, -0.08), Vector3(0.54, 0.07, 0.17), Tile.STONE)
@@ -495,10 +522,6 @@ static func _make_lamp_niche() -> Mesh:
 		Tile.CLAY, Vector3(0, 1.345, -0.09))
 	b.box(Vector3(0, 1.365, -0.13), Vector3(0.035, 0.018, 0.06), Tile.CLAY)
 	return b.commit()
-
-
-static func _make_lamp_niche_lit() -> Mesh:
-	return _make_lamp_niche()
 
 
 static func _make_rope_coil() -> Mesh:
@@ -1408,6 +1431,320 @@ static func _ball(b: PB, c: Vector3, r: float, tile: int, scale_xz := Vector2.ON
 		c, Basis(), scale_xz)
 
 
+## ─── Пост стражи у ворот Антонии (полировка демо 8, п. 7) ─────────────────────
+## Караулка: каменная будка у стены крепости (задняя сторона — к стене, z = 0; открыта на −Z), под каменной крышей,
+## перед ней навес на двух столбах. Коллизия — частями (реестр: parts), внутрь можно войти и поставить мебель (shell).
+static func _make_guardhouse() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 1.15, -0.1), Vector3(2.6, 2.3, 0.2), Tile.STONE)
+	b.box(Vector3(-1.15, 1.1, -1.0), Vector3(0.3, 2.2, 1.8), Tile.STONE)
+	b.box(Vector3(1.15, 1.1, -1.0), Vector3(0.3, 2.2, 1.8), Tile.STONE)
+	b.box(Vector3(0, 2.3, -0.98), Vector3(2.8, 0.16, 2.06), Tile.STONE)
+	# Навес: столбы, балка, полотно от края крыши к балке
+	for x: float in [-1.2, 1.2]:
+		b.box(Vector3(x, 1.08, -3.0), Vector3(0.12, 2.16, 0.12), Tile.WOOD_DARK)
+	b.box(Vector3(0, 2.18, -3.0), Vector3(2.6, 0.1, 0.12), Tile.WOOD_DARK)
+	b.quad(Vector3(-1.35, 2.36, -2.0), Vector3(1.35, 2.36, -2.0), Vector3(1.35, 2.22, -3.06), Vector3(-1.35, 2.22, -3.06), Tile.CLOTH_OCHRE, true)
+	return b.commit()
+
+
+## Скамья вдоль стены караулки: доска на двух опорах, 1,3 м, сиденье 0,45 м.
+static func _make_bench() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 0.42, 0), Vector3(1.3, 0.06, 0.32), Tile.WOOD)
+	for x: float in [-0.5, 0.5]:
+		b.box(Vector3(x, 0.195, 0), Vector3(0.08, 0.39, 0.26), Tile.WOOD_DARK)
+	return b.commit()
+
+
+## Стойка для копий на стене: две перекладины с гнёздами (6), по краям стойки. Копья — отдельно (spear у стены).
+static func _make_spear_rack() -> Mesh:
+	var b := PB.new()
+	for x: float in [-0.62, 0.62]:
+		b.box(Vector3(x, 0.75, -0.08), Vector3(0.08, 1.5, 0.08), Tile.WOOD_DARK)
+	for y: float in [0.35, 1.25]:
+		b.box(Vector3(0, y, -0.12), Vector3(1.3, 0.07, 0.08), Tile.WOOD_DARK)
+		for i in 7:
+			b.box(Vector3(-0.54 + i * 0.18, y + 0.05, -0.17), Vector3(0.03, 0.04, 0.03), Tile.WOOD)
+	return b.commit()
+
+
+## Игральные кости: два костяных кубика по 1,6 см.
+static func _make_dice() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(-0.02, 0.008, 0.0), Vector3(0.016, 0.016, 0.016), Tile.LINEN, Basis(Vector3.UP, 0.4))
+	b.box(Vector3(0.025, 0.008, 0.018), Vector3(0.016, 0.016, 0.016), Tile.LINEN, Basis(Vector3.UP, 1.1))
+	return b.commit()
+
+
+## Рогатка: брус 2 м на высоте 0,45 м и сквозь него четыре пары заострённых кольев крест-накрест.
+static func _make_stakes() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 0.45, 0), Vector3(2.0, 0.14, 0.14), Tile.WOOD_DARK)
+	for i in 4:
+		var x := -0.75 + i * 0.5
+		for a: float in [0.8, -0.8]:
+			var bs := Basis(Vector3.RIGHT, a)
+			b.box(Vector3(x, 0.45, 0), Vector3(0.08, 1.2, 0.08), Tile.WOOD, bs)
+			# Острия
+			b.box(Vector3(x, 0.45, 0) + bs * Vector3(0, 0.63, 0), Vector3(0.05, 0.08, 0.05), Tile.WOOD_DARK, bs)
+	return b.commit()
+
+
+## Рогатка опрокинута: та же, завалилась на колья (устойчивое положение — MeshRest).
+static func _make_stakes_fallen() -> Mesh:
+	var m := _make_stakes()
+	var arr := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var rot := Basis(Vector3.RIGHT, 0.75) * Basis(Vector3.FORWARD, 0.08)
+	for i in v.size():
+		v[i] = rot * v[i]
+		n[i] = rot * n[i]
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+## Коновязь: брус на двух столбах (2,6 м, 1 м над землёй), на брусе — обрывки верёвок (лошадей увели или сорвались).
+## Ставится вдоль стены: задняя сторона к стене.
+static func _make_hitching_rail() -> Mesh:
+	var b := PB.new()
+	for x: float in [-1.2, 1.2]:
+		b.box(Vector3(x, 0.55, -0.35), Vector3(0.14, 1.1, 0.14), Tile.WOOD_DARK)
+	b.box(Vector3(0, 1.02, -0.35), Vector3(2.6, 0.12, 0.12), Tile.WOOD_DARK)
+	var rng := _rng(77)
+	for x: float in [-0.7, -0.1, 0.55, 0.9]:
+		var l := rng.randf_range(0.18, 0.4)
+		b.box(Vector3(x, 1.0 - l * 0.5, -0.43), Vector3(0.025, l, 0.025), Tile.STRAW, Basis(Vector3.FORWARD, rng.randf_range(-0.25, 0.25)))
+		b.box(Vector3(x, 1.02, -0.35), Vector3(0.05, 0.16, 0.16), Tile.STRAW)
+	return b.commit()
+
+
+## Каменное корыто с водой (1,4 × 0,5 м, 0,45 м высотой): стенки 7 см, тёмная вода чуть ниже края.
+static func _make_water_trough() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 0.05, 0), Vector3(1.4, 0.1, 0.5), Tile.STONE)
+	b.box(Vector3(0, 0.25, -0.215), Vector3(1.4, 0.4, 0.07), Tile.STONE)
+	b.box(Vector3(0, 0.25, 0.215), Vector3(1.4, 0.4, 0.07), Tile.STONE)
+	b.box(Vector3(-0.665, 0.25, 0), Vector3(0.07, 0.4, 0.36), Tile.STONE)
+	b.box(Vector3(0.665, 0.25, 0), Vector3(0.07, 0.4, 0.36), Tile.STONE)
+	b.quad(Vector3(-0.63, 0.37, -0.18), Vector3(0.63, 0.37, -0.18), Vector3(0.63, 0.37, 0.18), Vector3(-0.63, 0.37, 0.18), Tile.BASALT)
+	return b.commit()
+
+
+## Щит стоит на нижней кромке (стена щитов у баррикады): модель prop_shield поднята вертикально лицом на −Z,
+## чуть откинута назад; выгнутый скутум стоит на ребре сам.
+static func _make_shield_standing() -> Mesh:
+	return _model("prop_shield", Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.12), Vector3.ZERO))
+
+
+## ─── Плащ (полировка демо 8, п. 3) ─────────────────────────────────────────────
+## Модель Meshy с её текстурой во тьме читалась красным пятном. Два варианта, оба — на своей текстуре 128×128
+## (cloak_material): фото hessian_380 (переплетение), выцветший тёмно-красный, светлая кайма по краю, складки темнее
+## (тень запечена в текстуру по наклону и высоте ткани). Выбор — CLOAK_VARIANT (по кадрам во тьме, docs/qa/polish8).
+##   cloak_model — а) та же модель prop_cloak, развёртка заново — сверху (планарная), кайма — по краю силуэта;
+##   cloak_cloth — б) процедурный плоский кусок ткани 1,2 × 0,9 м с тремя мягкими складками, кайма, бронзовая фибула.
+const CLOAK_VARIANT := "cloak_cloth"
+const CLOAK_SIZE := Vector2(1.2, 0.9)
+const CLOAK_TEX := 128
+## Строки текстуры от CLOAK_BRONZE_ROW вниз — бронза фибулы (ткань их не использует).
+const CLOAK_BRONZE_ROW := 120
+const CLOAK_RED := Color(0.4, 0.17, 0.14)
+const CLOAK_HEM := Color(0.66, 0.55, 0.38)
+const CLOAK_BRONZE := Color(0.62, 0.44, 0.2)
+
+static var _cloak_tex := {}
+
+
+static func _make_cloak() -> Mesh:
+	return mesh(CLOAK_VARIANT)
+
+
+## а) Модель prop_cloak, развёртка сверху на всю текстуру (без строк бронзы).
+static func _make_cloak_model() -> Mesh:
+	var src := _model("prop_cloak")
+	var arr := src.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var lo := v[0]
+	var hi := v[0]
+	for p in v:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var uv := PackedVector2Array()
+	var vmax := float(CLOAK_BRONZE_ROW - 1) / CLOAK_TEX
+	for p in v:
+		uv.append(Vector2((p.x - lo.x) / maxf(hi.x - lo.x, 0.001), (p.z - lo.z) / maxf(hi.z - lo.z, 0.001) * vmax))
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_COLOR] = null
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
+
+## б) Плоский кусок ткани CLOAK_SIZE: сетка 16 × 12, три мягкие складки (гребни поперёк и наискось, до 6 см), один
+## угол чуть подвёрнут; лицевая сторона вверх. Фибула — бронзовый диск с иглой у верхнего края (бронза — нижние
+## строки текстуры).
+static func _make_cloak_cloth() -> Mesh:
+	var nx := 20
+	var nz := 15
+	var w := CLOAK_SIZE.x
+	var l := CLOAK_SIZE.y
+	var vmax := float(CLOAK_BRONZE_ROW - 1) / CLOAK_TEX
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 3.0
+	noise.seed = 23
+	var height := func(x: float, z: float) -> float:
+		# Складки: [направление, смещение, ширина, высота] — длинная вдоль, вторая наискось, третья короткая поперёк
+		var h := 0.0
+		for f: Array in [[Vector2(1.0, 0.2).normalized(), -0.16, 0.07, 0.085], [Vector2(0.85, -0.55).normalized(), 0.2, 0.055, 0.06],
+				[Vector2(0.15, 1.0).normalized(), 0.12, 0.08, 0.045]]:
+			var d := (Vector2(x, z).dot(f[0]) - float(f[1])) / float(f[2])
+			h += float(f[3]) * exp(-d * d)
+		# Подвёрнутый угол (+X, +Z): край приподнят
+		var c := clampf((x / (w * 0.5) + z / (l * 0.5) - 1.2) / 0.8, 0.0, 1.0)
+		return h + c * c * 0.07 + (noise.get_noise_2d(x, z) * 0.5 + 0.5) * 0.012
+	var pts := []
+	for j in nz + 1:
+		var row := []
+		for i in nx + 1:
+			var x := (float(i) / nx - 0.5) * w
+			var z := (float(j) / nz - 0.5) * l
+			# Край неровный (ткань легла не по линейке): крайние точки гуляют на ±4 см
+			if i == 0 or i == nx or j == 0 or j == nz:
+				x += noise.get_noise_2d(z * 2.0 + 5.0, x) * 0.04
+				z += noise.get_noise_2d(x * 2.0, z + 9.0) * 0.04
+			row.append(Vector3(x, height.call(x, z), z))
+		pts.append(row)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in nz:
+		for i in nx:
+			var q := [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]
+			var uvs := [Vector2(float(i) / nx, float(j) / nz * vmax), Vector2(float(i + 1) / nx, float(j) / nz * vmax),
+				Vector2(float(i + 1) / nx, float(j + 1) / nz * vmax), Vector2(float(i) / nx, float(j + 1) / nz * vmax)]
+			for k in [0, 1, 2, 0, 2, 3]:
+				st.set_uv(uvs[k])
+				st.add_vertex(q[k])
+	# Фибула: диск (6 сторон) и игла у верхнего края, на ткани
+	var fc := Vector3(-0.32, 0.0, -l * 0.5 + 0.08)
+	fc.y = height.call(fc.x, fc.z) + 0.004
+	var bu := Vector2(0.5, (CLOAK_BRONZE_ROW + 4.0) / CLOAK_TEX)
+	var r := 0.032
+	for k in 6:
+		var a0 := TAU * k / 6.0
+		var a1 := TAU * (k + 1) / 6.0
+		var p0 := fc + Vector3(cos(a0) * r, 0.012, sin(a0) * r)
+		var p1 := fc + Vector3(cos(a1) * r, 0.012, sin(a1) * r)
+		for tri in [[fc + Vector3.UP * 0.016, p1, p0], [p0, p1, p1 - Vector3.UP * 0.012], [p0, p1 - Vector3.UP * 0.012, p0 - Vector3.UP * 0.012]]:
+			for p: Vector3 in tri:
+				st.set_uv(bu)
+				st.add_vertex(p)
+	# Игла — тонкий брусок наискось через диск
+	var pin_a := fc + Vector3(-0.05, 0.008, 0.02)
+	var pin_b := fc + Vector3(0.05, 0.008, -0.02)
+	var side := (pin_b - pin_a).cross(Vector3.UP).normalized() * 0.004
+	for tri in [[pin_a - side, pin_b - side, pin_b + side], [pin_a - side, pin_b + side, pin_a + side],
+			[pin_a + side, pin_b + side, pin_b + side + Vector3.UP * 0.006], [pin_a + side, pin_b + side + Vector3.UP * 0.006, pin_a + side + Vector3.UP * 0.006]]:
+		for p: Vector3 in tri:
+			st.set_uv(bu)
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+static func cloak_material(kind: String) -> ShaderMaterial:
+	var k := CLOAK_VARIANT if kind == "cloak" else kind
+	if not _cloak_tex.has(k):
+		_cloak_tex[k] = PsxMaterial.make(_cloak_texture(mesh(k)))
+	return _cloak_tex[k]
+
+
+## Текстура плаща по его мешу (развёртка уже в мешу): переплетение hessian_380, выцветший тёмно-красный; по каждому
+## треугольнику ткани в текстуру пишется тень — темнее, где ткань наклонена (бок складки) и ниже (впадина);
+## кайма — светлая полоса 4 пикселя по краю того, что покрыто тканью; нижние строки — бронза фибулы.
+static func _cloak_texture(m: Mesh) -> ImageTexture:
+	var n := CLOAK_TEX
+	var rows := CLOAK_BRONZE_ROW
+	var arr := m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	if idx.is_empty():
+		for i in v.size():
+			idx.append(i)
+	var ylo := INF
+	var yhi := -INF
+	for p in v:
+		ylo = minf(ylo, p.y)
+		yhi = maxf(yhi, p.y)
+	var shade := PackedFloat32Array()
+	shade.resize(n * rows)
+	shade.fill(-1.0)
+	for t in range(0, idx.size(), 3):
+		var a := idx[t]
+		var b := idx[t + 1]
+		var c := idx[t + 2]
+		var ta := uv[a] * Vector2(n, n)
+		var tb := uv[b] * Vector2(n, n)
+		var tc := uv[c] * Vector2(n, n)
+		if maxf(ta.y, maxf(tb.y, tc.y)) >= rows:
+			continue
+		var lo := ta.min(tb).min(tc).floor()
+		var hi := ta.max(tb).max(tc).ceil()
+		var den := (tb.y - tc.y) * (ta.x - tc.x) + (tc.x - tb.x) * (ta.y - tc.y)
+		if absf(den) < 1e-6:
+			continue
+		for y in range(maxi(0, int(lo.y)), mini(rows, int(hi.y) + 1)):
+			for x in range(maxi(0, int(lo.x)), mini(n, int(hi.x) + 1)):
+				var px := Vector2(x + 0.5, y + 0.5)
+				var w0 := ((tb.y - tc.y) * (px.x - tc.x) + (tc.x - tb.x) * (px.y - tc.y)) / den
+				var w1 := ((tc.y - ta.y) * (px.x - tc.x) + (ta.x - tc.x) * (px.y - tc.y)) / den
+				var w2 := 1.0 - w0 - w1
+				if w0 < -0.02 or w1 < -0.02 or w2 < -0.02:
+					continue
+				var ny := absf((nr[a] * w0 + nr[b] * w1 + nr[c] * w2).normalized().y)
+				var hy := (v[a].y * w0 + v[b].y * w1 + v[c].y * w2 - ylo) / maxf(yhi - ylo, 0.001)
+				# Бок складки темнее (наклон), впадина темнее вершины
+				var s := clampf(0.3 + 0.7 * pow(ny, 4.0), 0.3, 1.0) * (0.7 + 0.3 * hy)
+				shade[y * n + x] = maxf(shade[y * n + x], s)
+	var photo := ProcTextures.photo_image("hessian_380")
+	var pm := ProcTextures.image_mean(photo) if photo else Color(0.5, 0.5, 0.5)
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGB8)
+	for y in n:
+		for x in n:
+			var g := 1.0
+			if photo:
+				var pc := photo.get_pixel(x % photo.get_width(), y % photo.get_height())
+				g = clampf((pc.r + pc.g + pc.b) / maxf(pm.r + pm.g + pm.b, 0.01), 0.6, 1.4)
+			if y >= rows:
+				img.set_pixel(x, y, CLOAK_BRONZE * lerpf(0.8, 1.15, g - 0.5))
+				continue
+			var s := shade[y * n + x]
+			# Край ткани: рядом (4 пикселя) нет ткани или край текстуры
+			var edge := false
+			for d: Vector2i in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4), Vector2i(3, 3), Vector2i(-3, 3), Vector2i(3, -3), Vector2i(-3, -3)]:
+				var q := Vector2i(x, y) + d
+				if q.x < 0 or q.y < 0 or q.x >= n or q.y >= rows or shade[q.y * n + q.x] < 0.0:
+					edge = true
+					break
+			var base := CLOAK_HEM if edge else CLOAK_RED
+			if s < 0.0:
+				s = 0.85
+			# Выцветание: пятнами светлее (шум по фото крупно)
+			var fade := 1.0
+			if photo:
+				var pc2 := photo.get_pixel((x * 3 + 17) % photo.get_width(), (y * 3 + 41) % photo.get_height())
+				fade = lerpf(0.88, 1.12, clampf(pc2.r / maxf(pm.r, 0.01) - 0.5, 0.0, 1.0))
+			var c := base * (s * g * fade)
+			img.set_pixel(x, y, Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
+
+
 ## Полотно, которым накрыли убитого (тело — модель Corpses "corpse_laid": таз в точке, голова в −Z).
 ## Ткань лежит по телу — бугор головы, грудь, колени — и складками на земле вокруг; ступни торчат наружу (+Z).
 static func _make_cover_cloth() -> Mesh:
@@ -1477,12 +1814,18 @@ const TRAIL_VARIANTS := 4
 
 static var _trail_mat: ShaderMaterial
 
+## Порядок прозрачных пятен на полу (полировка демо 8): пыль, потом следы волочения, сверху лужи и брызги. Без него
+## движок сортирует пятна разных материалов по расстоянию до камеры, и там, где лужа лежит на следе, они при движении
+## камеры меняются местами — кровь «мерцает».
+const DECAL_ORDER := {"dust": -3, "trail": -2, "blood": -1}
+
 
 ## Материал следов волочения: шейдер крови (мягкий край, альфа-смешивание), текстура 128×128 с четырьмя рисунками
 ## (по столбцу 32×128 на кусок), без дизеринга.
 static func trail_material() -> ShaderMaterial:
 	if _trail_mat == null:
 		_trail_mat = PsxMaterial.make_blood(_trail_texture())
+		_trail_mat.render_priority = DECAL_ORDER.trail
 	return _trail_mat
 
 
@@ -1493,6 +1836,7 @@ static var _blood_mat: ShaderMaterial
 static func blood_material() -> ShaderMaterial:
 	if _blood_mat == null:
 		_blood_mat = PsxMaterial.make_blood(_blood_spot_texture())
+		_blood_mat.render_priority = DECAL_ORDER.blood
 	return _blood_mat
 
 
@@ -1907,6 +2251,7 @@ static func _make_burial_dust() -> Mesh:
 static func dust_material() -> ShaderMaterial:
 	if _dust_mat == null:
 		_dust_mat = PsxMaterial.make_blood(_dust_spot_texture())
+		_dust_mat.render_priority = DECAL_ORDER.dust
 	return _dust_mat
 
 

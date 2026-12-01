@@ -1,22 +1,40 @@
 extends SceneTree
-## Полировка демо 7, п. 7 — проверочные кадры с высоты глаз героя (1,6 м над полом): каждое тело на виду, груда
-## в подвале с двух сторон, каждая жаровня (посты, ворота Антонии, маяк), рынок, дом трапезы, гончарня, по кадру на
-## каждый вид предмета из реестра (data/props.gd — первый такой на уровне) и предметы в левой руке (вид из глаз).
-## Свет — дневной (во тьме на кадре почти ничего не видно), герой и святые спрятаны.
-## Запуск (нужно окно): xvfb-run -a <godot> --path . -s tools/tests/qa_sweep.gd -- <папка кадров>
-## Потом листы: python3 tools/tests/contact_sheet.py <папка кадров> docs/qa/polish7/sheet 4 12
+## Проверочные кадры с высоты глаз героя (1,6 м над полом): каждое тело на виду, груда в подвале с двух сторон,
+## каждая жаровня (посты, ворота Антонии, маяк), места (рынок, открытые дома, площадь у ворот Антонии с трёх сторон,
+## караулка, рогатки, коновязь, баррикада, створки), по кадру на каждый вид предмета из реестра (data/props.gd —
+## первый такой на уровне) и предметы в левой руке (вид из глаз).
+## Полировка демо 8: по умолчанию — ВО ТЬМЕ, как в игре после вступления, со светом светильника в руке
+## (tools/tests/qa_dark.gd): дневные кадры не показывали негорящие лампы. -- --day — дневной свет (как в полировке 7).
+## Герой и святые спрятаны.
+## Запуск (нужно окно): xvfb-run -a <godot> --path . -s tools/tests/qa_sweep.gd -- <папка кадров> [--day]
+## Потом листы: python3 tools/tests/contact_sheet.py <папка кадров> docs/qa/polish8/sweep 4 12
 
 const P := preload("res://data/props.gd")
+const QaDark := preload("res://tools/tests/qa_dark.gd")
 const EYE := 1.6
 ## Места: [подпись, колонка, ряд, куда смотреть (колонка, ряд)].
 const PLACES := [
-	["рынок под мостом Уилсона", 15, 141, Vector2(14, 146)],
-	["дом прерванной трапезы", 24, 117, Vector2(26, 114)],
-	["мастерская гончара", 6, 158, Vector2(4, 161)],
+	["рынок под мостом Уилсона", 18, 139, Vector2(13, 142)],
+	["рынок: товар у лотков (мешки, корзины, кувшины)", 19, 134, Vector2(21, 131)],
+	["рынок: западный ряд", 7, 136, Vector2(5, 130)],
+	["рынок: у загона", 14, 136, Vector2(12, 138)],
+	["открытый дом: молельная комната", 19, 31, Vector2(15, 31)],
+	["открытый дом: прерванная трапеза", 24, 117, Vector2(26, 114)],
+	["открытый дом: разорённый", 17, 113, Vector2(14, 116)],
+	["открытый дом: мастерская гончара", 6, 158, Vector2(4, 161)],
 	["двор гончара: печь", 3, 152, Vector2(4, 155)],
-	["римский пост у ворот Антонии", 21, 11, Vector2(20, 4)],
+	["открытый дом: над подвалом (кладовая, оссуарий)", 13, 161, Vector2(15, 158)],
+	["открытый дом: с миквой", 15, 66, Vector2(16, 63)],
 	["последний бой римлянина", 11, 57, Vector2(13, 54)],
-	["комната над подвалом: оссуарий", 13, 161, Vector2(15, 158)],
+	# Площадь у ворот Антонии (полировка демо 8, п. 7): с трёх сторон и по частям; клетки дробные — точка в метрах
+	["ворота Антонии: с юга, из N4", 22, 13, Vector2(22, 0)],
+	["ворота Антонии: с юго-востока", 28, 9, Vector2(18, 1)],
+	["ворота Антонии: с запада, от коновязи", 11, 9, Vector2(22, 1)],
+	["ворота Антонии: караулка", 13, 5, Vector2(12, 0)],
+	["ворота Антонии: рогатки", 22, 12, Vector2(22, 8)],
+	["ворота Антонии: коновязь", 13, 7, Vector2(10, 6)],
+	["ворота Антонии: баррикада", 22, 7, Vector2(22, 3)],
+	["ворота Антонии: створки и «опоздавшие»", 22, 1, Vector2(22, -3)],
 ]
 
 var _lvl: Node3D
@@ -24,11 +42,14 @@ var _cam: Camera3D
 var _dir := ""
 var _n := 0
 var _world: PlaceWorld
+var _day := false
+var _qa: Variant = null
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	_dir = args[0] if args.size() > 0 else "/tmp/qa_frames"
+	_dir = args[0] if args.size() > 0 and not String(args[0]).begins_with("--") else "/tmp/qa_frames"
+	_day = args.has("--day")
 	_run()
 
 
@@ -44,17 +65,30 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(640, 480)
 	for c in get_nodes_in_group("click_to_start"):
 		c.queue_free()
-	_lvl.toggle_day()
+	if _day:
+		_lvl.toggle_day()
 	_world = (_lvl.get("_placer") as PropPlacer).world
 	var player: Node3D = _lvl.get_node("Player")
 	for s in _lvl.get("_saints"):
 		(s as Node3D).visible = false
+	if not _day:
+		# Во тьме предметы в руке видно только при своём светильнике
+		root.get_node("/root/GameState").has_lamp = true
+		if player.has_method("set_lamp"):
+			player.call("set_lamp", true, true)
 	await _held(player)
-	player.visible = false
-	_cam = Camera3D.new()
-	_cam.near = 0.05
-	_lvl.add_child(_cam)
-	_cam.current = true
+	if _day:
+		player.visible = false
+		_cam = Camera3D.new()
+		_cam.near = 0.05
+		_lvl.add_child(_cam)
+		_cam.current = true
+	else:
+		# Во тьме: своя камера со светом светильника в руке (qa_dark.gd), нумерация кадров — общая
+		_qa = QaDark.new(self, _lvl, _dir)
+		_qa.n = _n
+		await _qa.setup()
+		_cam = _qa.cam
 	# Тела на виду и груда
 	var heap_c := Vector3.ZERO
 	var heap_n := 0
@@ -76,8 +110,8 @@ func _run() -> void:
 			await _shot_at((it[1] as Transform3D).origin, 2.4, "жаровня: %s" % it[0])
 	# Места
 	for pl: Array in PLACES:
-		var from: Vector3 = _lvl.cell_point(pl[1], pl[2])
-		var to: Vector3 = _lvl.cell_point(int((pl[3] as Vector2).x), int((pl[3] as Vector2).y))
+		var from: Vector3 = _cell_at(pl[1], pl[2])
+		var to: Vector3 = _cell_at((pl[3] as Vector2).x, (pl[3] as Vector2).y)
 		await _shot_from(from + Vector3.UP * EYE, to + Vector3.UP * 0.5, "место: " + String(pl[0]), true)
 	# По кадру на каждый вид предмета
 	var seen := {}
@@ -120,6 +154,13 @@ func _run() -> void:
 	print("Видов, которых на уровне нет (сняты отдельно на площади): %d — %s" % [missing.size(), ", ".join(missing)])
 	print("Кадров: %d → %s" % [_n, _dir])
 	quit()
+
+
+## Точка клетки карты (можно за краем карты: ряд меньше 0 — к стене Антонии), на земле ближайшего ряда.
+func _cell_at(c: float, r: float) -> Vector3:
+	var q: QuarterBuilder = _lvl.get("_quarter")
+	var rr := clampi(int(r), 0, q.h - 1)
+	return Vector3(q.x0 + c + 0.5, q.ground[rr], q.z0 + r + 0.5)
 
 
 ## Предметы в левой руке — вид из глаз героя (смотрит чуть вниз, на руку).
@@ -202,6 +243,11 @@ func _free_dirs(target: Vector3, dist: float) -> Array:
 
 
 func _save(label: String) -> void:
+	if _qa != null:
+		_qa.n = _n
+		await _qa.save(label)
+		_n = _qa.n
+		return
 	await RenderingServer.frame_post_draw
 	var path := "%s/%03d" % [_dir, _n]
 	root.get_viewport().get_texture().get_image().save_png(path + ".png")
