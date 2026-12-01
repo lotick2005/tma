@@ -74,7 +74,8 @@ signal state_changed(saint: Saint, state: State)
 @export_group("Скорость")
 ## Бродит, идёт на шум, гонится, м/с. Герой: шаг 2,2, бег 4,6, присед 1,0.
 @export var wander_speed := 0.55
-@export var investigate_speed := 0.95
+## Полировка демо 8: на шум — 1,3 (было 0,95): услышанный за углом кувшин в 6–10 м он проверяет за 12 с.
+@export var investigate_speed := 1.3
 ## Погоня (полировка демо 3): чуть ниже бега героя (4,6) — за 5 с бега (выносливость) отрываешься на ~5 м;
 ## дальше спасает укрытие без света (hide_time).
 @export var chase_speed := 3.6
@@ -83,6 +84,12 @@ signal state_changed(saint: Saint, state: State)
 ## Столько секунд идёт, но почти не продвинулся — перестраивает путь; ещё столько же — бросает цель
 ## и возвращается на ближайшую точку патруля.
 @export var stuck_time := 1.2
+
+## Точка шума недостижима (за стеной, на крыше, в запертом доме): идёт к ближайшей достижимой не дальше стольких м
+## от шума и смотрит в сторону шума peer_min…peer_max с, потом ищет вокруг (полировка демо 8, CLAUDE.md §4).
+@export var reach_near := 3.0
+@export var peer_min := 4.0
+@export var peer_max := 6.0
 
 @export_group("Время")
 ## Тишина после того, как услышал, с.
@@ -124,6 +131,9 @@ var start_state := State.PRAY
 var character: CharacterModel
 var _agent: NavigationAgent3D
 var _target := Vector3.ZERO
+## Где был сам шум (_target — куда идти: шум или ближайшая к нему достижимая точка); сколько ещё смотреть на шум.
+var _noise := Vector3.ZERO
+var _peer := 0.0
 var _timer := 0.0
 var _search_left := 0.0
 var _search_center := Vector3.ZERO
@@ -281,6 +291,8 @@ func reset() -> void:
 	_heard_times.clear()
 	_step_heard = -100.0
 	_target = home
+	_noise = home
+	_peer = 0.0
 	_timer = 0.0
 	_search_left = 0.0
 	_search_center = home
@@ -353,9 +365,11 @@ func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> vo
 		return
 	# На посту (hold_ground): стук предмета — рывок головы и тишина, с места не сходит. Полировка демо 6: и когда он
 	# уже насторожился от шагов (раньше — только в молитве, а насторожившийся на кувшин не реагировал вовсе)
+	# Полировка демо 8 (CLAUDE.md §4: услышал — идёт на звук): и он идёт проверить, потом возвращается на пост
 	if hold_ground and source != "step" and state in [State.PRAY, State.ALERT, State.INVESTIGATE, State.SEARCH]:
 		if _hears(pos, radius * object_hearing):
 			_startle_on(pos)
+			hear(pos)
 		return
 	if not _hears(pos, radius * hearing):
 		return
@@ -417,7 +431,8 @@ func hear(pos: Vector3) -> void:
 			if d < chase_instant or (_heard_times.size() >= 2 and d < chase_distance):
 				_enter(State.CHASE)
 			else:
-				_enter(State.INVESTIGATE)
+				# Новый шум, пока шёл на прежний: путь — заново (к новой точке или ближайшей к ней достижимой)
+				_enter(State.INVESTIGATE, true)
 		State.CHASE:
 			_target = pos
 			_lose = chase_lose_time
@@ -497,6 +512,9 @@ func _enter(s: State, force := false) -> void:
 					AudioManager.play_3d("steps_barefoot", global_position + Vector3.UP * 0.05, {"db": -3.0}))
 		State.INVESTIGATE:
 			_voice("search")
+			_noise = _target
+			_target = _reachable(_noise)
+			_peer = 0.0
 			_agent.target_position = _target
 		State.SEARCH:
 			_voice("search")
@@ -562,12 +580,26 @@ func _physics_process(delta: float) -> void:
 				else:
 					_enter(State.INVESTIGATE)
 		State.INVESTIGATE:
-			want = _target
-			speed = investigate_speed
-			if _arrived(_target) or _nav_done(_target):
-				# Дошёл (или ближе не подойти: шум за стеной, в запертом доме) — ищет здесь
-				_target = global_position
-				_enter(State.SEARCH)
+			if _peer > 0.0:
+				# Ближе к шуму не подойти: стоит и смотрит туда, потом ищет вокруг
+				_peer -= delta
+				_turn_toward(_noise, delta, 0.8)
+				if _peer <= 0.0:
+					_target = global_position
+					_enter(State.SEARCH)
+			else:
+				want = _target
+				speed = investigate_speed
+				if _arrived(_target) or _nav_done(_target):
+					var gap := Vector2(_noise.x - global_position.x, _noise.z - global_position.z).length()
+					if gap > 1.2:
+						want = Vector3.ZERO
+						speed = 0.0
+						_peer = randf_range(peer_min, peer_max)
+					else:
+						# Дошёл до места шума — ищет здесь
+						_target = global_position
+						_enter(State.SEARCH)
 		State.SEARCH:
 			_search_left -= delta
 			_timer -= delta
@@ -766,6 +798,34 @@ func _turn_to_yaw(yaw: float, delta: float) -> void:
 	var diff := wrapf(yaw - rotation.y, -PI, PI)
 	var step := deg_to_rad(turn_speed) * delta
 	rotation.y += clampf(diff, -step, step)
+
+
+## Куда идти на шум p: сама точка, если до неё есть путь по навмешу; иначе — ближайшая к шуму достижимая точка
+## не дальше reach_near м (кольца 1, 2, 3 м вокруг шума); если и такой нет — конец пути, ближайший к шуму.
+func _reachable(p: Vector3) -> Vector3:
+	if not _nav_ready():
+		return p
+	var map := _agent.get_navigation_map()
+	var path := NavigationServer3D.map_get_path(map, global_position, p, true)
+	if path.is_empty():
+		return p
+	var best: Vector3 = path[path.size() - 1]
+	var best_d := Vector2(best.x - p.x, best.z - p.z).length()
+	if best_d <= 0.6:
+		return best
+	for ring: float in [1.0, 2.0, reach_near]:
+		for i in 8:
+			var a := TAU * i / 8.0
+			var c := NavigationServer3D.map_get_closest_point(map, p + Vector3(cos(a), 0.0, sin(a)) * ring)
+			var cd := Vector2(c.x - p.x, c.z - p.z).length()
+			if cd > reach_near or cd >= best_d:
+				continue
+			var pc := NavigationServer3D.map_get_path(map, global_position, c, true)
+			if pc.is_empty() or (pc[pc.size() - 1] as Vector3).distance_to(c) > 0.3:
+				continue
+			best = c
+			best_d = cd
+	return best
 
 
 func _random_near(p: Vector3, r: float) -> Vector3:

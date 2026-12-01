@@ -14,6 +14,12 @@ global uniform float psx_light_max;
 
 uniform sampler2D albedo_texture : source_color, filter_nearest, repeat_disable, hint_default_white;
 uniform vec4 albedo_color : source_color = vec4(1.0);
+// Сдвиг к камере вдоль луча (полировка демо 8): у пятна и плит под ним разные вершины, дрожание вершин сдвигает их
+// по-разному — без сдвига кровь мерцает с полом (z-fighting). Сдвиг = base + k × расстояние (м), не больше max.
+// На экране пятно не смещается (точка едет по лучу к глазу), перекрыть может только то, что ближе сдвига к полу.
+uniform float depth_pull_base = 0.01;
+uniform float depth_pull_k = 0.006;
+uniform float depth_pull_max = 0.12;
 
 varying vec3 affine_uv;
 varying float affine_k;
@@ -21,7 +27,9 @@ varying float fog_k;
 
 void vertex() {
 	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec4 clip = PROJECTION_MATRIX * vec4(view_pos, 1.0);
+	float vd = length(view_pos);
+	vec3 pulled = view_pos - view_pos / max(vd, 0.001) * min(depth_pull_base + depth_pull_k * vd, min(depth_pull_max, vd * 0.5));
+	vec4 clip = PROJECTION_MATRIX * vec4(pulled, 1.0);
 	if (psx_snap_pixels > 0.0 && clip.w > 0.0) {
 		vec2 grid = VIEWPORT_SIZE * 0.5 / psx_snap_pixels;
 		vec2 ndc = clip.xy / clip.w;

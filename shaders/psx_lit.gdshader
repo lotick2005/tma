@@ -39,6 +39,10 @@ uniform vec3 self_illum_color : source_color = vec3(1.0);
 uniform float near_discard = 0.0;
 // Не рисовать пиксели текстуры прозрачнее этого (0 — выкл). Для следов крови: край — дизером в самой текстуре.
 uniform float alpha_cut = 0.0;
+// Сдвиг к камере вдоль луча, м: base + k × расстояние, не больше 0,12 (0 — выкл). Только у плоского на полу
+// (пелены, зерно, монеты — PropLibrary.flat_material): не мерцает с плитами при дрожании вершин (полировка демо 8).
+uniform float depth_pull_base = 0.0;
+uniform float depth_pull_k = 0.0;
 
 // xy — UV, умноженные на w; z — сам w. Деление во fragment() убирает перспективную коррекцию.
 varying vec3 affine_uv;
@@ -47,7 +51,12 @@ varying float fog_k;
 
 void vertex() {
 	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec4 clip = PROJECTION_MATRIX * vec4(view_pos, 1.0);
+	vec3 pulled = view_pos;
+	if (depth_pull_base > 0.0) {
+		float vd = length(view_pos);
+		pulled -= view_pos / max(vd, 0.001) * min(depth_pull_base + depth_pull_k * vd, min(0.12, vd * 0.5));
+	}
+	vec4 clip = PROJECTION_MATRIX * vec4(pulled, 1.0);
 	if (psx_snap_pixels > 0.0 && clip.w > 0.0) {
 		// NDC -1..1 → сетка с шагом psx_snap_pixels пикселей
 		vec2 grid = VIEWPORT_SIZE * 0.5 / psx_snap_pixels;

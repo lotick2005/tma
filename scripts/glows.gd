@@ -14,9 +14,10 @@ const FIRE := Color(1.0, 0.58, 0.22)
 var _quads := {Kind.NEAR: [], Kind.FAR: [], Kind.SMOKE: []}
 
 
-## Огонёк: центр в мировых координатах, радиус (м), цвет, яркость.
-func add(pos: Vector3, radius: float, kind: Kind = Kind.NEAR, color: Color = FIRE, intensity: float = 1.0) -> void:
-	(_quads[kind] as Array).append([pos, radius, Color(color.r, color.g, color.b, intensity)])
+## Огонёк: центр в мировых координатах, радиус (м), цвет, яркость. warm = false — не даёт тёплого пятна
+## (ореол вокруг огня светильника: пятно уже есть от ядра).
+func add(pos: Vector3, radius: float, kind: Kind = Kind.NEAR, color: Color = FIRE, intensity: float = 1.0, warm := true) -> void:
+	(_quads[kind] as Array).append([pos, radius, Color(color.r, color.g, color.b, intensity), warm])
 
 
 ## Тёплые пятна для запечённого света (VertexLight): [позиция, радиус, сила] — ниши и светильники (NEAR) —
@@ -24,9 +25,11 @@ func add(pos: Vector3, radius: float, kind: Kind = Kind.NEAR, color: Color = FIR
 func light_spots() -> Array:
 	var out := []
 	for q: Array in _quads[Kind.NEAR]:
-		out.append([q[0], VertexLight.WARM_NEAR, clampf((q[2] as Color).a, 0.2, 1.0)])
+		if q.size() < 4 or q[3]:
+			out.append([q[0], VertexLight.WARM_NEAR, clampf((q[2] as Color).a, 0.2, 1.0)])
 	for q: Array in _quads[Kind.FAR]:
-		out.append([q[0], VertexLight.WARM_FAR, clampf((q[2] as Color).a, 0.2, 1.0)])
+		if q.size() < 4 or q[3]:
+			out.append([q[0], VertexLight.WARM_FAR, clampf((q[2] as Color).a, 0.2, 1.0)])
 	return out
 
 

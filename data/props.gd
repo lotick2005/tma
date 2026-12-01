@@ -25,12 +25,21 @@ extends RefCounted
 ##   low      — низкое (до ~0,2 м), можно перешагнуть: не занимает место, но и в стену не лезет;
 ##   collide  — коробка коллизии (ноль — без неё), collide_at — её сдвиг; mm — MultiMesh;
 ##   glow     — огоньки (Glows): [точка, радиус м, яркость, true — виден издалека]; smoke — дым: [точка, радиус];
+##   flame    — огонь глиняного светильника: точка кончика носика (в координатах меша); расстановщик ставит над ней
+##              одинаковый у всех огонь FLAME (ядро + ореол) и тёплое пятно запечённого света;
 ##   also     — что ставится вместе: [[вид, сдвиг, поворот рад], …]; mat — свой материал (кровь, следы);
+##   parts    — коробки коллизии частями [[размер, центр низа], …] (будка: стены, крыша, столбы — внутрь можно войти);
+##   shell    — внутри его габарита можно ставить другое (мешают только parts: мебель в караулке);
 ##   lean     — прислонён к стене (on: wall): меш касается стены (z = 0 сзади) и пола (MeshRest.lean);
 ##   contents — лежит внутри другого предмета из also (плоды в корзине): на пол не «садится», опору не проверяют;
 ##   rest     — false: меш не «садить» на пол (MeshRest.rest: низ на 0 и ровный);
 ##   settle   — лежит на боку: меш поворачивается в устойчивое положение рядом с авторским (MeshRest);
 ##   hold     — как держать в левой руке (вид из data/stealth.gd KINDS): точка хвата в координатах меша и поворот.
+## Огонь светильника (полировка демо 8): у всех горящих светильников одинаковый — ядро над кончиком носика и мягкий
+## ореол вокруг (виден издалека как тёплая точка; раньше было одно ядро 2 см — в 320×240 меньше пикселя, лампа
+## читалась потухшей). lift — над кончиком, м; core / halo — [радиус м, яркость]. Тёплое пятно — только от ядра.
+const FLAME := {"lift": 0.022, "core": [0.085, 1.3], "halo": [0.36, 0.34]}
+
 ## Масштаб — по человеку (герой 1,75 м): стол 0,7 м, табурет 0,45 м, большой кувшин 0,8 м, дверь 2,1 м.
 const PROPS := {
 	# Быт
@@ -45,7 +54,7 @@ const PROPS := {
 	"mat_rolled": {"collide": Vector3.ZERO, "low": true},
 	"mat": {"collide": Vector3.ZERO, "low": true},
 	"lamp_niche": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
-	"lamp_niche_lit": {"collide": Vector3.ZERO, "glow": [[Vector3(0.0, 1.385, -0.15), 0.07, 1.0]], "on": ["wall"], "rot": "wall"},
+	"lamp_niche_lit": {"collide": Vector3.ZERO, "flame": Vector3(0.0, 1.374, -0.16), "on": ["wall"], "rot": "wall"},
 	"rope_coil": {"collide": Vector3.ZERO, "low": true},
 	"laundry": {"collide": Vector3.ZERO, "on": ["over"]},
 	"herbs": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
@@ -54,7 +63,7 @@ const PROPS := {
 	"pillow": {"collide": Vector3.ZERO, "low": true},
 	"bed": {"collide": Vector3(1.95, 0.6, 0.9)},
 	"lamp_floor": {"collide": Vector3.ZERO, "mm": true, "low": true},
-	"lamp_floor_lit": {"collide": Vector3.ZERO, "glow": [[Vector3(0.0, 0.05, -0.085), 0.05, 0.9]], "low": true},
+	"lamp_floor_lit": {"collide": Vector3.ZERO, "flame": Vector3(0.0, 0.031, -0.085), "low": true},
 	"shutter": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	# Рынок
 	"stall": {"collide": Vector3(2.0, 1.0, 1.0), "surface": "table", "top": 0.99},
@@ -100,7 +109,10 @@ const PROPS := {
 	"shards": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	# Следы людей
 	"sandals": {"collide": Vector3.ZERO, "mm": true, "low": true},
-	"cloak": {"collide": Vector3.ZERO, "model": "prop_cloak", "low": true},
+	# Плащ (полировка демо 8, п. 3): вариант — PropLibrary.CLOAK_VARIANT; оба на своей текстуре (mat: cloak)
+	"cloak": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
+	"cloak_model": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
+	"cloak_cloth": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
 	"litter": {"collide": Vector3(1.9, 0.5, 0.7), "low": true},
 	# Полотно, которым накрыли убитого: кладётся поверх тела-модели (Corpses: corpse_laid) в ту же точку
 	"cover_cloth": {"collide": Vector3.ZERO, "flat": true},
@@ -167,6 +179,21 @@ const PROPS := {
 	"brazier": {"collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
 		"glow": [[Vector3(0.0, 0.8, 0.0), 0.3, 1.2, true], [Vector3(0.0, 1.05, 0.0), 0.9, 0.45, true]],
 		"fire": {"light": [1.2, 1.0, 7.0], "sound": "fire_crackle"}},
+	# Пост стражи у ворот Антонии (полировка демо 8, п. 7): караулка у стены крепости, скамья, стойка копий, кости на
+	# столе; рогатки (стоят и опрокинуты), коновязь и корыто; щиты стоят стеной. parts — коробки коллизии частями
+	# [размер, центр низа]; shell — внутрь ставят мебель (своя коробка мешает только частями)
+	"guardhouse": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall", "shell": true,
+		"parts": [[Vector3(2.6, 2.3, 0.2), Vector3(0.0, 0.0, -0.1)], [Vector3(0.3, 2.2, 1.8), Vector3(-1.15, 0.0, -1.0)],
+			[Vector3(0.3, 2.2, 1.8), Vector3(1.15, 0.0, -1.0)], [Vector3(2.8, 0.16, 2.06), Vector3(0.0, 2.22, -0.98)],
+			[Vector3(0.14, 2.16, 0.14), Vector3(-1.2, 0.0, -3.0)], [Vector3(0.14, 2.16, 0.14), Vector3(1.2, 0.0, -3.0)]]},
+	"bench": {"collide": Vector3(1.3, 0.45, 0.32)},
+	"spear_rack": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
+	"dice": {"collide": Vector3.ZERO, "on": ["table"]},
+	"stakes": {"collide": Vector3(2.0, 0.9, 1.0)},
+	"stakes_fallen": {"collide": Vector3(2.0, 0.6, 1.1), "settle": true},
+	"hitching_rail": {"collide": Vector3(2.6, 1.1, 0.2), "collide_at": Vector3(0.0, 0.0, -0.35), "on": ["wall"], "rot": "wall"},
+	"water_trough": {"collide": Vector3(1.4, 0.45, 0.5)},
+	"shield_standing": {"collide": Vector3.ZERO, "model": "prop_shield"},
 	# Двери: кровавые отпечатки ладоней и царапины (на створке), мебель, которой заваливают дверь изнутри
 	"blood_hands": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"curtain": {"collide": Vector3.ZERO},
@@ -227,6 +254,39 @@ const SETS := {
 		["cup", -0.46, 0.2, 0.0, {"on": "table"}], ["cup", 0.46, 0.2, 0.0, {"on": "table"}], ["cup_spilled", 0.08, -0.2, 60.0, {"on": "table"}],
 		["jug_small", -0.2, 0.22, 0.0, {"on": "table"}], ["bitter_herbs", -0.04, -0.03, 0.0, {"on": "table"}], ["lamb_bones", 0.28, 0.12, 0.0, {"on": "table"}],
 		["lamp_floor_lit", -0.45, -0.22, 90.0, {"on": "table"}], ["lamp_floor_lit", 0.44, -0.22, 270.0, {"on": "table"}]],
+	# ─── Площадь у ворот Антонии (полировка демо 8, п. 7): пост римской стражи и «опоздавшие» (записка «Ворота») ───
+	# Караулка у стены крепости (точка — у стены, «вперёд» — к стене): будка, скамья вдоль западной стенки, стол с
+	# костями, кружками и опрокинутым светильником (застали врасплох), стойка копий на задней стене — два копья на месте,
+	# остальные гнёзда пусты.
+	"guard_post": [["guardhouse", 0.0, 0.0, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}],
+		["bench", -0.78, 1.0, 90.0], ["table", 0.35, 1.15, 0.0],
+		["dice", 0.25, 1.1, 0.0, {"on": "table"}], ["cup", 0.6, 1.0, 0.0, {"on": "table"}], ["cup", 0.05, 1.3, 0.0, {"on": "table"}],
+		["cup_spilled", 0.5, 1.35, 70.0, {"on": "table"}], ["lamp_floor", 0.0, 0.98, 30.0, {"on": "table"}],
+		["spear_rack", 0.45, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}],
+		["spear", 0.18, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}], ["spear", 0.54, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}]],
+	# Баррикада полукругом перед воротами (точка — середина створок у стены): перевёрнутые столы, сундуки, мешки — посередине
+	# прорвана; щиты стеной (два стоят, два упали), сломанные копья, шлемы, плащ — у её южного края
+	"gate_barricade": [["trunk", -5.31, 1.42, -75.0], ["table_overturned", -4.21, 3.54, -50.0], ["sack", -2.75, 4.76, null], ["sack", -2.06, 5.1, null], ["sack", 2.32, 4.98, null], ["table_overturned", 4.21, 3.54, 50.0], ["trunk", 5.31, 1.42, 75.0],
+		["shield_standing", -3.6, 6.6, 0.0], ["shield_standing", -2.9, 6.75, 8.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
+		["spear_broken", -1.6, 6.2, 30.0], ["spear_broken", 3.6, 6.6, 110.0], ["helmet", -1.2, 7.4, 40.0], ["helmet", 4.4, 5.6, 200.0],
+		["cloak", 2.5, 6.9, 20.0]],
+	# Жаровни у ворот: по две с каждой стороны створок, одна опрокинута
+	"gate_braziers": [["brazier", -2.9, 1.5, 0.0], ["brazier", -3.3, 2.7, 0.0], ["brazier", 2.9, 1.5, 0.0], ["brazier_overturned", 3.4, 2.8, 120.0]],
+	# Рогатки поперёк подхода от N4 (точка — середина подхода): две стоят по краям, две опрокинуты и сдвинуты в проход
+	"gate_stakes": [["stakes", -3.6, 0.2, 0.0], ["stakes", 3.8, 0.0, 0.0], ["stakes_fallen", -1.2, -0.9, 30.0], ["stakes_fallen", 1.9, 1.0, -40.0]],
+	# Коновязь у стены дома (точка — у стены, «вперёд» — к стене): брус с обрывками верёвок, корыто с водой, лошадей нет
+	"hitching": [["hitching_rail", 0.0, 0.0, 0.0], ["water_trough", 0.0, 1.0, 0.0], ["rope_coil", 1.6, 0.7, 0.0]],
+
+	# ─── Наполненность (полировка демо 8, п. 6) ───
+	# Товар у лотка: мешки с зерном, корзина с плодами, кувшин
+	"market_goods": [["sack", 0.0, 0.0, null], ["sack", 0.5, 0.15, null], ["basket_figs", -0.6, 0.1, 0.0], ["jug_large", 0.25, 0.7, null]],
+	"market_goods_small": [["sack", 0.0, 0.0, null], ["basket_pomegranates", 0.6, 0.0, 0.0], ["jug_small", -0.45, 0.2, null]],
+	# Кладовая: большие кувшины, мешки, корзины, каменный сосуд, кувшинчик — вдоль стены (точка — у стены, «вперёд» — к стене)
+	"storeroom": [["jug_large", -0.9, 0.35, null], ["jug_large", -0.35, 0.3, null], ["sack", 0.25, 0.3, null], ["sack", 0.75, 0.35, null],
+		["basket", 1.25, 0.4, null], ["stone_vessel", -0.6, 0.95, null], ["jug_small", 0.5, 0.95, null], ["basket", 0.0, 1.1, null]],
+	# Угол бедной жилой комнаты: тюфяк, свёрнутая циновка, подушка, корзина, кувшинчик, миска
+	"living_corner": [["mattress", 0.0, 0.5, 90.0], ["mat_rolled", -1.0, 0.3, null], ["pillow", 0.1, 0.0, null],
+		["basket", 1.0, 0.3, null], ["jug_small", 1.0, 0.85, null], ["bowl_food", -0.6, 1.2, null]],
 	# Завал изнутри у заколоченной двери (видно в щель): опрокинутый столик, сундук, большой кувшин, табурет на боку
 	"barricade": [["table_tipped", 0.0, 0.25, 0.0], ["trunk", 0.3, -0.4, 17.0], ["jug_large", -0.55, -0.3, 0.0]],
 }
