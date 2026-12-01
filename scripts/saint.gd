@@ -1012,6 +1012,7 @@ func start_strikes() -> void:
 	_scene_look_w = 0.0
 	if _stone == null:
 		_stone = MeshInstance3D.new()
+		_stone.set_meta("placed_by", "held")
 		_stone.mesh = PropLibrary.mesh("stone_held")
 		_stone.material_override = PropLibrary.material()
 		add_child(_stone)

@@ -49,7 +49,7 @@ const HIT_COOLDOWN := 0.35
 ## max_radius — самый громкий удар, м; break_speed — глина бьётся при такой скорости удара (0 — не бьётся);
 ## break_radius — шум, когда разбилась, м; shards — сколько черепков (от–до);
 ## pick — можно взять в левую руку (сколько в руке: черепков до 3, остального по одному);
-## neck — кувшин в руке держат за горло: [высота горла над дном, радиус горла], м (без него — лежит в ладони);
+## как держать в руке (за горло или в ладони, точка хвата, поворот) — data/props.gd: hold;
 ## bump — во сколько раз сильнее его толкает герой (большой кувшин высокий и шаткий: бегом опрокидывается).
 const KINDS := {
 	"shard_piece": {"mesh": "shard_piece", "mass": 0.15, "material": "clay", "shape": "lump", "size": [0.13, 0.03, 0.1],
@@ -57,7 +57,7 @@ const KINDS := {
 	"stone_throw": {"mesh": "stone_throw", "mass": 0.8, "material": "stone", "shape": "lump", "size": [0.13, 0.1, 0.12],
 		"max_radius": 8.0, "break_speed": 0.0, "pick": 1},
 	"jug_small": {"mesh": "jug_small", "mass": 1.1, "material": "clay", "shape": "cyl", "size": [0.08, 0.22],
-		"max_radius": 6.0, "break_speed": 3.2, "break_radius": 14.0, "shards": [2, 3], "pick": 1, "neck": [0.19, 0.035]},
+		"max_radius": 6.0, "break_speed": 3.2, "break_radius": 14.0, "shards": [2, 3], "pick": 1},
 	"jug_large": {"mesh": "jug_large", "mass": 9.0, "material": "clay", "shape": "cyl", "size": [0.25, 0.8],
 		"max_radius": 8.0, "break_speed": 2.4, "break_radius": 16.0, "shards": [3, 4], "pick": 0, "bump": 1.7},
 	"stool": {"mesh": "stool", "mass": 2.5, "material": "wood", "shape": "box", "size": [0.31, 0.46, 0.3],

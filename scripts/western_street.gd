@@ -77,10 +77,15 @@ var nav_bake_ms := 0
 ## Расстановщик предметов и тел (полировка демо 6).
 var _placer: PropPlacer
 var _corpses: CorpsePlacer
+## Анимация падения затоптанного → поза тела (data/props.gd POSES).
+## Концы fall_back и hit_fall вычеркнуты (вывернуты) — такие лежат навзничь (death01).
+const FALL_POSES := {"fall_flat": "prone", "fall_back": "supine", "hit_fall": "supine", "hit_collapse": "hit_collapse"}
 ## Головы тел по id (CORPSES, опция id).
 var _body_heads := {}
 ## Предметы с физикой и записки — места посчитаны расстановщиком при сборке: [вид, точка, поворот (, внутри)].
 var _phys_spawns: Array = []
+## Где на башне Антонии стоит жаровня маяка (её ставит расстановщик).
+var _beacon_at := Vector3.INF
 var _note_spots: Array = []
 
 @onready var _player: Player = $Player
@@ -181,18 +186,22 @@ func _build_props() -> void:
 			e[5] if e.size() > 5 and not e[5] is Dictionary else 0.0)
 		p.y = _placer.rest_height(p, -0.35 if opts.get("below", false) else 1.2)
 		_note_spots.append([e[0], p, deg_to_rad(e[3]), _quarter.cell(e[1], e[2]) in QuarterBuilder.INDOOR])
+	for e in _quarter.door_decor:
+		_placer.emit(e[0], e[1], false)
+	if _beacon_at != Vector3.INF:
+		_placer.place("brazier", _beacon_at, 0.0, {"scale": 1.6, "no_shift": true, "solo": true, "tag": "маяк"})
 	for e in _quarter.barricades:
 		_placer.place_set("barricade", e[0], e[1], {"indoor": true})
 	for e in D.PLAZA_PROPS:
 		_placer.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
 	_corpses = CorpsePlacer.new(_placer)
-	for e in D.CORPSES:
-		if e[3] < D.INTRO.aftermath_from_row:
-			_place_corpse(e)
+	for i in D.CORPSES.size():
+		if D.CORPSES[i][3] < D.INTRO.aftermath_from_row:
+			_place_corpse(i)
 	_build_dead_cellar()
 	_b.local = false
 	_build_aftermath(props, split)
-	_corpses.free_models()
+	CorpsePlacer.free_models()
 	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
 	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
 		print(_placer.report("уровень 1"))
@@ -212,15 +221,17 @@ func _route_points() -> Array:
 	return out
 
 
-## Тело из CORPSES: [модель, как погиб или поза, колонка, ряд, голова °, (сдвиг x, z), {опции}].
-func _place_corpse(e: Array) -> void:
+## Тело из CORPSES (номер i — ключ запекания "c:i"): [модель, как погиб или поза, колонка, ряд, голова °,
+## (сдвиг x, z), {опции}].
+func _place_corpse(i: int) -> void:
+	var e: Array = D.CORPSES[i]
 	var opts: Dictionary = {}
 	var nums := []
-	for i in range(4, e.size()):
-		if e[i] is Dictionary:
-			opts = e[i]
+	for k in range(4, e.size()):
+		if e[k] is Dictionary:
+			opts = e[k]
 		else:
-			nums.append(e[i])
+			nums.append(e[k])
 	var spec := opts.duplicate()
 	spec.model = e[0]
 	if P.POSES.has(e[1]):
@@ -233,20 +244,9 @@ func _place_corpse(e: Array) -> void:
 	if opts.has("side"):
 		var d: Vector2i = QuarterProps.SIDES[opts.side]
 		spec.side = Vector3(d.x, 0.0, d.y)
-	var res: Dictionary = _corpses.place_body(spec)
+	var res: Dictionary = _corpses.place_body("c:%d" % i, spec)
 	if res.is_empty():
 		return
-	var story: Dictionary = opts.get("story", {})
-	if story.get("cover", false):
-		# Полотно по телу: у меша полотна бугор головы — на 1,5 м по −Z от его точки, ступни выходят к +Z
-		var to: Vector3 = res.head - (res.xf as Transform3D).origin
-		to.y = 0.0
-		var at: Vector3 = res.head - to.normalized() * 1.4
-		var g := _placer.world.floor_at(at, 0.6)
-		at.y = (res.xf as Transform3D).origin.y if is_nan(g) else g
-		# Полотно выше, чем сшито (×1,4 по высоте): тело-модель толще той фигуры, по которой оно делалось
-		var cxf := Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.z)).scaled(Vector3(1.05, 1.4, 1.0)), at)
-		_placer.emit("cover_cloth", cxf, false)
 	if opts.has("id"):
 		_body_heads[opts.id] = res.head
 
@@ -262,24 +262,31 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 	props.set_builder(_after_b, _after_glows)
 	props.place_list(split.after_props, split.after_walls)
 	_after_b.local = true
-	for e in D.CORPSES:
-		if e[3] >= D.INTRO.aftermath_from_row:
-			_place_corpse(e)
+	for i in D.CORPSES.size():
+		if D.CORPSES[i][3] >= D.INTRO.aftermath_from_row:
+			_place_corpse(i)
 	for e in D.PLAZA_AFTERMATH:
 		_placer.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
 	# На местах людей толпы — брошенное и растоптанное (сами люди убежали или их унесли)
 	for e in D.INTRO.crowd:
 		if e[5] != "":
 			_placer.place(e[5], map_point(Vector2(e[0], e[1])), deg_to_rad(e[2]))
-	# Затоптанные лежат там, где упали в панике: последний кадр той же анимации падения, точка — конец root motion
+	# Затоптанные лежат там, где упали в панике: поза — конец той же анимации падения (data/props.gd POSES),
+	# голова — по ходу бега (упал вперёд) или назад (навзничь); где именно легли — запекание физикой
+	var fi := 0
 	for f: Dictionary in Intro.falls(D.INTRO, self):
 		var k: Array = Corpses.KINDS[f.kind]
-		_corpses.place_body({"model": k[0], "anim": k[1] + "@999", "at": f.at, "yaw": f.yaw, "origin_root": true,
-			"fixed": true, "pose": "prone", "story": {"pool": "body"}, "label": "затоптан на площади (%s)" % f.anim})
+		var pose: String = FALL_POSES.get(k[1], "prone")
+		var back: bool = pose == "supine"
+		_corpses.place_body("f:%d" % fi, {"model": k[0], "pose": pose, "at": f.at, "head": float(f.yaw) + (PI if back else 0.0),
+			"fixed": true, "story": {"pool": "body"}, "label": "затоптан на площади (%s)" % f.anim})
+		fi += 1
 	# То, что опрокинули: лоток на боку, кувшин вдребезги
 	for e in D.INTRO.day_props:
 		var yaw := deg_to_rad(e[4])
 		_placer.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw, {"force": true})
+	# Истории тел (лужи, брызги, предметы рядом) — по итоговой позе, после всего остального
+	_corpses.place_stories()
 	_after_b.local = false
 	props.set_builder(_b, _glows)
 	_after_b.commit()
@@ -336,13 +343,15 @@ func _build_dead_cellar() -> void:
 	var center: Vector2 = heap.center
 	var floor_y: float = _quarter.ground[floori(center.y)] - D.QUARTER.basement_depth
 	var i := 0
+	var heap_poses: Array = P.DEATHS.heap
 	for e: Array in heap.bodies:
-		var spec := {"model": e[0], "death": "heap", "heap": true, "fixed": true, "indoor": true, "vary": i * 3,
+		# Поза — по очереди из DEATHS.heap (у соседних разная); падают по одному в этом порядке (запекание)
+		var spec := {"model": e[0], "pose": heap_poses[(i * 5) % heap_poses.size()], "heap": true, "fixed": true, "indoor": true,
 			"at": Vector3(_quarter.x0 + center.x + float(e[2]), floor_y, _quarter.z0 + center.y + float(e[3])),
 			"head": deg_to_rad(float(e[4])), "label": "в груде %d" % (i + 1)}
 		if e[1] != null:
 			spec.dye = e[1]
-		_corpses.place_body(spec)
+		_corpses.place_body("h:%d" % i, spec)
 		i += 1
 
 
@@ -428,24 +437,22 @@ func _spawn_lamp() -> void:
 	var stone := StaticBody3D.new()
 	stone.name = "LampStone"
 	add_child(stone)
-	stone.global_transform = Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.z) + 0.35), at)
-	var box := BoxMesh.new()
-	box.size = LAMP_STONE
-	var mi := MeshInstance3D.new()
-	mi.mesh = box
-	mi.material_override = PsxMaterial.make(ProcTextures.mottled(32, Color(0.56, 0.51, 0.43), 0.06, 0.12, 5), Color.WHITE)
-	mi.position = Vector3.UP * LAMP_STONE.y * 0.5
-	stone.add_child(mi)
+	# Камень — предмет реестра (lamp_stone) через расстановщик: высоту он находит сам
+	var mi := place_node("lamp_stone", at, atan2(-to.x, -to.z) + 0.35, stone, {"solo": true, "force": true, "tag": "камень светильника"})
+	var top := at.y + LAMP_STONE.y
+	if mi:
+		stone.global_transform = mi.global_transform
+		mi.transform = Transform3D()
+		top = stone.global_position.y + LAMP_STONE.y
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = LAMP_STONE
 	cs.shape = shape
-	cs.position = mi.position
+	cs.position = Vector3.UP * LAMP_STONE.y * 0.5
 	stone.add_child(cs)
-	PropRegistry.add_box("lamp_stone", stone.global_transform, AABB(-LAMP_STONE * Vector3(0.5, 0.0, 0.5), LAMP_STONE))
 	_lamp = LampPickup.new()
 	add_child(_lamp)
-	_lamp.global_position = at + Vector3.UP * LAMP_STONE.y
+	_lamp.global_position = Vector3(at.x, top, at.z) if mi == null else stone.global_position + Vector3.UP * LAMP_STONE.y
 	_lamp.rotation.y = atan2(-to.x, -to.z) + deg_to_rad(40.0)
 	if _player.hands():
 		_player.hands().lamp = _lamp
@@ -494,7 +501,7 @@ func _start_stealth() -> void:
 	_phys.name = "PhysProps"
 	add_child(_phys)
 	for e: Array in _phys_spawns:
-		_phys.spawn(e[0], e[1], e[2])
+		_phys.spawn(e[0], e[1], e[2], true, "prop_placer")
 	_notes = Notes.new()
 	_notes.name = "Notes"
 	add_child(_notes)
@@ -742,16 +749,12 @@ func first_saint_leave() -> void:
 		var side := (from - head)
 		side.y = 0.0
 		var at := head + (side.normalized() if side.length() > 0.05 else Vector3.RIGHT) * 0.32
-		var y := _placer.world.floor_at(at, 0.6) if _placer else NAN
-		at.y = head.y - 0.1 if is_nan(y) else y
-		var mi := MeshInstance3D.new()
+		at.y = head.y
+		var mi := place_node("stone_bloody", at, randf() * TAU, self, {"solo": true, "force": true, "tag": "камень святого"})
+		if mi == null:
+			return
 		mi.name = "DroppedStone"
-		mi.mesh = PropLibrary.mesh("stone_bloody")
-		mi.material_override = PropLibrary.material()
-		add_child(mi)
-		mi.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), at)
-		PropRegistry.add("stone_bloody", mi.global_transform)
-		AudioManager.play_3d("stone_drop", at, {"db": -2.0})
+		AudioManager.play_3d("stone_drop", mi.global_position, {"db": -2.0})
 
 
 ## «Q / E — выглянуть» — у первого угла рядом со святым (PEEK_HINT), один раз за игру.
@@ -778,6 +781,13 @@ func phys_props() -> PhysProps:
 
 
 ## Точка карты (x, y) на мостовой площади A.
+## Предмет отдельным узлом через расстановщик (вступление, катсцены): PropPlacer.place_node.
+func place_node(kind: String, approx: Vector3, yaw: float, parent: Node, opts: Dictionary = {}) -> MeshInstance3D:
+	if _placer == null:
+		return null
+	return _placer.place_node(kind, approx, yaw, parent, opts)
+
+
 func map_point(p: Vector2) -> Vector3:
 	var pos := WorldCoords.point(p.x, p.y)
 	pos.y = _plaza_y
@@ -812,6 +822,10 @@ func _setup_audio() -> void:
 	for e in D.SOUND_SOURCES:
 		var pos := _quarter.cell_center(e[1], e[2]) + Vector3.UP * float(e[3])
 		_add_sound(e[0], pos, e[4])
+	# Треск огня у каждой жаровни (реестр: fire) — во тьме
+	for f: Dictionary in _placer.fires:
+		if f.sound != "":
+			_add_sound(f.sound, f.at, "dark")
 	for e in D.PLAZA_SOUND_SOURCES:
 		var pos := WorldCoords.point(e[1], e[2])
 		pos.y = _plaza_y + float(e[3])
@@ -1328,16 +1342,27 @@ func _build_antonia() -> void:
 ## видное сквозь туман через весь уровень (огоньки FAR). Это цель уровня.
 func _beacon(base: Vector3) -> void:
 	_b.box(base, Vector3(1.2, 0.5, 1.2), _m.ashlar, 2.0, false)
-	_b.add_mesh(PropLibrary.mesh("brazier"), Transform3D(Basis.from_scale(Vector3.ONE * 1.6), base + Vector3.UP * 0.5),
-		PropLibrary.material())
+	# Жаровня маяка — через расстановщик (data/props.gd: brazier), когда он появится (_build_props)
+	_beacon_at = base + Vector3.UP * 0.5
 	var fire := base + Vector3.UP * 2.3
 	_glows.add(fire, 1.3, Glows.Kind.FAR, Glows.FIRE, 2.2)
 	_glows.add(fire + Vector3.UP * 0.8, 4.5, Glows.Kind.FAR, Glows.FIRE, 1.2)
 	_glows.add(fire + Vector3.UP * 2.0, 11.0, Glows.Kind.FAR, Color(0.9, 0.4, 0.15), 0.7)
 
 
-## Настоящий свет у жаровен (LIGHTS в данных): тёплый, мерцает, без теней.
+## Настоящий свет (LIGHTS в данных и огонь жаровен из реестра — PropPlacer.fires): тёплый, мерцает, без теней.
 func _build_lights() -> void:
+	for f: Dictionary in _placer.fires:
+		var fl := OmniLight3D.new()
+		fl.name = "Fire_" + String(f.kind)
+		fl.light_color = Color(1.0, 0.55, 0.25)
+		fl.light_energy = f.energy
+		fl.omni_range = f.range
+		fl.omni_attenuation = 0.9
+		fl.shadow_enabled = false
+		fl.position = f.light
+		fl.set_script(preload("res://scripts/flicker_light.gd"))
+		add_child(fl)
 	for e in D.LIGHTS:
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.55, 0.25)

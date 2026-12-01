@@ -1,52 +1,33 @@
 class_name CorpsePlacer
 extends RefCounted
-## Тела (полировка демо 6, CLAUDE.md §6): модели горожан и героя в позах гибели, через тот же расстановщик, что
-## и предметы (PropPlacer). Поза — от места и того, как человек погиб (data/props.gd DEATHS → POSES → анимации):
-##  1. для места (anchor: floor, wall_sit, doorway, stairs, under_stairs, corner) — точка таза и куда голова;
-##     «посреди» мостовой (до стены дальше WALL_NEAR) — сдвиг к ближайшей стене до WALL_SHIFT м, в отчёт;
-##  2. анимация гибели прогоняется, берётся кадр, где тело уже легло (скорость таза ≈ 0), а не просто последний;
-##     если тело в нём упирается в стену или мебель — другая анимация, потом поворот ±30°;
-##  3. подгонка: тело опускается так, что самая нижняя точка касается пола (ничто не уходит под пол), наклоняется
-##     по рельефу (ступени, порог); потом кости: кисти, ступни и голова опускаются на опору (пол, своё или чужое тело),
-##     у стены — спина и затылок к стене; только после этого поза запекается в статичный меш;
-##  4. вместе с телом — его история (лужа, брызги на стене, полоса волочения, предмет рядом) через PropPlacer.
-## Груда («место, куда сложили мёртвых»): тела по очереди снизу вверх, каждое ложится на пол или на нижние
-## (сферы по костям), без пересечений больше HEAP_PEN и без висящих.
-## Отчёт — lines (где, поза, история, что сдвинуто); точки опоры — debug_points (панель 0 → «Точки опоры тел»).
+## Тела (CLAUDE.md §6, полировка демо 7): модели горожан и героя в позах гибели — только явно «лежачие» и сидячие
+## кадры из списка разрешённых (data/props.gd POSES), кости не гнутся. Где и как лежит каждое тело, заранее считает
+## физика: tools/models/bake_corpses.gd (запускается вручную) роняет тело в позе с 5–10 см (груду в подвале — по
+## одному с 0,5–0,8 м) на видимую геометрию уровня и предметы, ждёт, пока уляжется, и пишет итог в data/corpse_bake.gd.
+## В игре тело только ставится: поза запекается в статичный меш, трансформ — из запекания (загрузка не растёт).
+## История тела (лужа, брызги, волочение, предмет рядом) — по итоговой позе, в самом конце расстановки (place_stories).
+## Отчёт — lines; точки опоры — debug_points (панель 0 → «Точки опоры тел»).
 
 const P := preload("res://data/props.gd")
-## Точки опоры и сферы тела: [кость, радиус м] — по ним тело ложится на пол и на другие тела.
-const SPHERES := [["Hips", 0.12], ["Spine", 0.12], ["Chest", 0.12], ["UpperChest", 0.12], ["Head", 0.1],
-	["LeftUpperArm", 0.06], ["LeftLowerArm", 0.05], ["LeftHand", 0.04], ["RightUpperArm", 0.06],
-	["RightLowerArm", 0.05], ["RightHand", 0.04], ["LeftUpperLeg", 0.08], ["LeftLowerLeg", 0.06], ["LeftFoot", 0.05],
-	["RightUpperLeg", 0.08], ["RightLowerLeg", 0.06], ["RightFoot", 0.05]]
-## Точки опоры (для отладки и проверки): голова, таз, кисти, ступни.
-const SUPPORT := ["Head", "Hips", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]
-## Подгонка костей, по порядку: [кость, которую поворачиваем, кости, чьи вершины должны лечь на опору, предел °].
-## Сначала корпус (голова не висит в воздухе), потом руки и ноги целиком (локоть и колено — на пол, не в пол), потом
-## нижние звенья (кисть, ступня). Ось поворота — чтобы середина этих вершин шла вниз (или вверх, если ушли в пол).
-const UPPER := ["Spine", "Chest", "UpperChest", "Neck", "Head", "LeftShoulder", "RightShoulder"]
-const LIMBS := [["Chest", UPPER, 12.0], ["Neck", ["Neck", "Head"], 35.0],
-	["LeftUpperArm", ["LeftUpperArm", "LeftLowerArm", "LeftHand", "*LeftFingers"], 35.0],
-	["RightUpperArm", ["RightUpperArm", "RightLowerArm", "RightHand", "*RightFingers"], 35.0],
-	["LeftLowerArm", ["LeftLowerArm", "LeftHand", "*LeftFingers"], 50.0],
-	["RightLowerArm", ["RightLowerArm", "RightHand", "*RightFingers"], 50.0],
-	["LeftUpperLeg", ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes"], 20.0],
-	["RightUpperLeg", ["RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"], 20.0],
-	["LeftLowerLeg", ["LeftLowerLeg", "LeftFoot", "LeftToes"], 45.0],
-	["RightLowerLeg", ["RightLowerLeg", "RightFoot", "RightToes"], 45.0]]
-## Конец кости висит, если до опоры дальше этого, м; сквозь пол и стены — не глубже этого, м.
-const HANG_TOL := 0.03
-const PEN_TOL := 0.03
-## В груде тела могут вдавливаться друг в друга не больше чем на это, м.
-const HEAP_PEN := 0.05
-## «Посреди»: до стены дальше WALL_NEAR м — сдвиг к ней до WALL_SHIFT м (таз ложится в WALL_KEEP м от стены).
-const WALL_NEAR := 1.1
-const WALL_SHIFT := 2.0
-const WALL_KEEP := 0.5
-## Тело легло: таз до конца анимации не сдвигается больше чем на это, м.
-const SETTLE_TOL := 0.06
+const BAKE_PATH := "res://data/corpse_bake.gd"
+## Кости, чьи точки нужны истории и отладке (в осях меша позы).
+const BONES := ["Hips", "Head", "Neck", "LeftHand", "RightHand", "LeftFoot", "RightFoot", "Spine", "Chest"]
+## Группы вершин тела для капсул коллизии (запекание физикой): по главной кости вершины.
+const GROUPS := {
+	"torso": ["Hips", "Spine", "Chest", "UpperChest", "LeftShoulder", "RightShoulder"],
+	"head": ["Neck", "Head", "Jaw", "LeftEye", "RightEye"],
+	"l_upper_arm": ["LeftUpperArm"], "l_lower_arm": ["LeftLowerArm"], "l_hand": ["LeftHand", "*LeftFingers"],
+	"r_upper_arm": ["RightUpperArm"], "r_lower_arm": ["RightLowerArm"], "r_hand": ["RightHand", "*RightFingers"],
+	"l_upper_leg": ["LeftUpperLeg"], "l_lower_leg": ["LeftLowerLeg"], "l_foot": ["LeftFoot", "LeftToes"],
+	"r_upper_leg": ["RightUpperLeg"], "r_lower_leg": ["RightLowerLeg"], "r_foot": ["RightFoot", "RightToes"],
+}
+## Капсула охватывает такую долю вершин своей группы (по расстоянию от оси).
+const CAPSULE_COVER := 0.95
 
+## true — уровень собирается для запекания (bake_corpses.gd): тела не ставятся, только собираются заявки.
+static var bake_mode := false
+## Заявки на тела при bake_mode: [id, spec].
+static var bake_specs: Array = []
 ## Точки опоры поставленных тел (мир) и цвет: для панели 0. Обновляется при каждой сборке уровня.
 static var debug_points: Array = []
 ## Поставленные тела: [подпись, точка таза (мир), в груде] — для отладки и проверочных кадров.
@@ -57,14 +38,14 @@ var world: PlaceWorld
 ## Отчёт: строка на тело.
 var lines := PackedStringArray()
 var visible_count := 0
-## Сферы уже поставленных тел (для груды): [центр, радиус].
-var _heap_spheres: Array = []
-## Сферы груды рядом с телом, которое сейчас кладётся (до 1,6 м от точки).
-var _near_spheres: Array = []
-var _models := {}
-var _arrays := {}
-var _settle_cache := {}
-var _floor_cache := {}
+## Истории тел — ставятся в конце (place_stories): [story, {head, hips, hand, xf}, строитель, огоньки, подпись].
+var _stories: Array = []
+var _bake: Dictionary = {}
+var _bake_ok := false
+
+static var _models := {}
+static var _poses := {}
+static var _settle_cache := {}
 
 
 func _init(prop_placer: PropPlacer) -> void:
@@ -72,229 +53,154 @@ func _init(prop_placer: PropPlacer) -> void:
 	world = prop_placer.world
 	debug_points.clear()
 	placed_bodies.clear()
+	if bake_mode:
+		bake_specs.clear()
+	if ResourceLoader.exists(BAKE_PATH):
+		var scr: GDScript = load(BAKE_PATH)
+		_bake = scr.get_script_constant_map().get("BODIES", {})
+		_bake_ok = not _bake.is_empty()
 
 
-## Поставить тело. spec:
+## Поставить тело id (стабильный ключ: "c:N" — CORPSES, "f:N" — затоптанные, "h:N" — груда). spec:
 ##   model — townsman / townswoman / hero; death — как погиб (DEATHS) или pose — поза (POSES);
-##   at — примерная точка таза (мир); head — куда голова (рад, как поворот предметов: 0 — на север; NAN — как выйдет);
-##   anchor — место (по умолчанию из позы); side — направление к стене / на улицу (Vector3);
-##   dye — краска одежды (Color), ash — пепел; fixed — не двигать к стене (затоптанные во вступлении);
-##   anim — одна анимация вместо списка; origin_root — точка = конец root motion (а не таз);
-##   story — {pool: "head"/"body", splash: true, drag: [°, м], item: вид}; label — подпись; heap — в груду.
+##   at — примерная точка таза (мир; для запекания); head — куда голова (рад); side — к стене / на улицу;
+##   dye — краска одежды, ash — пепел; story — {pool, splash, drag, item}; label — подпись; heap — в груду.
 ## Вернёт {xf, mesh, head (мир)} или {}.
-func place_body(spec: Dictionary) -> Dictionary:
-	var model: String = spec.get("model", "townsman")
-	var anims := _anims_for(spec)
-	var anchor: String = spec.get("anchor", P.POSES.get(_pose_of(spec), {}).get("anchor", "floor"))
-	var at: Vector3 = spec.at
-	var heading: float = spec.get("head", NAN)
-	_near_spheres.clear()
-	for sp: Array in _heap_spheres:
-		if Vector2((sp[0] as Vector3).x - at.x, (sp[0] as Vector3).z - at.z).length() < 1.6:
-			_near_spheres.append(sp)
-	var note := ""
-	_floor_cache.clear()
-	# Место
-	var side: Vector3 = spec.get("side", Vector3.ZERO)
-	match anchor:
-		"wall_sit", "corner":
-			var w := _nearest_wall(at, side)
-			if not w.is_empty():
-				var n: Vector3 = w.normal
-				side = -n
-				at = Vector3(w.pos.x, at.y, w.pos.z) + n * 0.32
-				heading = atan2(-n.x, -n.z)   # «вперёд» (ноги) — от стены
-				if anchor == "corner":
-					var w2 := _nearest_wall(at, Vector3(n.z, 0, -n.x))
-					if not w2.is_empty():
-						at += (w2.normal as Vector3) * maxf(0.0, 0.45 - at.distance_to(w2.pos))
-		"doorway":
-			# side — на улицу: голова и рука на улице, ноги в доме, таз на пороге
-			if side != Vector3.ZERO:
-				heading = atan2(-side.x, -side.z)
-		"floor", "under_stairs", "stairs":
-			if not spec.get("fixed", false) and not spec.get("heap", false):
-				var w := _nearest_wall(at, Vector3.ZERO, WALL_SHIFT + WALL_KEEP)
-				if not w.is_empty():
-					var d := Vector2(w.pos.x - at.x, w.pos.z - at.z).length()
-					if d > WALL_NEAR:
-						var n: Vector3 = w.normal
-						var target := Vector3(w.pos.x, at.y, w.pos.z) + n * WALL_KEEP
-						note = "сдвинуто к стене на %.1f м" % at.distance_to(target)
-						at = target
-				else:
-					note = "стены ближе %.1f м нет — лежит посреди" % (WALL_SHIFT + WALL_KEEP)
-	# Перебор: анимации × поворот (0, +30°, −30°)
-	var best: Dictionary = {}
-	var turns := [0.0] if spec.get("fixed", false) else [0.0, deg_to_rad(30.0), deg_to_rad(-30.0)]
-	for turn: float in turns:
-		for a: String in anims:
-			var cand := _try(model, a, at, heading + turn if not is_nan(heading) else NAN, anchor, side, spec)
-			if cand.is_empty():
-				continue
-			if best.is_empty() or cand.hits < best.hits:
-				best = cand
-			if cand.hits == 0:
-				break
-		if not best.is_empty() and best.hits == 0:
-			break
-	if best.is_empty():
-		lines.append("тело %s у %s — не встало (нет пола)" % [spec.get("label", model), placer._where(at)])
+func place_body(id: String, spec: Dictionary) -> Dictionary:
+	if bake_mode:
+		bake_specs.append([id, spec.duplicate()])
 		return {}
-	var skel: Skeleton3D = best.skel
-	# Поза лучшего кандидата (перебор мог оставить скелет в другой)
-	_set_pose(skel, best.anim, best.t)
-	# Упирается в стену — отодвинуть от неё до 0,4 м
-	if best.hits > 0:
-		var w := _nearest_wall((best.xf as Transform3D).origin, Vector3.ZERO, 1.2)
-		if not w.is_empty():
-			var start: Transform3D = best.xf
-			for d: float in [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]:
-				var t2 := start
-				t2.origin += (w.normal as Vector3) * d
-				best.xf = t2
-				best.hits = _wall_hits(skel, best)
-				if best.hits == 0:
-					note += ("; " if note != "" else "") + "отодвинуто от стены на %.1f м" % d
-					break
-			if best.hits > 0:
-				best.xf = start
-	# Кости по опоре, у стены — спина к стене
-	if anchor == "wall_sit":
-		_lean_back(skel, best, side)
-	best.xf = _fit_vertical(skel, best)
-	_fit_vertices(skel, best)
-	for pass_i in (1 if spec.get("heap", false) else 2):
-		for l: Array in LIMBS:
-			# Второй проход — только нижние звенья (кисть, ступня, голова): после корпуса и рук их могло сдвинуть
-			if pass_i == 1 and l[0] not in ["LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "Neck"]:
-				continue
-			# Сидящий у стены: корпус и голова — к стене (_lean_back), не на пол
-			if anchor == "wall_sit" and l[0] in ["Chest", "Neck"]:
-				continue
-			_settle_limb(skel, best, l[0], l[1], spec.get("heap", false), l[2])
-			if l[0] == "Neck":
-				_fit_vertices(skel, best)
-		_fit_vertices(skel, best)
-	# После подгонки костей (рука могла уйти в стену) — ещё раз: отодвинуть от стены, пока ничего в ней нет
-	var hits := _wall_hits(skel, best)
-	if hits > 0 and anchor != "wall_sit":
-		var w2 := _nearest_wall((best.xf as Transform3D).origin, Vector3.ZERO, 1.4)
-		if not w2.is_empty():
-			var base_xf: Transform3D = best.xf
-			var keep_xf := base_xf
-			var keep_h := hits
-			var keep_d := 0.0
-			for d: float in [0.04, 0.08, 0.12, 0.18, 0.25, 0.35, 0.5]:
-				var t3 := base_xf
-				t3.origin += (w2.normal as Vector3) * d
-				best.xf = t3
-				_fit_vertices(skel, best)
-				var h2 := _wall_hits(skel, best)
-				if h2 < keep_h:
-					keep_h = h2
-					keep_xf = best.xf
-					keep_d = d
-				if h2 == 0:
-					break
-			best.xf = keep_xf
-			hits = keep_h
-			if keep_d > 0.0:
-				note += ("; " if note != "" else "") + "отодвинуто от стены на %.2f м" % keep_d
-	# Всё ещё задевает (дверной косяк) — повернуть вокруг таза на несколько градусов
-	if hits > 0 and anchor != "wall_sit":
-		var base_xf: Transform3D = best.xf
-		var hips_w := _bone_world(skel, best, "Hips")
-		var keep_xf := base_xf
-		var keep_a := 0.0
-		for a: float in [8.0, -8.0, 16.0, -16.0, 24.0, -24.0]:
-			var r := Basis(Vector3.UP, deg_to_rad(a))
-			var t4 := Transform3D(r * base_xf.basis, hips_w + r * (base_xf.origin - hips_w))
-			best.xf = t4
-			_fit_vertices(skel, best)
-			var h3 := _wall_hits(skel, best)
-			if h3 < hits:
-				hits = h3
-				keep_xf = best.xf
-				keep_a = a
-			if h3 == 0:
-				break
-		best.xf = keep_xf
-		if keep_a != 0.0:
-			note += ("; " if note != "" else "") + "повёрнуто на %+.0f°" % keep_a
-	var body_xf: Transform3D = best.xf
-	var mesh := _bake(skel, best.turn, model)
-	var check := _check(mesh, body_xf, best.base_y)
+	var model: String = spec.get("model", "townsman")
+	var pose_name := pose_of(spec)
+	var b: Dictionary = _bake.get(id, {})
+	var note := ""
+	var xf: Transform3D
+	if b.is_empty() or b.get("model", "") != model or b.get("pose", "") != pose_name:
+		# Нет запекания (данные уровня поменялись) — тело кладётся как есть, низом на пол; в отчёт
+		push_warning("CorpsePlacer: тело %s (%s) не запечено — запусти tools/models/bake_corpses.gd" % [id, spec.get("label", "")])
+		var pm := pose_mesh(model, pose_name)
+		var g := world.floor_at(spec.at, 0.9, 1.6)
+		var yaw := 0.0 if is_nan(float(spec.get("head", NAN))) else float(spec.head) - float(pm.head_yaw)
+		xf = Transform3D(Basis(Vector3.UP, yaw), Vector3(spec.at.x, (spec.at.y if is_nan(g) else g), spec.at.z))
+		note = "НЕ ЗАПЕЧЕНО"
+	else:
+		xf = b.xf
+	var pm2 := pose_mesh(model, pose_name)
+	var mesh: ArrayMesh = pm2.mesh
 	var mat: Material
 	if spec.has("dye"):
 		mat = Corpses.dyed_material(model, spec.dye)
 	else:
 		mat = CharacterModel.material(model, spec.get("ash", false))
-	var indoor: bool = spec.get("indoor", placer._indoor_at(body_xf.origin))
-	placer.emit_mesh(spec.get("label", "corpse_" + model), mesh, mat, body_xf, indoor)
-	placer.builder.blobs.add(body_xf, mesh.get_aabb(), 0.8)
-	var head_w := _bone_world(skel, best, "Head")
-	placed_bodies.append([spec.get("label", model), _bone_world(skel, best, "Hips"), spec.get("heap", false)])
-	for b: String in SUPPORT:
-		debug_points.append([_bone_world(skel, best, b), Color(1, 0.2, 0.2) if b == "Hips" else Color(1, 0.9, 0.2)])
-	if spec.get("heap", false):
-		for s: Array in SPHERES:
-			_heap_spheres.append([_bone_world(skel, best, s[0]), s[1]])
-	else:
+	var indoor: bool = spec.get("indoor", placer._indoor_at(xf.origin))
+	placer.emit_mesh(spec.get("label", "corpse_" + model), mesh, mat, xf, indoor)
+	placer.bodies.append([xf, mesh.get_aabb().grow(0.03)])
+	placer.builder.blobs.add(xf, mesh.get_aabb(), 0.8)
+	var bones: Dictionary = pm2.bones
+	var w := {}
+	for k: String in bones:
+		w[k] = xf * (bones[k] as Vector3)
+	placed_bodies.append([spec.get("label", model), w.Hips, spec.get("heap", false)])
+	for k: String in ["Head", "Hips", "LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+		debug_points.append([w[k], Color(1, 0.2, 0.2) if k == "Hips" else Color(1, 0.9, 0.2)])
+	if not spec.get("heap", false):
 		visible_count += 1
-	# История
 	var story: Dictionary = spec.get("story", {})
-	_story(story, skel, best, body_xf)
-	var desc: String = P.POSES.get(best.pose, {}).get("desc", best.anim)
-	lines.append("%s у %s: %s (%s), %s%s%s" % [spec.get("label", model), placer._where(body_xf.origin), desc, best.anim,
-		_story_text(story), (", " + note) if note != "" else "", check])
-	return {"xf": body_xf, "mesh": mesh, "head": head_w}
+	if not story.is_empty():
+		_stories.append([story, {"head": w.Head, "hips": w.Hips, "hand": w.RightHand, "xf": xf, "mesh": mesh},
+			placer.builder, placer.glows, spec.get("label", model)])
+	lines.append("%s у %s: %s (%s), %s%s" % [spec.get("label", model), placer._where(xf.origin),
+		P.POSES[pose_name].desc, pose_name, _story_text(story), (", " + note) if note != "" else ""])
+	return {"xf": xf, "mesh": mesh, "head": w.Head}
 
 
-# ─── Поза ────────────────────────────────────────────────────────────────────
-
-func _pose_of(spec: Dictionary) -> String:
-	if spec.has("pose"):
+## Поза тела: из spec.pose или первая из DEATHS[death].
+static func pose_of(spec: Dictionary) -> String:
+	if spec.has("pose") and P.POSES.has(spec.pose):
 		return spec.pose
 	var poses: Array = P.DEATHS.get(spec.get("death", "fled"), ["prone"])
 	return poses[0]
 
 
-## Анимации-кандидаты: из позы или по тому, как погиб; элемент — "поза|анимация".
-func _anims_for(spec: Dictionary) -> Array:
-	if spec.has("anim"):
-		return ["%s|%s" % [spec.get("pose", ""), spec.anim]]
-	var poses: Array = [spec.pose] if spec.has("pose") else P.DEATHS.get(spec.get("death", "fled"), ["prone"])
-	var out := []
-	for pz: String in poses:
-		for a: String in P.POSES[pz].anims:
-			out.append("%s|%s" % [pz, a])
-	if spec.has("vary"):
-		# Груда: начинать с разных поз, чтобы соседние не были одинаковыми
-		var k: int = spec.vary % out.size()
-		out = out.slice(k) + out.slice(0, k)
-	return out
+## История тел — после всего (ничто, что ставится раньше, её не сдвигает: так раскладка предметов одинакова и в игре,
+## и при запекании). Предмет рядом с телом не ложится на само тело.
+func place_stories() -> void:
+	var b0 := placer.builder
+	var g0 := placer.glows
+	for s: Array in _stories:
+		placer.set_builder(s[2], s[3])
+		_story(s[0], s[1])
+	placer.set_builder(b0, g0)
+	_stories.clear()
 
 
-## [узел модели, скелет, меш, части: имя → индексы вершин (голова, кисти, ступни), все вершины (через 3)].
-func _skel(model: String) -> Array:
+## Освободить модели (в конце сборки).
+static func free_models() -> void:
+	for k in _models:
+		(_models[k][0] as Node).free()
+	_models.clear()
+
+
+# ─── Поза: меш, кости, капсулы ───────────────────────────────────────────────
+
+## Меш позы и точки костей в его осях: таз над началом координат, самая нижняя точка на y = 0, голова — куда выйдет
+## (head_yaw — поворот, при котором голова смотрит в −Z). Кеш по модели и позе.
+## {mesh, bones: {кость: Vector3}, head_yaw, capsules: [[a, b, r], …]}
+static func pose_mesh(model: String, pose_name: String) -> Dictionary:
+	var key := model + "|" + pose_name
+	if _poses.has(key):
+		return _poses[key]
+	var pz: Dictionary = P.POSES[pose_name]
+	var m := _skel(model)
+	var skel: Skeleton3D = m[1]
+	var a: Animation = Anims.library().get_animation(pz.anim)
+	var t: float = pz.get("t", -1.0)
+	if t < 0.0:
+		t = _settle_time(skel, a)
+	t = minf(t, a.length)
+	skel.reset_bone_poses()
+	var g := _pose_globals(skel, a, t)
+	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	var c: Vector3 = turn * (g[skel.find_bone("Hips")] as Transform3D).origin
+	turn.origin = Vector3(-c.x, 0.0, -c.z)
+	var mesh := _bake_mesh(m, g, turn)
+	var low := mesh.get_aabb().position.y
+	var lift := Transform3D(Basis(), Vector3(0.0, -low, 0.0))
+	mesh = _transformed(mesh, lift)
+	var full := lift * turn
+	var bones := {}
+	for bn: String in BONES:
+		var bi := skel.find_bone(bn)
+		if bi >= 0:
+			bones[bn] = full * (g[bi] as Transform3D).origin
+	var d: Vector3 = bones.Head - bones.Hips
+	var head_yaw := atan2(-d.x, -d.z) if Vector2(d.x, d.z).length() > 0.05 else 0.0
+	var res := {"mesh": mesh, "bones": bones, "head_yaw": head_yaw, "capsules": _capsules(m, mesh)}
+	_poses[key] = res
+	return res
+
+
+## [узел модели, скелет, меш, группа вершины (по индексу: имя группы GROUPS или "")].
+static func _skel(model: String) -> Array:
 	if not _models.has(model):
 		var inst: Node = (load(CharacterModel.MODEL_DIR + model + ".glb") as PackedScene).instantiate()
 		var skel: Skeleton3D = inst.find_child("GeneralSkeleton", true, false)
 		var mi: MeshInstance3D = null
-		for c in skel.get_children():
-			if c is MeshInstance3D:
-				mi = c
-		# Части тела по главной кости вершины
+		for ch in skel.get_children():
+			if ch is MeshInstance3D:
+				mi = ch
 		var arr := mi.mesh.surface_get_arrays(0)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var bw: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var per := bi.size() / v.size()
 		var skin := mi.skin
-		var parts := {"Head": PackedInt32Array(), "LeftHand": PackedInt32Array(), "RightHand": PackedInt32Array(),
-			"LeftFoot": PackedInt32Array(), "RightFoot": PackedInt32Array(), "all": PackedInt32Array(),
-			"Back": PackedInt32Array()}
+		var by_bone := {}
+		for g: String in GROUPS:
+			for bn: String in GROUPS[g]:
+				by_bone[bn] = g
+		var group := PackedStringArray()
+		group.resize(v.size())
 		for i in v.size():
 			var best_w := 0.0
 			var best_b := 0
@@ -305,151 +211,21 @@ func _skel(model: String) -> Array:
 			var bone_name := skin.get_bind_name(best_b)
 			if skin.get_bind_bone(best_b) >= 0:
 				bone_name = skel.get_bone_name(skin.get_bind_bone(best_b))
-			var part := ""
-			if bone_name == "Head" or bone_name.ends_with("Eye") or bone_name == "Jaw":
-				part = "Head"
-			elif bone_name.begins_with("Left") and (bone_name.contains("Hand") or bone_name.contains("Thumb") or bone_name.contains("Index")
-					or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
-				part = "LeftHand"
-			elif bone_name.begins_with("Right") and (bone_name.contains("Hand") or bone_name.contains("Thumb") or bone_name.contains("Index")
-					or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
-				part = "RightHand"
-			elif bone_name == "LeftFoot" or bone_name == "LeftToes":
-				part = "LeftFoot"
-			elif bone_name == "RightFoot" or bone_name == "RightToes":
-				part = "RightFoot"
-			if part != "":
-				parts[part].append(i)
-			var bk := "#" + bone_name
-			if bone_name.begins_with("Left") and (bone_name.contains("Thumb") or bone_name.contains("Index")
-					or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
-				bk = "#*LeftFingers"
-			elif bone_name.begins_with("Right") and (bone_name.contains("Thumb") or bone_name.contains("Index")
-					or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
-				bk = "#*RightFingers"
-			if not parts.has(bk):
-				parts[bk] = PackedInt32Array()
-			if i % 2 == 0:
-				parts[bk].append(i)
-			if i % 3 == 0:
-				parts["all"].append(i)
-			# Спина и голова (сидящий у стены касается ими стены, а не кистями)
-			if bone_name in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftShoulder", "RightShoulder"]:
-				parts["Back"].append(i)
-		_models[model] = [inst, skel, mi, parts]
+			var gname: String = by_bone.get(bone_name, "")
+			if gname == "":
+				for side in ["Left", "Right"]:
+					if bone_name.begins_with(side) and (bone_name.contains("Thumb") or bone_name.contains("Index")
+							or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
+						gname = by_bone.get("*" + side + "Fingers", "")
+			group[i] = gname
+		_models[model] = [inst, skel, mi, group]
 	return _models[model]
 
 
-## Вершины (по индексам) в позе скелета, в мире (cand.xf · cand.turn).
-func _skin_world(skel: Skeleton3D, cand: Dictionary, idx: PackedInt32Array) -> PackedVector3Array:
-	var m := _skel(cand.model)
-	var mi: MeshInstance3D = m[2]
-	var skin := mi.skin
-	var bind := {}
-	for b in skin.get_bind_count():
-		var bone := skel.find_bone(skin.get_bind_name(b)) if skin.get_bind_bone(b) < 0 else skin.get_bind_bone(b)
-		bind[b] = _gp(skel, bone) * skin.get_bind_pose(b)
-	if not _arrays.has(cand.model):
-		_arrays[cand.model] = mi.mesh.surface_get_arrays(0)
-	var arr: Array = _arrays[cand.model]
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES]
-	var bw: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
-	var per := bi.size() / v.size()
-	var full: Transform3D = (cand.xf as Transform3D) * (cand.turn as Transform3D)
-	var out := PackedVector3Array()
-	out.resize(idx.size())
-	for j in idx.size():
-		var i := idx[j]
-		var pv := Vector3.ZERO
-		for k in per:
-			var w := bw[i * per + k]
-			if w > 0.0:
-				pv += ((bind[bi[i * per + k]] as Transform3D) * v[i]) * w
-		out[j] = full * pv
-	return out
-
-
-## По вершинам: поднять / опустить тело, чтобы самая нижняя точка касалась пола (ничто не под полом).
-## В груде опора — ещё и сферы нижних тел (по костям), там тело уже уложено сферами: только «не под полом».
-func _fit_vertices(skel: Skeleton3D, cand: Dictionary) -> void:
-	var pts := _skin_world(skel, cand, _skel(cand.model)[3]["all"])
-	var base: float = cand.base_y
-	var lift := -INF
-	for w in pts:
-		var f := _floor(w, base)
-		if not is_nan(f):
-			lift = maxf(lift, f - w.y)
-	if lift == -INF:
-		return
-	if cand.get("heap_mode", false):
-		lift = maxf(lift, 0.0)
-	var xf: Transform3D = cand.xf
-	xf.origin.y += lift
-	cand.xf = xf
-
-
-## Освободить модели (в конце сборки).
-func free_models() -> void:
-	for k in _models:
-		(_models[k][0] as Node).free()
-	_models.clear()
-
-
-## Поставить позу: кадр t анимации (−1 — где тело легло). Вернёт время кадра.
-func _set_pose(skel: Skeleton3D, anim_name: String, t: float) -> float:
-	var a: Animation = Anims.library().get_animation(anim_name)
-	if a == null:
-		return -1.0
-	if t < 0.0:
-		t = _settle_time(skel, a)
+## Глобальные позы костей (в осях скелета) в кадре t анимации a. Считаются здесь: у скелета вне дерева
+## get_bone_global_pose() не пересчитывается после первого вызова.
+static func _pose_globals(skel: Skeleton3D, a: Animation, t: float) -> Array:
 	skel.reset_bone_poses()
-	_apply(skel, a, t)
-	return t
-
-
-## Кадр анимации на скелет.
-func _apply(skel: Skeleton3D, a: Animation, t: float) -> void:
-	_apply_tracks(skel, a, t)
-	_recalc(skel)
-
-
-## Глобальные позы костей (в осях скелета), посчитанные здесь: у скелета вне дерева get_bone_global_pose() после
-## первого вызова больше не пересчитывается (и force_update_all_bone_transforms не помогает) — возвращал позу
-## прошлого тела. Пересчитывать после каждого изменения позы (_apply, поворот кости).
-var _g: Array[Transform3D] = []
-var _g_skel: Skeleton3D
-
-
-func _recalc(skel: Skeleton3D) -> void:
-	var n := skel.get_bone_count()
-	_g.resize(n)
-	var done := PackedByteArray()
-	done.resize(n)
-	for b in n:
-		_calc_bone(skel, b, done)
-	_g_skel = skel
-
-
-func _calc_bone(skel: Skeleton3D, b: int, done: PackedByteArray) -> void:
-	if done[b] == 1:
-		return
-	var parent := skel.get_bone_parent(b)
-	if parent >= 0:
-		_calc_bone(skel, parent, done)
-		_g[b] = _g[parent] * skel.get_bone_pose(b)
-	else:
-		_g[b] = skel.get_bone_pose(b)
-	done[b] = 1
-
-
-func _gp(skel: Skeleton3D, b: int) -> Transform3D:
-	if _g_skel != skel:
-		_recalc(skel)
-	return _g[b]
-
-
-func _apply_tracks(skel: Skeleton3D, a: Animation, t: float) -> void:
 	for i in a.get_track_count():
 		var path := String(a.track_get_path(i))
 		var bname := path.get_slice(":", 1)
@@ -463,329 +239,60 @@ func _apply_tracks(skel: Skeleton3D, a: Animation, t: float) -> void:
 				skel.set_bone_pose_rotation(bone, a.rotation_track_interpolate(i, t))
 			Animation.TYPE_SCALE_3D:
 				skel.set_bone_pose_scale(bone, a.scale_track_interpolate(i, t))
+	var n := skel.get_bone_count()
+	var g: Array = []
+	g.resize(n)
+	for b in n:
+		var parent := skel.get_bone_parent(b)
+		g[b] = (g[parent] as Transform3D) * skel.get_bone_pose(b) if parent >= 0 else skel.get_bone_pose(b)
+	return g
 
 
-## Кадр, где тело уже легло: таз (с root motion) почти не движется SETTLE_HOLD с подряд и низко. Нет — последний кадр.
-func _settle_time(skel: Skeleton3D, a: Animation) -> float:
+## Кадр, где тело уже легло: с этого кадра и до конца таз и голова (с root motion) почти не двигаются.
+static func _settle_time(skel: Skeleton3D, a: Animation) -> float:
 	var key := a.resource_name if a.resource_name != "" else str(a.get_instance_id())
 	if _settle_cache.has(key):
 		return _settle_cache[key]
-	var t := _settle_calc(skel, a)
-	_settle_cache[key] = t
-	return t
-
-
-func _settle_calc(skel: Skeleton3D, a: Animation) -> float:
 	var root_track := -1
 	for i in a.get_track_count():
 		if String(a.track_get_path(i)).get_slice(":", 1) == "Root" and a.track_get_type(i) == Animation.TYPE_POSITION_3D:
 			root_track = i
 	var hips := skel.find_bone("Hips")
 	var head_b := skel.find_bone("Head")
-	var dt := 1.0 / 15.0
 	var pts: Array = []
 	var t := 0.0
 	while t <= a.length + 0.001:
-		skel.reset_bone_poses()
-		_apply(skel, a, t)
-		var p := _gp(skel, hips).origin
-		var ph := _gp(skel, head_b).origin
+		var g := _pose_globals(skel, a, t)
+		var p: Vector3 = (g[hips] as Transform3D).origin
+		var ph: Vector3 = (g[head_b] as Transform3D).origin
 		if root_track >= 0:
 			p += a.position_track_interpolate(root_track, t)
 			ph += a.position_track_interpolate(root_track, t)
 		pts.append([t, p, ph])
-		t += dt
-	# Легло: с этого кадра и до конца анимации таз (с root motion) не уходит дальше SETTLE_TOL — а не просто «на миг
-	# замер» (на коленях перед падением ничком таз тоже стоит)
+		t += 1.0 / 15.0
+	var res := a.length
 	for i in pts.size():
-		var p0: Vector3 = pts[i][1]
 		var ok := true
-		var h0: Vector3 = pts[i][2]
 		for k in range(i + 1, pts.size()):
-			if ((pts[k][1] as Vector3) - p0).length() > SETTLE_TOL or ((pts[k][2] as Vector3) - h0).length() > SETTLE_TOL * 1.5:
+			if ((pts[k][1] as Vector3) - (pts[i][1] as Vector3)).length() > 0.06 \
+					or ((pts[k][2] as Vector3) - (pts[i][2] as Vector3)).length() > 0.09:
 				ok = false
 				break
 		if ok:
-			return pts[i][0]
-	return a.length
-
-
-## Попробовать анимацию в месте: {skel, turn, xf, hits (точек в стенах), anim, pose} или {}.
-func _try(model: String, pa: String, at: Vector3, heading: float, anchor: String, side: Vector3, spec: Dictionary) -> Dictionary:
-	var pose_name := pa.get_slice("|", 0)
-	var a := pa.get_slice("|", 1)
-	var t := -1.0
-	if a.contains("@"):
-		t = float(a.get_slice("@", 1))
-		a = a.get_slice("@", 0)
-	var m := _skel(model)
-	var skel: Skeleton3D = m[1]
-	var anim_res: Animation = Anims.library().get_animation(a)
-	if anim_res and t > anim_res.length:
-		t = anim_res.length
-	t = _set_pose(skel, a, t)
-	if t < 0.0:
-		return {}
-	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
-	if not spec.get("origin_root", false):
-		var c := turn * _gp(skel, skel.find_bone("Hips")).origin
-		turn.origin = Vector3(-c.x, 0.0, -c.z)
-	# Куда «смотрит» поза: лежачая — от таза к голове, сидячая — от таза к коленям (ноги вперёд)
-	var hips_l := turn * _gp(skel, skel.find_bone("Hips")).origin
-	var dir_l: Vector3
-	if anchor == "wall_sit":
-		var kl := turn * _gp(skel, skel.find_bone("LeftLowerLeg")).origin
-		var kr := turn * _gp(skel, skel.find_bone("RightLowerLeg")).origin
-		dir_l = (kl + kr) * 0.5 - hips_l
-	else:
-		dir_l = turn * _gp(skel, skel.find_bone("Head")).origin - hips_l
-	dir_l.y = 0.0
-	var pose_yaw := atan2(-dir_l.x, -dir_l.z) if dir_l.length() > 0.05 else 0.0
-	var yaw: float = spec.get("yaw", 0.0) if spec.get("origin_root", false) else (0.0 if is_nan(heading) else heading - pose_yaw)
-	var g := _floor(at, at.y)
-	if is_nan(g):
-		return {}
-	var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, g, at.z))
-	var cand := {"skel": skel, "turn": turn, "xf": xf, "anim": a, "pose": pose_name, "model": model, "base_y": g,
-		"heap_mode": spec.get("heap", false), "t": t, "no_tilt": anchor == "wall_sit"}
-	# Сначала вертикаль и наклон по рельефу, потом — сколько точек в стенах и мебели
-	cand.xf = _fit_vertical(skel, cand)
-	if anchor == "wall_sit":
-		_snap_back(skel, cand, side)
-	cand.hits = _wall_hits(skel, cand)
-	return cand
-
-
-# ─── Подгонка ────────────────────────────────────────────────────────────────
-
-## Точка кости в мире.
-func _bone_world(skel: Skeleton3D, cand: Dictionary, bone: String) -> Vector3:
-	return (cand.xf as Transform3D) * ((cand.turn as Transform3D) * _gp(skel, skel.find_bone(bone)).origin)
-
-
-## Пол под точкой (кеш по 5 см).
-func _floor(p: Vector3, base: float) -> float:
-	var key := Vector2i(roundi(p.x * 20.0), roundi(p.z * 20.0))
-	if _floor_cache.has(key):
-		return _floor_cache[key]
-	var y := world.floor_at(Vector3(p.x, base, p.z), 0.9, 1.6)
-	_floor_cache[key] = y
-	return y
-
-
-## Опора под точкой: пол или (в груде) верх сфер уже лежащих тел.
-func _support(p: Vector3, base: float, r: float, heap: bool) -> float:
-	var y := _floor(p, base)
-	if is_nan(y):
-		y = base
-	if heap:
-		for s: Array in _near_spheres:
-			var c: Vector3 = s[0]
-			var rr: float = s[1] + r
-			var d := Vector2(c.x - p.x, c.z - p.z).length()
-			if d < rr:
-				y = maxf(y, c.y + sqrt(rr * rr - d * d) - r - HEAP_PEN * 0.5)
-	return y
-
-
-## Опустить тело так, чтобы самая нижняя сфера касалась опоры, и наклонить по рельефу (голова — ноги, вбок).
-## В груде — подобрать наклон, при котором тело ниже всего (ложится на нижние).
-func _fit_vertical(skel: Skeleton3D, cand: Dictionary) -> Transform3D:
-	var heap: bool = _near_spheres.size() > 0 and cand.get("heap_mode", false)
-	var base: float = cand.base_y
-	var xf: Transform3D = cand.xf
-	var yaw := xf.basis.orthonormalized().get_euler().y
-	var turn: Transform3D = cand.turn
-	var local := []
-	for s: Array in SPHERES:
-		local.append([turn * _gp(skel, skel.find_bone(s[0])).origin, s[1]])
-	var best_xf := xf
-	var best_score := INF
-	var tilts := [Vector2.ZERO]
-	var steps := [-0.14, 0.0, 0.14] if heap else [-0.2, -0.1, 0.0, 0.1, 0.2]
-	if cand.get("no_tilt", false):
-		steps = []
-	for px: float in steps:
-		for rz: float in ([-0.14, 0.0, 0.14] if heap else [-0.1, 0.0, 0.1]):
-			if px != 0.0 or rz != 0.0:
-				tilts.append(Vector2(px, rz))
-	for tl: Vector2 in tilts:
-		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tl.x) * Basis(Vector3.BACK, tl.y)
-		var o := Vector3(xf.origin.x, 0.0, xf.origin.z)
-		# Подъём: ни одна сфера не ниже опоры
-		var lift := -INF
-		var pts := []
-		for s: Array in local:
-			var w := o + basis * (s[0] as Vector3)
-			var sup := _support(w, base, s[1], heap)
-			lift = maxf(lift, sup + float(s[1]) - w.y)
-			pts.append([w, s[1], sup])
-		# Оценка: сколько сфер висит над опорой (меньше — лучше лежит), плюс низко ли центр (груда)
-		var gap := 0.0
-		for e: Array in pts:
-			var wy: float = (e[0] as Vector3).y + lift
-			gap += maxf(0.0, wy - float(e[1]) - float(e[2]))
-		var score := gap + absf(tl.x) * 0.3 + absf(tl.y) * 0.3
-		if heap:
-			score += lift * 2.0
-		if score < best_score:
-			best_score = score
-			best_xf = Transform3D(basis, o + Vector3.UP * lift)
-	return best_xf
-
-
-## Сколько вершин тела (каждая третья) внутри стен и мебели глубже PEN_TOL.
-func _wall_hits(skel: Skeleton3D, cand: Dictionary) -> int:
-	var n := 0
-	for w in _skin_world(skel, cand, _skel(cand.model)[3]["all"]):
-		if world.inside(w, PEN_TOL):
-			n += 1
-	return n
-
-
-## Сидящий у стены: сдвинуть вдоль нормали, чтобы спина касалась стены (ближайшая к стене вершина — в 1 см).
-func _snap_back(skel: Skeleton3D, cand: Dictionary, side: Vector3) -> void:
-	if side == Vector3.ZERO:
-		return
-	var wall := _nearest_wall((cand.xf as Transform3D).origin, side)
-	if wall.is_empty():
-		return
-	var n: Vector3 = wall.normal
-	var d := _wall_gap(skel, cand, wall)
-	var xf: Transform3D = cand.xf
-	xf.origin -= n * (d - 0.01)
-	cand.xf = xf
-
-
-## Расстояние от стены до ближайшей к ней вершины тела (вдоль нормали стены).
-func _wall_gap(skel: Skeleton3D, cand: Dictionary, wall: Dictionary, part := "Back") -> float:
-	var n: Vector3 = wall.normal
-	var wp: Vector3 = wall.pos
-	var d := INF
-	for w in _skin_world(skel, cand, _skel(cand.model)[3][part]):
-		d = minf(d, (w - wp).dot(n))
-	return d
-
-
-## Спина и затылок к стене: наклонить позвоночник назад, пока тело (затылок, лопатки) не коснётся стены.
-func _lean_back(skel: Skeleton3D, cand: Dictionary, side: Vector3) -> void:
-	var wall := _nearest_wall((cand.xf as Transform3D).origin, side)
-	if wall.is_empty():
-		return
-	var n: Vector3 = wall.normal
-	var axis_w := n.cross(Vector3.UP).normalized()
-	var head_idx: PackedInt32Array = _skel(cand.model)[3]["Head"]
-	var wp: Vector3 = wall.pos
-	var head_gap := func() -> float:
-		var d := INF
-		for w in _skin_world(skel, cand, head_idx):
-			d = minf(d, (w - wp).dot(n))
-		return d
-	# Не больше ~25° на весь позвоночник: сидит, а не лежит
-	for bone in ["Spine", "Chest"]:
-		if absf(head_gap.call() - 0.01) < 0.015:
+			res = pts[i][0]
 			break
-		_rotate_until(skel, cand, bone, axis_w, head_gap, 0.01, deg_to_rad(12.0))
-	# Ничего не ушло в стену: если наклон вдавил плечи или кисти — отодвинуть всё тело
-	var d: float = minf(_wall_gap(skel, cand, wall), _wall_gap(skel, cand, wall, "all"))
-	if d < 0.0:
-		var xf: Transform3D = cand.xf
-		xf.origin += n * (0.01 - d)
-		cand.xf = xf
+	_settle_cache[key] = res
+	return res
 
 
-## Повернуть кость вокруг оси (мир) на угол из [−max, max], чтобы f() стало ≈ target (f монотонна по углу, бисекция).
-func _rotate_until(skel: Skeleton3D, cand: Dictionary, bone: String, axis_w: Vector3, f: Callable, target: float,
-		max_a: float) -> void:
-	var bi := skel.find_bone(bone)
-	var rest_q := skel.get_bone_pose_rotation(bi)
-	var s_basis: Basis = ((cand.xf as Transform3D) * (cand.turn as Transform3D)).basis
-	var axis_s := (s_basis.inverse() * axis_w).normalized()
-	var parent := skel.get_bone_parent(bi)
-	var pg := _gp(skel, parent).basis if parent >= 0 else Basis()
-	var g0 := _gp(skel, bi).basis
-	var apply := func(ang: float) -> void:
-		var ng := Basis(axis_s, ang) * g0
-		skel.set_bone_pose_rotation(bi, (pg.inverse() * ng).get_rotation_quaternion())
-		_recalc(skel)
-	var f0: float = f.call()
-	apply.call(max_a)
-	var fp: float = f.call()
-	apply.call(-max_a)
-	var fm: float = f.call()
-	# Направление, в котором f приближается к target
-	var lo := 0.0
-	var hi := max_a if absf(fp - target) < absf(fm - target) else -max_a
-	var f_hi := fp if hi > 0.0 else fm
-	if signf(f0 - target) == signf(f_hi - target):
-		# Не дотянуться — повернуть, насколько можно, но не дальше лучшего
-		apply.call(hi if absf(f_hi - target) < absf(f0 - target) else 0.0)
-		if absf(f_hi - target) >= absf(f0 - target):
-			skel.set_bone_pose_rotation(bi, rest_q)
-			_recalc(skel)
-		return
-	for _i in 8:
-		var mid := (lo + hi) * 0.5
-		apply.call(mid)
-		var fm2: float = f.call()
-		if signf(fm2 - target) == signf(f0 - target):
-			lo = mid
-		else:
-			hi = mid
-	apply.call((lo + hi) * 0.5)
-
-
-## Звено (корпус, рука, нога, предплечье, голень, шея) — на опору: висит — опустить, ушло в пол — поднять (поворотом
-## в суставе bone). Зазор — по самой нижней вершине звена над опорой (пол, своё или, в груде, чужое тело).
-func _settle_limb(skel: Skeleton3D, cand: Dictionary, bone: String, bones: Array, heap: bool, limit := 45.0) -> void:
-	var base: float = cand.base_y
-	var parts: Dictionary = _skel(cand.model)[3]
-	var idx := PackedInt32Array()
-	var key := ",".join(bones)
-	if parts.has(key):
-		idx = parts[key]
-	else:
-		# Каждая третья вершина звена: зазор по ним почти тот же, а считать втрое быстрее
-		var k := 0
-		for b: String in bones:
-			for i in (parts.get("#" + b, PackedInt32Array()) as PackedInt32Array):
-				if k % 3 == 0:
-					idx.append(i)
-				k += 1
-		parts[key] = idx
-	if idx.is_empty() or skel.find_bone(bone) < 0:
-		return
-	var gap := func() -> float:
-		var g := INF
-		for w in _skin_world(skel, cand, idx):
-			g = minf(g, w.y - _support(w, base, 0.0, heap))
-		return g
-	var g0: float = gap.call()
-	if g0 >= 0.0 and g0 <= HANG_TOL * 0.5:
-		return
-	# Ось: середина звена поворачивается вокруг сустава вниз (или вверх)
-	var pts := _skin_world(skel, cand, idx)
-	var mid := Vector3.ZERO
-	for w in pts:
-		mid += w
-	mid /= maxf(1.0, pts.size())
-	var rp := _bone_world(skel, cand, bone)
-	var seg := mid - rp
-	var axis := seg.cross(Vector3.DOWN)
-	if axis.length() < 0.01:
-		return
-	_rotate_until(skel, cand, bone, axis.normalized(), gap, 0.006, deg_to_rad(limit))
-
-
-# ─── Запекание и проверка ────────────────────────────────────────────────────
-
-func _bake(skel: Skeleton3D, turn: Transform3D, model: String) -> ArrayMesh:
-	var mi: MeshInstance3D = _skel(model)[2]
+static func _bake_mesh(m: Array, g: Array, turn: Transform3D) -> ArrayMesh:
+	var skel: Skeleton3D = m[1]
+	var mi: MeshInstance3D = m[2]
 	var skin := mi.skin
 	var bind := {}
 	for b in skin.get_bind_count():
 		var bone := skel.find_bone(skin.get_bind_name(b)) if skin.get_bind_bone(b) < 0 else skin.get_bind_bone(b)
-		bind[b] = _gp(skel, bone) * skin.get_bind_pose(b)
+		bind[b] = (g[bone] as Transform3D) * skin.get_bind_pose(b)
 	var out := ArrayMesh.new()
 	for s in mi.mesh.get_surface_count():
 		var arr := mi.mesh.surface_get_arrays(s)
@@ -814,37 +321,105 @@ func _bake(skel: Skeleton3D, turn: Transform3D, model: String) -> ArrayMesh:
 	return out
 
 
-## По вершинам: сколько ушло под пол и в стены глубже допуска (у груды — только пол и стены). "" — всё в порядке.
-func _check(mesh: ArrayMesh, xf: Transform3D, base: float) -> String:
-	var max_pen := 0.0
-	var in_wall := 0
-	for s in mesh.get_surface_count():
-		var v: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-		for i in range(0, v.size(), 3):
-			var w := xf * v[i]
-			var f := _floor(w, base)
-			if not is_nan(f):
-				max_pen = maxf(max_pen, f - w.y)
-			if world.inside(w, PEN_TOL):
-				in_wall += 1
-	var out := ""
-	if max_pen > PEN_TOL:
-		out += "; ПОД ПОЛОМ до %.0f см" % (max_pen * 100.0)
-	if in_wall > 0:
-		out += "; В СТЕНЕ %d точек" % in_wall
+static func _transformed(m: ArrayMesh, xf: Transform3D) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i] = xf * v[i]
+		arr[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return out
+
+
+## Капсулы коллизии позы: по группе вершин — ось главного направления, радиус охватывает CAPSULE_COVER вершин.
+## [[точка a, точка b, радиус], …] в осях меша позы (поверхность 0 — у моделей она одна).
+static func _capsules(m: Array, mesh: ArrayMesh) -> Array:
+	var group: PackedStringArray = m[3]
+	var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var sets := {}
+	for i in mini(v.size(), group.size()):
+		if group[i] == "":
+			continue
+		if not sets.has(group[i]):
+			sets[group[i]] = []
+		(sets[group[i]] as Array).append(v[i])
+	var out := []
+	for gname: String in sets:
+		var pts: Array = sets[gname]
+		if pts.size() < 4:
+			continue
+		var c := Vector3.ZERO
+		for p: Vector3 in pts:
+			c += p
+		c /= pts.size()
+		# Оси: главная (u) — степенной метод по ковариации, вторая (v) — так же в плоскости, поперёк u; третья w = u × v
+		var cov := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+		for p: Vector3 in pts:
+			var d := p - c
+			cov.x += d * d.x
+			cov.y += d * d.y
+			cov.z += d * d.z
+		var u := _main_axis(cov, Vector3(1, 0.7, 0.3).normalized(), Vector3.ZERO)
+		var av := _main_axis(cov, u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized(), u)
+		var wv := u.cross(av).normalized()
+		var t0 := INF
+		var t1 := -INF
+		var dv := []
+		var dw := []
+		for p: Vector3 in pts:
+			var d := p - c
+			var t := d.dot(u)
+			t0 = minf(t0, t)
+			t1 = maxf(t1, t)
+			dv.append(absf(d.dot(av)))
+			dw.append(absf(d.dot(wv)))
+		dv.sort()
+		dw.sort()
+		var k := clampi(int(dv.size() * CAPSULE_COVER), 0, dv.size() - 1)
+		var rv: float = dv[k]
+		var rw: float = maxf(0.025, dw[k])
+		# Плоская часть (туловище лёжа: широкое и тонкое) — 2–3 капсулы рядом радиусом по тонкой стороне: круглая
+		# толстая капсула катала бы тело и не давала ему лечь спиной или грудью
+		var n := 1
+		var r := maxf(rv, rw)
+		if rv > rw * 1.6:
+			n = mini(3, ceili(rv / rw))
+			r = rw
+		for mi2 in n:
+			var o := Vector3.ZERO if n == 1 else av * lerpf(-(rv - r), rv - r, float(mi2) / float(n - 1))
+			var a := c + o + u * minf(t0 + r, (t0 + t1) * 0.5)
+			var b := c + o + u * maxf(t1 - r, (t0 + t1) * 0.5)
+			out.append([a, b, r])
+	return out
+
+
+## Главное направление ковариации cov (степенной метод), без составляющей along (уже найденная ось).
+static func _main_axis(cov: Basis, start: Vector3, along: Vector3) -> Vector3:
+	var u := start
+	for _i in 32:
+		var nu := cov * u
+		if along != Vector3.ZERO:
+			nu -= along * nu.dot(along)
+		if nu.length() < 1e-9:
+			break
+		u = nu.normalized()
+	return u
 
 
 # ─── История ─────────────────────────────────────────────────────────────────
 
-func _story(story: Dictionary, skel: Skeleton3D, cand: Dictionary, xf: Transform3D) -> void:
-	if story.is_empty():
-		return
-	var head := _bone_world(skel, cand, "Head")
-	var hips := _bone_world(skel, cand, "Hips")
+func _story(story: Dictionary, body: Dictionary) -> void:
+	var head: Vector3 = body.head
+	var hips: Vector3 = body.hips
+	var xf: Transform3D = body.xf
+	var ground := func(p: Vector3) -> float:
+		var y := world.floor_at(Vector3(p.x, xf.origin.y + 0.3, p.z), 0.6, 1.2, true)
+		return xf.origin.y if is_nan(y) else y
 	if story.has("pool"):
 		var at := head if story.pool == "head" else hips
-		placer.place("blood_pool", Vector3(at.x, xf.origin.y, at.z), NAN, {"tag": "лужа"})
+		placer.place("blood_pool", Vector3(at.x, ground.call(at), at.z), NAN, {"tag": "лужа"})
 	if story.get("splash", false):
 		var w := _nearest_wall(hips, Vector3.ZERO, P.SPLASH_REACH)
 		if not w.is_empty():
@@ -858,14 +433,23 @@ func _story(story: Dictionary, skel: Skeleton3D, cand: Dictionary, xf: Transform
 		var n := maxi(1, roundi(length / step))
 		for i in n:
 			var p := hips + dir * (0.5 + step * (i + 0.5))
-			placer.place("blood_trail_%d" % (1 + i % PropLibrary.TRAIL_VARIANTS), Vector3(p.x, xf.origin.y, p.z), yaw,
+			placer.place("blood_trail_%d" % (1 + i % PropLibrary.TRAIL_VARIANTS), Vector3(p.x, ground.call(p), p.z), yaw,
 				{"no_shift": true})
 	if story.has("item"):
-		var hand := _bone_world(skel, cand, "RightHand")
-		var off := (hand - hips)
+		# Предмет у руки, снаружи от тела: от таза через кисть и дальше, пока не выйдет из габарита тела
+		var hand: Vector3 = body.hand
+		var off := hand - hips
 		off.y = 0.0
-		var p := hand + off.normalized() * 0.25
-		placer.place(story.item, Vector3(p.x, xf.origin.y, p.z), NAN, {"tag": "у тела"})
+		off = off.normalized() if off.length() > 0.05 else Vector3.RIGHT
+		var inv: Transform3D = xf.affine_inverse()
+		var ab: AABB = (body.mesh as Mesh).get_aabb().grow(0.08)
+		var p := hand + off * 0.2
+		for _i in 10:
+			var l := inv * Vector3(p.x, xf.origin.y + 0.05, p.z)
+			if not (l.x > ab.position.x and l.x < ab.end.x and l.z > ab.position.z and l.z < ab.end.z):
+				break
+			p += off * 0.1
+		placer.place(story.item, Vector3(p.x, ground.call(p), p.z), NAN, {"tag": "у тела", "avoid_bodies": true})
 
 
 func _story_text(story: Dictionary) -> String:
@@ -885,7 +469,7 @@ func _story_text(story: Dictionary) -> String:
 
 ## Ближайшая стена: лучи на высоте 0,4 м в 8 сторон (или в сторону side). {pos, normal} или {}.
 func _nearest_wall(at: Vector3, side: Vector3, reach := 1.6) -> Dictionary:
-	var g := _floor(at, at.y)
+	var g := world.floor_at(at, 0.9, 1.6)
 	var y := (at.y if is_nan(g) else g) + 0.4
 	var dirs := []
 	if side != Vector3.ZERO:

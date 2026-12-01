@@ -12,16 +12,20 @@ var _timer := 0.0
 
 
 ## Поставить предмет вида kind в точку pos (низ предмета), поворот yaw. Вернёт его или null (лимит тел).
-func spawn(kind: String, pos: Vector3, yaw := 0.0, sleep := true) -> PhysProp:
+## origin — кто поставил (для аудита tools/tests/scene_audit.gd): prop_placer — место нашёл расстановщик (PHYS_PROPS),
+## physics — появился в игре (черепки разбитого кувшина).
+func spawn(kind: String, pos: Vector3, yaw := 0.0, sleep := true, origin := "physics") -> PhysProp:
 	if bodies.size() >= S.MAX_BODIES or not S.KINDS.has(kind):
 		return null
 	var p := PhysProp.new()
 	p.setup(kind)
+	for c in p.get_children():
+		if c is MeshInstance3D:
+			c.set_meta("placed_by", origin)
 	p.manager = self
 	add_child(p)
-	var info: Dictionary = S.KINDS[kind]
-	var lift: float = (info.size as Array)[1] * 0.5 + 0.01 if info.shape == "lump" else 0.005
-	p.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos + Vector3.UP * lift)
+	# Низ меша и формы — в точке предмета (её нашёл расстановщик по видимому полу): спящий не висит в воздухе
+	p.global_transform = Transform3D(Basis(Vector3.UP, yaw), pos)
 	p.sleeping = sleep
 	bodies.append(p)
 	return p

@@ -128,16 +128,20 @@ func _add_day_prop(e: Array) -> void:
 	var root := Node3D.new()
 	root.name = "Day_" + String(e[0])
 	_level.add_child(root)
-	root.global_position = _level.map_point(Vector2(e[2], e[3]))
-	root.rotation.y = deg_to_rad(e[4])
+	# Через расстановщик (data/props.gd): высоту находит он; узел — отдельный, его опрокидывают в панике
+	var mi: MeshInstance3D = _level.place_node(kind, _level.map_point(Vector2(e[2], e[3])), deg_to_rad(e[4]), root,
+		{"solo": true, "no_shift": true, "force": true, "tag": "вступление"})
+	if mi == null:
+		root.queue_free()
+		return
+	var xf := mi.global_transform
+	root.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(e[4])), xf.origin)
 	var pivot := Node3D.new()
 	pivot.position = Vector3(0.0, 0.0, half)
 	root.add_child(pivot)
-	var mi := MeshInstance3D.new()
-	mi.mesh = PropLibrary.mesh(kind)
-	mi.material_override = PropLibrary.material_for(kind)
-	mi.position = Vector3(0.0, 0.0, -half)
+	root.remove_child(mi)
 	pivot.add_child(mi)
+	mi.global_transform = xf
 	if size != Vector3.ZERO:
 		var body := StaticBody3D.new()
 		var cs := CollisionShape3D.new()

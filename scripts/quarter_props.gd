@@ -22,7 +22,7 @@ const ALLEY_FLOOR := ["shards", "shards", "rubble_block", "sandals", "basket"]
 ## Что ставить в комнате каждого типа: «у стены» по очереди, «на середину» — по одному.
 const ROOM_SETS := {
 	"living": {"wall": ["mattress", "mat_rolled", "basket", "jug_small", "mattress", "jug_small", "pillow"], "mid": ["mat"]},
-	"bedroom": {"wall": ["bed", "chest", "jug_large", "stool", "cushion"], "mid": ["table"]},
+	"bedroom": {"wall": ["bed", "trunk", "jug_large", "stool", "cushion"], "mid": ["table"]},
 	"kitchen": {"wall": ["oven", "quern", "jug_large", "basket", "sack", "jug_small"], "mid": ["table"]},
 	"storage": {"wall": ["jug_large", "sack", "jug_large", "basket", "stone_vessel", "sack"], "mid": []},
 	"basement": {"wall": ["jug_large", "sack", "jug_large"], "mid": []},

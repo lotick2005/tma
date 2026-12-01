@@ -44,6 +44,12 @@ var route_points: Array = []
 ## Поставленные: [вид, Transform3D, AABB (локально, с масштабом), твёрдый (занимает место), где опора (on), тег].
 var placed: Array = []
 var stats := {"placed": 0, "shifted": 0, "skipped": [], "moved_notes": []}
+## Огонь поставленных жаровен (реестр: fire): {light, energy, range, sound, at, kind} — свет и звук создаёт уровень.
+var fires: Array = []
+## Тела (corpse_placer): [Transform3D, AABB меша] — предмет с опцией avoid_bodies (история тела) на них не ложится.
+var bodies: Array = []
+## Узел последнего предмета, поставленного с опцией node (place_node).
+var last_node: MeshInstance3D
 
 var _surfaces: Array = []
 ## Сетка 2 м → индексы поставленных (чтобы проверять пересечения только с соседями).
@@ -77,7 +83,8 @@ func set_builder(level_builder: LevelBuilder, level_glows: Glows) -> void:
 ## Поставить вид kind около approx (мир; y — примерная высота: земля клетки). yaw — поворот (рад; NAN — по правилу rot).
 ## opts: on — куда (floor, wall, table, shelf, niche, roof, over), side — направление к стене (Vector3),
 ## scale — масштаб, indoor — слой «внутри» (по умолчанию по клетке), phys — предмет с физикой,
-## below — искать опору ниже approx (подвал под комнатой), tag — подпись в отчёте, no_shift — не сдвигать.
+## below — искать опору ниже approx (подвал под комнатой), tag — подпись в отчёте, no_shift — не сдвигать,
+## node — поставить отдельным узлом MeshInstance3D в этот узел (не в пакет), solo — не проверять соседей.
 ## Вернёт Transform3D или null (не встал — в отчёте).
 func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {}) -> Variant:
 	if suppress:
@@ -135,12 +142,40 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 		_surfaces.append({"type": inf.surface, "xf": xf, "ab": ab, "top": top_y, "id": placed.size() - 1})
 	if phys:
 		phys_spawns.append([kind, xf.origin, yaw])
+	elif opts.has("node"):
+		# Отдельным узлом (не в общий пакет): то, что двигается или появляется после сборки уровня — лотки
+		# вступления (их опрокидывают), камень, который роняет святой, камень под светильником
+		var mi := MeshInstance3D.new()
+		mi.name = "Prop_" + kind
+		mi.mesh = PropLibrary.mesh(kind)
+		mi.material_override = PropLibrary.material_for(kind)
+		mi.set_meta("placed_by", "prop_placer")
+		mi.set_meta("kind", kind)
+		(opts.node as Node).add_child(mi)
+		mi.global_transform = xf
+		if opts.get("indoor", _indoor_at(xf.origin)):
+			mi.layers = 1 << (LevelBuilder.INTERIOR_LAYER - 1)
+		PropRegistry.add(kind, xf)
+		last_node = mi
 	else:
 		var indoor: bool = opts.get("indoor", _indoor_at(xf.origin))
 		_last_box = -1
+		if SceneLog.enabled:
+			SceneLog.context = {"on": on}
 		emit(kind, xf, indoor)
+		SceneLog.context = {}
 		(placed[placed.size() - 1] as Array).append(_last_box)
 	return xf
+
+
+## Предмет отдельным узлом MeshInstance3D в parent (см. опцию node в place): вернёт узел или null (не встал).
+func place_node(kind: String, approx: Vector3, yaw: float, parent: Node, opts: Dictionary = {}) -> MeshInstance3D:
+	var o := opts.duplicate()
+	o.node = parent
+	last_node = null
+	if place(kind, approx, yaw, o) == null:
+		return null
+	return last_node
 
 
 ## Набор (data/props.gd SETS): предметы относительно точки и поворота.
@@ -175,8 +210,9 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 	var why := ""
 	for o: Vector2 in offsets:
 		var p := approx + Vector3(o.x, 0.0, o.y)
-		# Плоское (кровь, пыль) — всегда на земле, не на мебели
-		var y := _support(p, yaw, ab, up, flat)
+		# На пол — всегда на землю, не на коробку коллизии мебели (её видимый верх другой: предмет висел бы над
+		# прилавком); на мебель — только с on: table (верх по видимому мешу)
+		var y := _support(p, yaw, ab, up, true)
 		if is_nan(y):
 			why = "нет ровной опоры (ступень, край)"
 			continue
@@ -218,7 +254,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 					return res
 	# Должен стоять именно здесь (то, что опрокинули в катсцене): на опору, как есть — в отчёт
 	if opts.get("force", false):
-		var y := _support(approx, yaw, ab, up, flat)
+		var y := _support(approx, yaw, ab, up, true)
 		if is_nan(y):
 			y = world.floor_at(approx, up, 3.5)
 		if not is_nan(y):
@@ -280,6 +316,12 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 			if not opts.get("road_ok", false) and _on_road_line(w):
 				return "полоса посередине главной дороги"
 	var radius := Vector2(ab.size.x, ab.size.z).length() * 0.5
+	if opts.get("avoid_bodies", false):
+		for b: Array in bodies:
+			var bxf: Transform3D = b[0]
+			var bab: AABB = b[1]
+			if absf(bxf.origin.y - origin.y) < 1.0 and _obb_overlap(origin, yaw, ab, bxf.origin, bxf.basis.get_euler().y, bab):
+				return "на теле"
 	for rp: Vector3 in route_points:
 		if Vector2(rp.x - origin.x, rp.z - origin.z).length() < ROUTE_CLEAR + radius * 0.6:
 			return "на маршруте святого"
@@ -287,17 +329,18 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 	var y0 := origin.y + ab.position.y
 	var y1 := origin.y + ab.end.y
 	var me_solid := _is_solid(kind)
-	for i: int in _near_placed(origin):
+	for i: int in ([] if opts.get("solo", false) else _near_placed(origin)):
 		var e: Array = placed[i]
 		if i == opts.get("support_id", -1) or e[4] not in ["floor", "roof"]:
 			continue
-		# Крупное не встаёт на низкое и крупное; низкое не ложится под крупное; низкие друг с другом — можно
-		if not e[3] and not me_solid:
+		# Крупное не встаёт на низкое и крупное; низкое не ложится под крупное; низкие друг с другом — только если
+		# одно из них совсем тонкое (до 1,2 см: монеты, черепки) — иначе видно, как одно входит в другое
+		if not e[3] and not me_solid and minf((e[2] as AABB).size.y, ab.size.y) < 0.012:
 			continue
 		if PropLibrary.info(e[0]).get("flat", false):
 			continue
-		# Тонкое низкое (пальмовая ветвь, сандалии, черепки) крупному не мешает — оно на нём не «стоит»
-		if not e[3] and (e[2] as AABB).size.y < 0.1:
+		# Совсем тонкое низкое (монеты, черепки) крупному не мешает — оно на нём не «стоит»
+		if not e[3] and (e[2] as AABB).size.y < 0.04:
 			continue
 		var oxf: Transform3D = e[1]
 		var oab: AABB = e[2]
@@ -386,7 +429,24 @@ func _on_surface(kind: String, approx: Vector3, yaw: float, ab: AABB, on: String
 	l.x = clampf(l.x, sab.position.x + r, sab.end.x - r) if sab.size.x > r * 2.0 else sab.get_center().x
 	l.z = clampf(l.z, sab.position.z + r, sab.end.z - r) if sab.size.z > r * 2.0 else sab.get_center().z
 	var w := sxf * Vector3(l.x, 0.0, l.z)
+	# Верх — по видимому мешу мебели под предметом (центр и углы низа), а не по числу из реестра: иначе предмет
+	# висит над столом или уходит в него
 	var top: float = best.top
+	var skind: String = placed[best.id][0]
+	var sscale := sxf.basis.get_scale().y
+	var hint: float = (best.top - sxf.origin.y) / sscale
+	var found := -INF
+	var basis := Basis(Vector3.UP, yaw)
+	for f: Vector2 in [Vector2(0.5, 0.5), Vector2(0.1, 0.1), Vector2(0.9, 0.1), Vector2(0.1, 0.9), Vector2(0.9, 0.9)]:
+		var pw := w + basis * Vector3(ab.position.x + ab.size.x * f.x, 0.0, ab.position.z + ab.size.z * f.y)
+		var pl := inv * pw
+		var t := PropLibrary.top_at(skind, pl.x, pl.z, hint)
+		if not is_nan(t):
+			found = maxf(found, sxf.origin.y + t * sscale)
+	if found > -INF:
+		# У модели стола верх не идеально ровный: предмет садится на 5 мм ниже самой высокой точки под ним — касается
+		# в нескольких точках, а не на одном бугорке (в стол глубже 1 см не входит)
+		top = found - 0.005
 	return Transform3D(Basis(Vector3.UP, yaw), Vector3(w.x, top - ab.position.y + GAP, w.z))
 
 
@@ -418,6 +478,15 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 		glows.add(xf * (g[0] as Vector3), g[1] * scl, Glows.Kind.FAR if far else Glows.Kind.NEAR, Glows.FIRE, g[2])
 	for sm: Array in inf.get("smoke", []):
 		glows.add_smoke(xf * (sm[0] as Vector3), sm[1])
+	# Огонь (жаровня): настоящий свет и треск — уровень создаёт их по списку fires после сборки
+	if inf.has("fire"):
+		var f: Dictionary = inf.fire
+		var l: Array = f.get("light", [1.0, 0.8, 5.0])
+		fires.append({"light": xf.origin + Vector3.UP * float(l[0]) * scl, "energy": l[1], "range": l[2],
+			"sound": f.get("sound", ""), "at": xf.origin + Vector3.UP * 0.8 * scl, "kind": kind})
+	# Тень-пятно под предметом (жаровни): общий меш пятен строителя
+	if inf.has("blob"):
+		builder.blobs.add(xf, PropLibrary.mesh(kind).get_aabb(), float(inf.blob))
 	builder.layer = 1
 	for al: Array in inf.get("also", []):
 		var axf := Transform3D(xf.basis * Basis(Vector3.UP, float(al[2])), xf * (al[1] as Vector3))
@@ -427,6 +496,7 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 ## Тело или другой готовый меш (corpse_placer.gd) — в тот же пакет и реестр подписей.
 func emit_mesh(label: String, mesh: Mesh, mat: Material, xf: Transform3D, indoor: bool, many := false) -> void:
 	PropRegistry.add_box(label, xf, mesh.get_aabb())
+	SceneLog.next_label = label
 	builder.layer = LevelBuilder.INTERIOR_LAYER if indoor else 1
 	if many:
 		builder.add_instance(mesh, xf, mat)
@@ -523,6 +593,10 @@ func _local_aabb(kind: String, scl: float) -> AABB:
 	if inf.has("size"):
 		var s: Vector3 = inf.size
 		ab = AABB(Vector3(-s.x * 0.5, ab.position.y, -s.z * 0.5), s)
+	# Содержимое (плоды в корзине): земля — начало координат, низ — у контейнера из also
+	if inf.get("contents", false):
+		for al: Array in inf.get("also", []):
+			ab = ab.merge(PropLibrary.mesh(al[0]).get_aabb())
 	return AABB(ab.position * scl, ab.size * scl)
 
 

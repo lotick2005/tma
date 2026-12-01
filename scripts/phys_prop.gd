@@ -80,9 +80,11 @@ func setup(kind_name: String) -> void:
 			cs.position.y = size[1] * 0.5
 			_height = size[1]
 		_:
+			# Комок (черепок, камень): коробка низом на точке предмета — как и меш (он «посажен» низом на 0, MeshRest)
 			var b := BoxShape3D.new()
 			b.size = Vector3(size[0], size[1], size[2])
 			cs.shape = b
+			cs.position.y = size[1] * 0.5
 			_height = size[1]
 	add_child(cs)
 
