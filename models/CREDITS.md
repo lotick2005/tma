@@ -32,6 +32,11 @@
 | `prop_sack.glb` | мешок с зерном, стоит, завязан | 300 | выс. 0,60 | так же | Meshy: CC BY 4.0 |
 | `prop_jug_small.glb` | маленький глиняный кувшин с ручкой (для броска, в левой руке) | 250 | выс. 0,22 | `tools/models/prop_lowpoly.py` | Meshy: CC BY 4.0 |
 | `prop_jug_large.glb` | большой кувшин для хранения, две ручки | 350 | выс. 0,80 | так же | Meshy: CC BY 4.0 |
+| `prop_helmet.glb` | римский шлем вспомогательных войск (бронза, нащёчники, назатыльник) | 600 | 0,30 | `tools/models/bake_lowpoly.py` (обычное упрощение рвало тонкую оболочку) | Meshy: CC BY 4.0 |
+| `prop_brazier.glb` | бронзовая жаровня на трёх ногах, угли в чаше | 400 | выс. 0,80 | `prop_lowpoly.py` | Meshy: CC BY 4.0 |
+| `prop_trunk.glb` | деревянный сундук с железными оковками (этап 5в — тащить) | 250 | 0,90 × 0,54 × 0,41 | так же | Meshy: CC BY 4.0 |
+| `prop_low_table.glb` | низкий стол для трапезы лёжа | 250 | 1,20 × 0,77, выс. 0,38 | так же | Meshy: CC BY 4.0 |
+| `prop_cloak.glb` | римский плащ (sagum), брошенный на земле | 730 | 1,20 × 0,92 | так же; тонкая ткань — меньше треугольников рвёт складки | Meshy: CC BY 4.0 |
 
 Анимации — `animations/` (список — `animations/README.md`): из Mixamo, а также из бесплатной Universal Animation Library от [Quaternius](https://quaternius.com) (CC0; исходник — `tools/models/src/quaternius/`).
 
