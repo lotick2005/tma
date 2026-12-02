@@ -12,7 +12,8 @@ extends RefCounted
 ##   phys     — может быть предметом с физикой (§8, data/stealth.gd KINDS): в данных уровня такие ставятся
 ##              в PHYS_PROPS и становятся RigidBody3D; в обстановке комнат — статичные;
 ##   on       — на что можно ставить: floor (по умолчанию), wall (вешается или прислоняется к стене: задняя сторона
-##              к стене, поворот по нормали), table (на стол, лоток, сундук — всё, у чего "surface"), shelf (полка),
+##              к стене, поворот по нормали), prop (прислоняется к крупному предмету с коробкой — сундуку, столу),
+##              stack (стопкой на такой же — клетки; surface: stack), table (на стол, лоток, сундук — всё, у чего "surface"), shelf (полка),
 ##              niche (ниша), roof (плоская крыша), over (поверх другого предмета на той же точке — навес лотка,
 ##              рама над цистерной, бельё поперёк переулка: высоту задаёт меш);
 ##   rot      — поворот: any (любой вокруг Y; без поворота в данных — случайный), wall (только к стене), side (лежит
@@ -34,6 +35,9 @@ extends RefCounted
 ##   contents — лежит внутри другого предмета из also (плоды в корзине): на пол не «садится», опору не проверяют;
 ##   rest     — false: меш не «садить» на пол (MeshRest.rest: низ на 0 и ровный);
 ##   settle   — лежит на боку: меш поворачивается в устойчивое положение рядом с авторским (MeshRest);
+##   stable   — стоит сам (кувшины, табурет, мешок, сундук, жаровня). Плоское или высокое (толщина < 20 % высоты) без
+##              stable стоит только с опорой сбоку: прислонено (lean) — иначе tools/tests/place_check.gd — нарушение;
+##   drape    — ткань: каждая вершина ложится на видимую поверхность (PropPlacer.drape), {rigid: м} — выше жёстко;
 ##   hold     — как держать в левой руке (вид из data/stealth.gd KINDS): точка хвата в координатах меша и поворот.
 ## Огонь светильника (полировка демо 8): у всех горящих светильников одинаковый — ядро над кончиком носика и мягкий
 ## ореол вокруг (виден издалека как тёплая точка; раньше было одно ядро 2 см — в 320×240 меньше пикселя, лампа
@@ -44,13 +48,13 @@ const FLAME := {"lift": 0.022, "core": [0.085, 1.3], "halo": [0.36, 0.34]}
 const PROPS := {
 	# Быт
 	# Кувшины — модели Meshy: маленький (подбирают и бросают, он же в левой руке героя) и большой (у стен, на рынке)
-	"jug_small": {"collide": Vector3.ZERO, "mm": true, "model": "prop_jug_small", "phys": true, "scale": 0.08, "on": ["floor", "table", "shelf"],
+	"jug_small": {"stable": true, "collide": Vector3.ZERO, "mm": true, "model": "prop_jug_small", "phys": true, "scale": 0.08, "on": ["floor", "table", "shelf"],
 		# В левой руке — кулак на горле (0,15 м над дном, радиус 4 см), ручка (у модели — к +X) к ладони
 		"hold": {"grip": "neck", "at": Vector3(0.0, 0.15, 0.0), "radius": 0.042, "yaw": 180.0}},
-	"jug_large": {"collide": Vector3(0.48, 0.8, 0.48), "model": "prop_jug_large", "phys": true, "scale": 0.06},
+	"jug_large": {"stable": true, "collide": Vector3(0.48, 0.8, 0.48), "model": "prop_jug_large", "phys": true, "scale": 0.06},
 	"stone_vessel": {"collide": Vector3.ZERO},
 	"basket": {"collide": Vector3.ZERO, "model": "prop_basket", "scale": 0.08},
-	"sack": {"collide": Vector3(0.45, 0.6, 0.45), "model": "prop_sack", "phys": true, "scale": 0.06},
+	"sack": {"stable": true, "collide": Vector3(0.4, 0.57, 0.32), "model": "prop_sack", "phys": true, "scale": 0.06},
 	"mat_rolled": {"collide": Vector3.ZERO, "low": true},
 	"mat": {"collide": Vector3.ZERO, "low": true},
 	"lamp_niche": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
@@ -66,7 +70,27 @@ const PROPS := {
 	"lamp_floor_lit": {"collide": Vector3.ZERO, "flame": Vector3(0.0, 0.031, -0.085), "low": true},
 	"shutter": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	# Рынок
-	"stall": {"collide": Vector3(2.0, 1.0, 1.0), "surface": "table", "top": 0.99},
+	# Лоток — модель prop_market_stall (полировка демо 9): каркас, полосатый навес, прилавок на козлах (верх ~0,67 м —
+	# по модели), под ним корзины и кувшины. Полотнища stall_cloth_* поверх не кладутся (свой навес)
+	"stall": {"collide": Vector3(2.3, 0.68, 1.05), "model": "prop_market_stall", "surface": "table", "top": 0.67, "stable": true},
+	# Ящик с гранатами и смоквами; клетка с белыми голубями (на продажу для жертвы в Храме) — на пол и на прилавок.
+	# Клетки ставятся стопкой (surface: stack, on: stack — на такую же, до 3 — в данных); ящики — рядом (плоды горкой
+	# выше края: верхний ящик входил бы в них)
+	"fruit_crate": {"collide": Vector3.ZERO, "model": "prop_fruit_crate", "mm": true, "on": ["floor", "table"], "stable": true},
+	"dove_cage": {"collide": Vector3.ZERO, "model": "prop_dove_cage", "mm": true, "on": ["floor", "table", "stack"],
+		"surface": "stack", "top": 0.38, "stable": true},
+	# После паники: ящик на боку, клетка упала и раскрылась (пустая), раздавленная клетка, лоток опрокинут назад
+	"fruit_crate_spilled": {"collide": Vector3.ZERO, "model": "prop_fruit_crate", "settle": true, "low": true},
+	"dove_cage_open": {"collide": Vector3.ZERO, "model": "prop_dove_cage", "settle": true, "low": true},
+	"dove_cage_crushed": {"collide": Vector3.ZERO, "model": "prop_dove_cage", "low": true},
+	"market_stall_fallen_fwd": {"collide": Vector3(2.4, 1.14, 1.63), "collide_at": Vector3(0.0, 0.0, -0.8), "model": "prop_market_stall",
+		"settle": true, "stable": true},
+	"market_stall_fallen": {"collide": Vector3(2.4, 1.14, 1.63), "collide_at": Vector3(0.0, 0.0, 0.8), "model": "prop_market_stall",
+		"settle": true, "stable": true},
+	# Сорванные полотнища на земле (по поверхности — drape)
+	"stall_cloth_red_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
+	"stall_cloth_ochre_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
+	"stall_cloth_white_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
 	"scales": {"collide": Vector3.ZERO, "on": ["table"]},
 	"weights": {"collide": Vector3.ZERO, "on": ["table"]},
 	"crate": {"collide": Vector3(0.6, 0.5, 0.5)},
@@ -74,7 +98,6 @@ const PROPS := {
 	"basket_pomegranates": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"basket_figs": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"coins": {"collide": Vector3.ZERO, "mm": true, "flat": true},
-	"stall_overturned": {"collide": Vector3(2.0, 0.9, 1.1)},
 	# Полотнища на каркасах лотков и высыпанное зерно (полировка демо 4); точка — та же, что у лотка (stall), тот же поворот
 	"stall_cloth_red": {"collide": Vector3.ZERO, "on": ["over"]},
 	"stall_cloth_ochre": {"collide": Vector3.ZERO, "on": ["over"]},
@@ -110,12 +133,18 @@ const PROPS := {
 	# Следы людей
 	"sandals": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	# Плащ (полировка демо 8, п. 3): вариант — PropLibrary.CLOAK_VARIANT; оба на своей текстуре (mat: cloak)
-	"cloak": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
-	"cloak_model": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
-	"cloak_cloth": {"collide": Vector3.ZERO, "mat": "cloak", "low": true},
+	# Ткань ложится по видимой поверхности (полировка демо 9, п. 2: drape — PropPlacer.drape): пол, ступени, предметы
+	# под ней; rigid — выше этого (м, в осях меша) жёстко (ком, полоса с гвоздя)
+	"cloak": {"collide": Vector3.ZERO, "mat": "cloak", "low": true, "drape": true},
+	"cloak_model": {"collide": Vector3.ZERO, "mat": "cloak", "low": true, "drape": true},
+	"cloak_cloth": {"collide": Vector3.ZERO, "mat": "cloak", "low": true, "drape": true},
 	"litter": {"collide": Vector3(1.9, 0.5, 0.7), "low": true},
+	# Брошенные носилки (полировка демо 9): две жерди и провисшая холстина, 2 × 0,6 м, низкие — перешагнуть
+	"stretcher": {"collide": Vector3.ZERO, "model": "prop_stretcher", "low": true},
+	# Груда тел в погребальных пеленах (подвал, куда сложили мёртвых; полировка демо 9 — одна модель вместо 12 тел)
+	"corpse_pile": {"collide": Vector3(1.9, 0.8, 1.8), "model": "prop_corpse_pile", "stable": true},
 	# Полотно, которым накрыли убитого: кладётся поверх тела-модели (Corpses: corpse_laid) в ту же точку
-	"cover_cloth": {"collide": Vector3.ZERO, "flat": true},
+	"cover_cloth": {"collide": Vector3.ZERO, "flat": true, "drape": {"rigid": 0.03}},
 	# Ужас: кровь (тёмно-бордовая, не красная), святые прошли — пелены и пыль
 	"blood_pool": {"collide": Vector3.ZERO, "mat": "blood", "flat": true},
 	"blood_drag": {"collide": Vector3.ZERO, "mat": "blood", "flat": true},
@@ -137,11 +166,11 @@ const PROPS := {
 	# Рука свисает с края крыши (одноэтажный дом, парапет на 4,5 м); растоптанная корзина
 	"hand_hanging": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"basket_crushed": {"collide": Vector3.ZERO, "mm": true, "model": "prop_basket", "low": true},
-	"shroud_strip": {"collide": Vector3.ZERO, "flat": true},
+	"shroud_strip": {"collide": Vector3.ZERO, "flat": true, "drape": {"rigid": 0.03}},
 	"burial_dust": {"collide": Vector3.ZERO, "mat": "dust", "flat": true},
 	"table_overturned": {"collide": Vector3(1.1, 0.75, 0.65)},
 	# Маленькие истории
-	"shroud_pile": {"collide": Vector3.ZERO, "low": true},
+	"shroud_pile": {"collide": Vector3.ZERO, "low": true, "drape": {"rigid": 0.03}},
 	"graffiti_greek": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"rope_cut": {"collide": Vector3.ZERO, "on": ["over"]},
 	"bucket": {"collide": Vector3.ZERO, "low": true},
@@ -161,7 +190,8 @@ const PROPS := {
 	"pergola": {"collide": Vector3.ZERO},
 	# Римское
 	"shield": {"collide": Vector3.ZERO, "model": "prop_shield", "low": true, "settle": true},
-	"shield_leaning": {"collide": Vector3.ZERO, "model": "prop_shield", "on": ["wall"], "rot": "wall", "lean": true},
+	# Прислонён к стене или к крупному предмету (on: prop — к сундуку баррикады, полировка демо 9, п. 4)
+	"shield_leaning": {"collide": Vector3.ZERO, "model": "prop_shield", "on": ["wall", "prop"], "rot": "wall", "lean": true},
 	"spear_broken": {"collide": Vector3.ZERO, "model": "prop_spear", "low": true, "settle": true},
 	"helmet": {"collide": Vector3.ZERO, "model": "prop_helmet", "low": true, "settle": true},
 	"spear": {"collide": Vector3.ZERO, "model": "prop_spear", "on": ["wall"], "rot": "wall", "lean": true},
@@ -173,10 +203,10 @@ const PROPS := {
 	"brazier_overturned": {"collide": Vector3.ZERO, "model": "prop_brazier", "blob": 0.6, "settle": true,
 		"also": [["coals_scattered", Vector3(0.0, 0.0, 0.55), 0.0]]},
 	"coals_scattered": {"collide": Vector3.ZERO, "low": true},
-	"brazier_smoldering": {"collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
+	"brazier_smoldering": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
 		"glow": [[Vector3(0.0, 0.79, 0.0), 0.22, 0.7, true], [Vector3(0.0, 0.9, 0.0), 0.6, 0.25, true]],
 		"fire": {"light": [1.0, 0.5, 4.0], "sound": "fire_crackle"}},
-	"brazier": {"collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
+	"brazier": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
 		"glow": [[Vector3(0.0, 0.8, 0.0), 0.3, 1.2, true], [Vector3(0.0, 1.05, 0.0), 0.9, 0.45, true]],
 		"fire": {"light": [1.2, 1.0, 7.0], "sound": "fire_crackle"}},
 	# Пост стражи у ворот Антонии (полировка демо 8, п. 7): караулка у стены крепости, скамья, стойка копий, кости на
@@ -193,7 +223,6 @@ const PROPS := {
 	"stakes_fallen": {"collide": Vector3(2.0, 0.6, 1.1), "settle": true},
 	"hitching_rail": {"collide": Vector3(2.6, 1.1, 0.2), "collide_at": Vector3(0.0, 0.0, -0.35), "on": ["wall"], "rot": "wall"},
 	"water_trough": {"collide": Vector3(1.4, 0.45, 0.5)},
-	"shield_standing": {"collide": Vector3.ZERO, "model": "prop_shield"},
 	# Двери: кровавые отпечатки ладоней и царапины (на створке), мебель, которой заваливают дверь изнутри
 	"blood_hands": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"curtain": {"collide": Vector3.ZERO},
@@ -205,10 +234,10 @@ const PROPS := {
 	"window_grille": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"stair_ext": {"collide": Vector3(3.9, 3.3, 0.9), "collide_at": Vector3(0.3, 0.0, -0.45), "on": ["wall"], "rot": "wall"},
 	"table_tipped": {"collide": Vector3.ZERO},
-	"trunk": {"collide": Vector3(0.9, 0.41, 0.54), "surface": "table", "top": 0.41, "model": "prop_trunk"},
+	"trunk": {"stable": true, "collide": Vector3(0.9, 0.41, 0.54), "surface": "table", "top": 0.41, "model": "prop_trunk"},
 	# Интерьер
 	"table_low": {"collide": Vector3(1.0, 0.4, 0.6), "surface": "table", "top": 0.405},
-	"stool": {"collide": Vector3.ZERO, "model": "prop_stool", "phys": true},
+	"stool": {"stable": true, "collide": Vector3.ZERO, "model": "prop_stool", "phys": true},
 	"loom": {"collide": Vector3(1.4, 1.8, 0.5)},
 	"oven": {"collide": Vector3(0.8, 0.6, 0.8)},
 	"quern": {"collide": Vector3.ZERO},
@@ -252,22 +281,24 @@ const SETS := {
 	"seder_table": [["table_feast", 0.0, 0.0, 0.0],
 		["matzah", -0.3, -0.14, 0.0, {"on": "table"}], ["matzah", 0.06, 0.2, 0.0, {"on": "table"}], ["matzah", 0.2, -0.12, 0.0, {"on": "table"}],
 		["cup", -0.46, 0.2, 0.0, {"on": "table"}], ["cup", 0.46, 0.2, 0.0, {"on": "table"}], ["cup_spilled", 0.08, -0.2, 60.0, {"on": "table"}],
-		["jug_small", -0.2, 0.22, 0.0, {"on": "table"}], ["bitter_herbs", -0.04, -0.03, 0.0, {"on": "table"}], ["lamb_bones", 0.28, 0.12, 0.0, {"on": "table"}],
+		["jug_small", -0.2, 0.22, 0.0, {"on": "table"}], ["bitter_herbs", -0.04, -0.03, 0.0, {"on": "table"}], ["lamb_bones", 0.24, -0.02, 0.0, {"on": "table"}],
 		["lamp_floor_lit", -0.45, -0.22, 90.0, {"on": "table"}], ["lamp_floor_lit", 0.44, -0.22, 270.0, {"on": "table"}]],
 	# ─── Площадь у ворот Антонии (полировка демо 8, п. 7): пост римской стражи и «опоздавшие» (записка «Ворота») ───
 	# Караулка у стены крепости (точка — у стены, «вперёд» — к стене): будка, скамья вдоль западной стенки, стол с
 	# костями, кружками и опрокинутым светильником (застали врасплох), стойка копий на задней стене — два копья на месте,
 	# остальные гнёзда пусты.
 	"guard_post": [["guardhouse", 0.0, 0.0, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}],
-		["bench", -0.78, 1.0, 90.0], ["table", 0.35, 1.15, 0.0],
-		["dice", 0.25, 1.1, 0.0, {"on": "table"}], ["cup", 0.6, 1.0, 0.0, {"on": "table"}], ["cup", 0.05, 1.3, 0.0, {"on": "table"}],
-		["cup_spilled", 0.5, 1.35, 70.0, {"on": "table"}], ["lamp_floor", 0.0, 0.98, 30.0, {"on": "table"}],
-		["spear_rack", 0.45, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}],
-		["spear", 0.18, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}], ["spear", 0.54, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1)}]],
+		["bench", -0.78, 1.0, 90.0], ["table", 0.58, 1.15, 90.0],
+		["dice", 0.55, 1.1, 0.0, {"on": "table"}], ["cup", 0.65, 1.45, 0.0, {"on": "table"}], ["cup", 0.5, 1.6, 0.0, {"on": "table"}],
+		["cup_spilled", 0.5, 1.35, 70.0, {"on": "table"}], ["lamp_floor", 0.6, 0.8, 30.0, {"on": "table"}],
+		["spear_rack", 0.45, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1), "extra_wall": true}],
+		["spear", 0.18, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1), "extra_wall": true}],
+		["spear", 0.54, 0.3, 0.0, {"on": "wall", "side": Vector3(0, 0, -1), "extra_wall": true}]],
 	# Баррикада полукругом перед воротами (точка — середина створок у стены): перевёрнутые столы, сундуки, мешки — посередине
-	# прорвана; щиты стеной (два стоят, два упали), сломанные копья, шлемы, плащ — у её южного края
+	# прорвана; щиты: один прислонён к западному сундуку, три лежат плашмя (полировка демо 9: щит сам не стоит —
+	# «стена щитов» стоймя убрана), сломанные копья, шлемы, плащ — у её южного края
 	"gate_barricade": [["trunk", -5.31, 1.42, -75.0], ["table_overturned", -4.21, 3.54, -50.0], ["sack", -2.75, 4.76, null], ["sack", -2.06, 5.1, null], ["sack", 2.32, 4.98, null], ["table_overturned", 4.21, 3.54, 50.0], ["trunk", 5.31, 1.42, 75.0],
-		["shield_standing", -3.6, 6.6, 0.0], ["shield_standing", -2.9, 6.75, 8.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
+		["shield_leaning", -4.5, 1.6, null, {"on": "prop"}], ["shield", -3.2, 6.7, 15.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
 		["spear_broken", -1.6, 6.2, 30.0], ["spear_broken", 3.6, 6.6, 110.0], ["helmet", -1.2, 7.4, 40.0], ["helmet", 4.4, 5.6, 200.0],
 		["cloak", 2.5, 6.9, 20.0]],
 	# Жаровни у ворот: по две с каждой стороны створок, одна опрокинута
@@ -278,12 +309,33 @@ const SETS := {
 	"hitching": [["hitching_rail", 0.0, 0.0, 0.0], ["water_trough", 0.0, 1.0, 0.0], ["rope_coil", 1.6, 0.7, 0.0]],
 
 	# ─── Наполненность (полировка демо 8, п. 6) ───
+	# ─── Рынок (полировка демо 9, п. 6): лоток-модель (stall) и товар по рядам. Точка — середина лотка; «вперёд» (−Z)
+	# — к проходу. Прилавок 2,4 × 1,15 м, верх ~0,67 м; стопки — у концов лотка (x ±1,55)
+	# Фруктовый ряд: ящики на прилавке и рядком у ног, корзины гранатов и смокв
+	"fruit_stall": [["stall", 0.0, 0.0, 0.0], ["fruit_crate", -0.75, 0.05, 0.0, {"on": "table"}], ["basket_pomegranates", -0.05, 0.1, 0.0, {"on": "table"}], ["fruit_crate", 1.6, 0.1, 90.0], ["fruit_crate", 1.6, 0.75, 92.0],
+		["basket_figs", -1.6, 0.15, 0.0], ["fruit_crate", -1.65, -0.45, 80.0]],
+	# Голубиный ряд (у загона ягнят): клетки на прилавке и стопками по 2–3 у концов
+	"dove_stall": [["stall", 0.0, 0.0, 0.0], ["dove_cage", -0.55, 0.05, 0.0, {"on": "table"}], ["dove_cage", -0.55, 0.05, 4.0, {"on": "stack"}],
+		["dove_cage", 0.4, 0.05, 0.0, {"on": "table"}], ["dove_cage", 1.6, 0.1, 90.0], ["dove_cage", 1.6, 0.1, 93.0, {"on": "stack"}],
+		["dove_cage", 1.6, 0.1, 88.0, {"on": "stack"}], ["dove_cage", -1.6, 0.1, 90.0], ["dove_cage", -1.6, 0.1, 86.0, {"on": "stack"}]],
+	# Ряд с зерном и кувшинами (кувшинов немного): мешки у концов, корзина и кувшинчик на прилавке, зерно просыпано
+	"grain_stall": [["stall", 0.0, 0.0, 0.0], ["basket", 0.5, 0.05, 0.0, {"on": "table"}], ["jug_small", -0.35, 0.1, null, {"on": "table"}],
+		["sack", 1.55, -0.05, null], ["sack", 1.62, 0.5, 30.0], ["sack", -1.55, 0.1, null], ["jug_large", -1.62, -0.45, null],
+		["grain_spill", 1.1, -0.85, 0.0]],
+	# После паники: лоток опрокинут назад, ящик на боку, плоды раскатились (мелочь без коллизии)
+	"fallen_goods": [["market_stall_fallen", 0.0, 0.0, 0.0, {"force": true}], ["fruit_crate_spilled", 0.5, -0.95, 20.0], ["fruit", 0.2, -1.55, 0.0],
+		["fruit", 0.95, -1.75, 0.0], ["fruit", -0.45, -1.45, 0.0]],
+	# Второй вариант (чтобы опрокинутые не были одинаковыми): лоток рухнул вперёд, на свой товар; корзина раздавлена,
+	# ящик выкатился вбок, плоды — в другую сторону
+	"fallen_goods_b": [["market_stall_fallen_fwd", 0.0, 0.0, 0.0, {"force": true}], ["fruit_crate_spilled", -1.65, 0.2, 200.0],
+		["fruit", -1.4, -0.9, 0.0], ["fruit", -1.9, -0.5, 0.0], ["fruit", 1.5, 0.4, 0.0], ["basket_crushed", 1.6, -0.3, 30.0]],
 	# Товар у лотка: мешки с зерном, корзина с плодами, кувшин
 	"market_goods": [["sack", 0.0, 0.0, null], ["sack", 0.5, 0.15, null], ["basket_figs", -0.6, 0.1, 0.0], ["jug_large", 0.25, 0.7, null]],
 	"market_goods_small": [["sack", 0.0, 0.0, null], ["basket_pomegranates", 0.6, 0.0, 0.0], ["jug_small", -0.45, 0.2, null]],
-	# Кладовая: большие кувшины, мешки, корзины, каменный сосуд, кувшинчик — вдоль стены (точка — у стены, «вперёд» — к стене)
+	# Кладовая: большие кувшины, мешки, корзины, кувшинчик (полировка демо 9: каменный сосуд убран — «непонятная штука»
+	# у прохода к лестнице в подвал) — вдоль стены (точка — у стены, «вперёд» — к стене)
 	"storeroom": [["jug_large", -0.9, 0.35, null], ["jug_large", -0.35, 0.3, null], ["sack", 0.25, 0.3, null], ["sack", 0.75, 0.35, null],
-		["basket", 1.25, 0.4, null], ["stone_vessel", -0.6, 0.95, null], ["jug_small", 0.5, 0.95, null], ["basket", 0.0, 1.1, null]],
+		["basket", 1.25, 0.4, null], ["sack", -0.6, 0.95, null], ["jug_small", 0.5, 0.95, null], ["basket", 0.0, 1.1, null]],
 	# Угол бедной жилой комнаты: тюфяк, свёрнутая циновка, подушка, корзина, кувшинчик, миска
 	"living_corner": [["mattress", 0.0, 0.5, 90.0], ["mat_rolled", -1.0, 0.3, null], ["pillow", 0.1, 0.0, null],
 		["basket", 1.0, 0.3, null], ["jug_small", 1.0, 0.85, null], ["bowl_food", -0.6, 1.2, null]],
@@ -325,8 +377,6 @@ const DEATHS := {
 	"fled": ["prone", "side"],
 	"laid": ["laid"],
 	"stairs": ["supine"],
-	# В груде («места, куда сложили мёртвых»): тела свалены как дрова — все позы вперемешку
-	"heap": ["laid", "prone", "side", "supine", "curled", "sprawled"],
 }
 
 ## Что лежит вокруг тела (story у тела в данных уровня): pool — лужа под головой ("head") или телом ("body");

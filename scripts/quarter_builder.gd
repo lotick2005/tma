@@ -927,7 +927,8 @@ func _build_doors() -> void:
 					door_decor.append(["curtain", xf])
 					_b.collision_box(Transform3D(Basis(Vector3.UP, yaw), center + in3 * 0.2 + Vector3.UP * 1.05), Vector3(1.0, 2.1, 0.4))
 				"d":
-					var open := deg_to_rad(65.0 + _rng.randf() * 20.0)
+					# Распахнута почти к стене (полировка демо 9: при 65–85° створка сужала проход до 0,6 м)
+					var open := deg_to_rad(88.0 + _rng.randf() * 6.0)
 					var basis := Basis(Vector3.UP, yaw - open)
 					var xf := Transform3D(basis, hinge + basis * Vector3(leaf_size.x * 0.5, leaf_size.y * 0.5 + 0.02, 0.0))
 					_b.add_mesh(leaf_mesh, xf, _mat.door)

@@ -33,8 +33,14 @@ var _walked := 0.0
 var _head := -1
 
 
-## Модель по варианту толпы: чётные — горожанин, нечётные — горожанка.
+## Модель по варианту толпы: 0–3 — чётные горожанин, нечётные горожанка; 4 — торговец, 5 — старик, 6 — пожилая
+## женщина (полировка демо 9: models/merchant, old_man, matron).
+const VARIANT_MODELS := {4: "merchant", 5: "old_man", 6: "matron"}
+
+
 static func model_for_variant(v: int) -> String:
+	if VARIANT_MODELS.has(v):
+		return VARIANT_MODELS[v]
 	return "townswoman" if posmod(v, 2) == 1 else "townsman"
 
 

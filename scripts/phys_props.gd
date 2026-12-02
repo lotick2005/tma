@@ -20,7 +20,7 @@ func spawn(kind: String, pos: Vector3, yaw := 0.0, sleep := true, origin := "phy
 	var p := PhysProp.new()
 	p.setup(kind)
 	for c in p.get_children():
-		if c is MeshInstance3D:
+		if c is MeshInstance3D and not c is BlobShadow:
 			c.set_meta("placed_by", origin)
 	p.manager = self
 	add_child(p)

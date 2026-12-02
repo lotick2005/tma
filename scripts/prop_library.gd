@@ -126,6 +126,8 @@ static func _static_has(fn: String) -> bool:
 
 ## Вид предмета по мешу ("" — не меш PropLibrary): для аудита (SceneLog).
 static func kind_of(m: Mesh) -> String:
+	if m and m.has_meta("kind"):
+		return m.get_meta("kind")
 	for k: String in _meshes:
 		if _meshes[k] == m:
 			return k
@@ -582,19 +584,6 @@ static func _make_shutter() -> Mesh:
 
 # ─── Рынок ───────────────────────────────────────────────────────────────────
 
-static func _make_stall() -> Mesh:
-	var b := PB.new()
-	for x in [-0.95, 0.95]:
-		b.box(Vector3(x, 1.0, 0.45), Vector3(0.08, 2.0, 0.08), Tile.WOOD)
-		b.box(Vector3(x, 0.8, -0.45), Vector3(0.08, 1.6, 0.08), Tile.WOOD)
-	b.box(Vector3(0, 0.85, 0), Vector3(2.0, 0.06, 1.0), Tile.WOOD)
-	b.box(Vector3(0, 0.45, 0.45), Vector3(2.0, 0.7, 0.04), Tile.WOOD_DARK)
-	# Тканевый навес наклоном вперёд, с двух сторон
-	b.quad(Vector3(-1.05, 2.02, 0.55), Vector3(1.05, 2.02, 0.55), Vector3(1.05, 1.62, -0.75), Vector3(-1.05, 1.62, -0.75),
-		Tile.CLOTH_BLUE, true)
-	return b.commit()
-
-
 ## Полотнище поверх каркаса лотка (то же место и поворот, что у stall): провисает, края рваные — дыры, оторванный
 ## угол; спереди свисает кайма неровной длины. Лежит на 6–10 см выше синей ткани лотка, чтобы грани не слипались.
 static func _stall_cloth(tile: int, seed: int) -> Mesh:
@@ -639,6 +628,82 @@ static func _stall_cloth(tile: int, seed: int) -> Mesh:
 		b.quad(Vector3(xa, yf, z0 + 0.01), Vector3(xb, yf, z0 + 0.01), Vector3(xb, yf - drops[i + 1], z0 + 0.07),
 			Vector3(xa, yf - drops[i], z0 + 0.07), tile, true)
 	return b.commit()
+
+
+## ─── Рынок (полировка демо 9, п. 6): модели prop_market_stall, prop_fruit_crate, prop_dove_cage ──────────────
+
+## Лоток опрокинут назад (в панике): та же модель, завалившаяся на заднюю сторону (навес — к +Z, назад);
+## ровно ложится MeshRest (settle).
+static func _make_market_stall_fallen() -> Mesh:
+	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(84.0)), Vector3.ZERO))
+
+
+## Лоток рухнул вперёд (навес — к −Z, в проход): второй вариант, чтобы опрокинутые не были одинаковыми.
+static func _make_market_stall_fallen_fwd() -> Mesh:
+	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-84.0)), Vector3.ZERO))
+
+
+## Ящик с плодами на боку: плоды высыпались (их кладёт набор fallen_goods).
+static func _make_fruit_crate_spilled() -> Mesh:
+	return _model("prop_fruit_crate", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(96.0)), Vector3.ZERO))
+
+
+## Раздавленная клетка: сплющена втрое и перекошена.
+static func _make_dove_cage_crushed() -> Mesh:
+	var sq := Basis(Vector3.UP, 0.3) * Basis.from_scale(Vector3(1.12, 0.32, 1.05)) * Basis(Vector3.FORWARD, 0.12)
+	return _model("prop_dove_cage", Transform3D(sq, Vector3.ZERO))
+
+
+## Клетка упала на бок и раскрылась — пустая: треугольники голубей (почти белые на текстуре модели) убраны.
+static func _make_dove_cage_open() -> Mesh:
+	var img: Image = (load(CharacterModel.MODEL_DIR + "prop_dove_cage_0.png") as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	var src := _model("prop_dove_cage", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(88.0)), Vector3.ZERO))
+	var arr := src.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, idx.size(), 3):
+		var c := (uv[idx[t]] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0
+		var px := img.get_pixel(clampi(int(c.x * img.get_width()), 0, img.get_width() - 1), clampi(int(c.y * img.get_height()), 0, img.get_height() - 1))
+		if px.v > 0.7 and px.s < 0.2:
+			continue
+		for k in 3:
+			st.set_uv(uv[idx[t + k]])
+			st.add_vertex(v[idx[t + k]])
+	st.generate_normals()
+	return st.commit()
+
+
+## Сорванное полотнище лотка на земле: то же полотнище, положенное плашмя (по поверхности его кладёт drape).
+static func _torn_cloth(tile: int, seed: int) -> Mesh:
+	var src := _stall_cloth(tile, seed)
+	var arr := src.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var rng := _rng(seed + 7)
+	for i in v.size():
+		v[i] = Vector3(v[i].x, 0.004 + rng.randf() * 0.006, v[i].z * 0.8)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = null
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _make_stall_cloth_red_torn() -> Mesh:
+	return _torn_cloth(Tile.CLOTH_FADED, 301)
+
+
+static func _make_stall_cloth_ochre_torn() -> Mesh:
+	return _torn_cloth(Tile.CLOTH_SAND, 302)
+
+
+static func _make_stall_cloth_white_torn() -> Mesh:
+	return _torn_cloth(Tile.CLOTH_WHITE, 303)
 
 
 static func _make_stall_cloth_red() -> Mesh:
@@ -1535,12 +1600,6 @@ static func _make_water_trough() -> Mesh:
 	return b.commit()
 
 
-## Щит стоит на нижней кромке (стена щитов у баррикады): модель prop_shield поднята вертикально лицом на −Z,
-## чуть откинута назад; выгнутый скутум стоит на ребре сам.
-static func _make_shield_standing() -> Mesh:
-	return _model("prop_shield", Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.12), Vector3.ZERO))
-
-
 ## ─── Плащ (полировка демо 8, п. 3) ─────────────────────────────────────────────
 ## Модель Meshy с её текстурой во тьме читалась красным пятном. Два варианта, оба — на своей текстуре 128×128
 ## (cloak_material): фото hessian_380 (переплетение), выцветший тёмно-красный, светлая кайма по краю, складки темнее
@@ -2083,6 +2142,51 @@ static func _make_shield() -> Mesh:
 	return _model("prop_shield")
 
 
+## Прислонён к крупному предмету высотой h (полировка демо 9, п. 4: on: prop): наклон LEAN_PROP_TILT от вертикали,
+## низ на земле, задняя сторона (+Z) касается вертикальной грани предмета (z = 0) ниже его верха; что выше верха,
+## нависает над ним. Сейчас — щит (модель prop_shield).
+const LEAN_PROP_TILT := 34.0
+static var _lean_to := {}
+
+
+static func lean_to(kind: String, h: float) -> ArrayMesh:
+	var key := "%s@%d" % [kind, roundi(h * 100.0)]
+	if _lean_to.has(key):
+		return _lean_to[key]
+	var t := deg_to_rad(LEAN_PROP_TILT)
+	var front := Vector3(0.0, sin(t), -cos(t))
+	var up := Vector3(0.0, -front.z, front.y)
+	var src := _model(info(kind).get("model", "prop_shield"), Transform3D(Basis(up, front, up.cross(front)), Vector3.ZERO))
+	var arrs := []
+	var lo := INF
+	var hi := -INF
+	for si in src.get_surface_count():
+		var arr := src.surface_get_arrays(si)
+		arrs.append(arr)
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.y)
+			hi = maxf(hi, v.y)
+	var flat := clampf((hi - lo) * MeshRest.FLAT_K, MeshRest.FLAT_MIN, MeshRest.FLAT_MAX * 0.5)
+	var back := -INF
+	for arr: Array in arrs:
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			if v.y - lo <= h:
+				back = maxf(back, v.z)
+	var out := ArrayMesh.new()
+	for arr: Array in arrs:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var p := vs[i] - Vector3(0.0, lo, back)
+			if p.y < flat:
+				p.y = 0.0
+			vs[i] = p
+		arr[Mesh.ARRAY_VERTEX] = vs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.set_meta("kind", kind)
+	_lean_to[key] = out
+	return out
+
+
 ## Щит прислонён к стене (точка у стены, лицо щита — в −Z), низ на земле: длинная ось модели — вверх, к стене.
 static func _make_shield_leaning() -> Mesh:
 	var front := Vector3(0, 0.26, -1).normalized()
@@ -2182,22 +2286,6 @@ static func _make_litter() -> Mesh:
 	b.quad(tilt * Vector3(-0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.12, 0.7),
 		tilt * Vector3(-0.28, 0.12, 0.7), Tile.LINEN, true)
 	_lump(b, tilt * Vector3(0.05, 0.12, 0.2), 0.22, 0.3, 0.07, Tile.LINEN, 107, 7)
-	return b.commit()
-
-
-## Опрокинутый лоток: столешница на боку, ножки торчат, навес сорван и лежит, фрукты раскатились.
-static func _make_stall_overturned() -> Mesh:
-	var b := PB.new()
-	var tip := Basis(Vector3.RIGHT, PI * 0.5)
-	b.box(Vector3(0, 0.5, 0.0), Vector3(2.0, 0.06, 1.0), Tile.WOOD, tip)
-	for x in [-0.92, 0.92]:
-		for y in [0.1, 0.9]:
-			b.box(Vector3(x, y, -0.4), Vector3(0.07, 0.07, 0.8), Tile.WOOD_DARK)
-	b.quad(Vector3(-1.0, 0.03, -0.9), Vector3(1.1, 0.12, -0.8), Vector3(1.2, 0.02, -1.9), Vector3(-0.9, 0.04, -1.8), Tile.CLOTH_BLUE, true)
-	var rng := _rng(108)
-	for i in 10:
-		_ball(b, Vector3(rng.randf_range(-1.2, 1.2), 0.04, rng.randf_range(-1.6, -0.2)), 0.045,
-			Tile.CLOTH_RED if i % 2 else Tile.FOOD)
 	return b.commit()
 
 

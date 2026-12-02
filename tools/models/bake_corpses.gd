@@ -2,7 +2,7 @@ extends SceneTree
 ## Полировка демо 7, п. 3 — запекание тел физикой (CLAUDE.md §6). Запускается вручную, когда менялись тела, позы
 ## или то, что вокруг них (геометрия, предметы):
 ##   <godot> --headless --path . --fixed-fps 60 -s tools/models/bake_corpses.gd
-## Пишет data/corpse_bake.gd: для каждого тела (CORPSES, затоптанные INTRO.falls, груда DEAD_CELLAR.heap) — модель,
+## Пишет data/corpse_bake.gd: для каждого тела (CORPSES, затоптанные INTRO.falls; груда в подвале с полировки демо 9 — одна модель, не тела) — модель,
 ## поза и итоговый трансформ. В игре тело только ставится (scripts/corpse_placer.gd).
 ##
 ## Как: уровень собирается без тел (CorpsePlacer.bake_mode), видимая геометрия и все предметы (их видимые меши)
@@ -522,7 +522,7 @@ func _write(out: Dictionary) -> void:
 	var lines := PackedStringArray()
 	lines.append("extends RefCounted")
 	lines.append("## Тела уровня 1, запечённые физикой (tools/models/bake_corpses.gd — не править руками, перезапустить).")
-	lines.append("## id: \"c:N\" — CORPSES, \"f:N\" — затоптанные INTRO.falls, \"h:N\" — груда DEAD_CELLAR.heap.")
+	lines.append("## id: \"c:N\" — CORPSES, \"f:N\" — затоптанные INTRO.falls.")
 	lines.append("## model, pose (data/props.gd POSES), xf — трансформ меша позы (scripts/corpse_placer.gd: pose_mesh).")
 	lines.append("const BODIES := {")
 	var keys := out.keys()
@@ -544,7 +544,14 @@ func _write(out: Dictionary) -> void:
 func _poses() -> void:
 	await process_frame
 	root.content_scale_size = Vector2i(480, 360)
+	var args := OS.get_cmdline_user_args()
 	var dir := "res://docs/qa/polish7/poses"
+	var models := ["townsman", "hero"]
+	# -- --poses --models soldier,old_man --dir res://docs/qa/polish9/poses (полировка демо 9: новые модели)
+	if args.find("--models") >= 0:
+		models = Array(args[args.find("--models") + 1].split(","))
+	if args.find("--dir") >= 0:
+		dir = args[args.find("--dir") + 1]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var scene := Node3D.new()
 	root.add_child(scene)
@@ -574,7 +581,7 @@ func _poses() -> void:
 	var mi := MeshInstance3D.new()
 	scene.add_child(mi)
 	for pose: String in P.POSES:
-		for model: String in ["townsman", "hero"]:
+		for model: String in models:
 			var pm := CorpsePlacer.pose_mesh(model, pose)
 			mi.mesh = pm.mesh
 			mi.material_override = CharacterModel.material(model)

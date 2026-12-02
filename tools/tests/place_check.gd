@@ -46,7 +46,118 @@ func _run() -> void:
 		by_kind[k] = int(by_kind.get(k, 0)) + 1
 	print("По видам: ", by_kind)
 	print("ПРОВЕРКА ПО ВИДИМОЙ МОДЕЛИ: проверено %d, нарушений %d (%d мс)" % [r.n, r.bad.size(), Time.get_ticks_msec() - t0])
-	quit()
+	# Второй проход (полировка демо 9, п. 3): через SETTLE_S с симуляции, как увидит игрок — все предметы с физикой
+	# разбужены (не заморожены), святые и герой не мешают
+	var bad: int = r.bad.size()
+	if not day:
+		var r2 := await _second_pass(lvl, entries, vc)
+		print("ВТОРОЙ ПРОХОД (через %.0f с физики): проверено %d, нарушений %d" % [SETTLE_S, r2.n, r2.bad.size()])
+		bad += r2.bad.size()
+	# Код выхода: 1 — есть нарушения (для автоматического прогона)
+	quit(1 if bad > 0 else 0)
+
+
+const SETTLE_S := 10.0
+
+
+func _second_pass(lvl: Node3D, entries: Array, vc0) -> Dictionary:
+	vc0.holder.queue_free()
+	for c in get_nodes_in_group("click_to_start"):
+		c.queue_free()
+	await process_frame
+	paused = false
+	for sn in lvl.get("_saints"):
+		(sn as Node).process_mode = Node.PROCESS_MODE_DISABLED
+		(sn as CollisionObject3D).collision_layer = 0
+	var player: Node = lvl.get_node("Player")
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	var phys: Node = lvl.get("_phys")
+	var start := {}
+	if phys:
+		phys.set_physics_process(false)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9
+		for b: RigidBody3D in phys.get("bodies"):
+			b.freeze = false
+			b.sleeping = false
+			start[b] = b.global_position
+			# Герой задел бегом (data/stealth.gd: толчок высоко) — к ближайшей стене, если она рядом, иначе куда попало
+			var dir := Vector3(cos(rng.randf() * TAU), 0.0, sin(rng.randf() * TAU)).normalized()
+			var space := lvl.get_world_3d().direct_space_state
+			var best := INF
+			for k in 8:
+				var d := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
+				var o := b.global_position + Vector3.UP * 0.1
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 1.5, 1))
+				if not hit.is_empty() and o.distance_to(hit.position) < best:
+					best = o.distance_to(hit.position)
+					dir = d
+			var h: float = b.call("height")
+			b.apply_impulse(dir * b.mass * 2.5, Vector3.UP * h * 0.85)
+	for i in roundi(SETTLE_S * Engine.physics_ticks_per_second):
+		await physics_frame
+	var moved := []
+	for b: RigidBody3D in start:
+		if is_instance_valid(b):
+			var d: float = (b.global_position - (start[b] as Vector3)).length()
+			if d > 0.03:
+				moved.append("%s %s: сдвинулся на %.0f см" % [b.get("kind"), (lvl.get("_placer") as PropPlacer)._where(b.global_position), d * 100.0])
+	for m: String in moved:
+		print("  физика: " + m)
+	print("Предметов с физикой сдвинулось: %d из %d" % [moved.size(), start.size()])
+	var nodes := []
+	_collect(lvl, nodes)
+	var vc := VC.new()
+	vc.build(lvl, entries, nodes)
+	for i in 3:
+		await physics_frame
+	var r: Dictionary = vc.check_all()
+	# Скатился на ступени террасы: там коллизия — пандус под видимыми ступенями (герой идёт по ступеням без рывков),
+	# предмет лежит на пандусе — зазор до видимой ступени. Не нарушение расстановки: печатается отдельно.
+	var q: QuarterBuilder = lvl.get("_quarter")
+	var D := load("res://data/level_1_western_street.gd") as GDScript
+	var terr: Array = D.get_script_constant_map().TERRACES
+	var keep := []
+	for s2: String in r.bad:
+		var subj := s2.get_slice(" у ", 0)
+		var why := s2.get_slice(": ", 1)
+		# Только «висит» на высоту ступени и только в клетке, которая сама ступень террасы (улица в рядах перехода)
+		var on_steps := false
+		if subj.ends_with("(узел)") and why.begins_with("висит на ") and not why.contains(";") \
+				and float(why.trim_prefix("висит на ").get_slice(" ", 0)) <= STEP_GAP_CM:
+			var v := s2.get_slice(" у (", 1).get_slice(")", 0).split(", ")
+			var col := floori(float(v[0]) - q.x0)
+			var row := floori(float(v[2]) - q.z0)
+			for t: Array in terr:
+				if row >= int(t[0]) and row < int(t[0]) + int(t[1]) and q.cell(col, row) in ".+,":
+					on_steps = true
+		# Предмет с физикой после толчка въехал в мелочь без коллизии (плоды, черепки): её он не чувствует.
+		# Одна сторона — узел (предмет с физикой), другая — низкое без коллизии; уходит одно в другое и больше ничего
+		var other := s2.get_slice("«", 1).get_slice("»", 0)
+		var soft := false
+		if why.begins_with("уходит в «") and not why.contains(";"):
+			if subj.ends_with("(узел)") and not other.ends_with("(узел)"):
+				soft = _soft(other)
+			elif other.ends_with("(узел)") and not subj.ends_with("(узел)"):
+				soft = _soft(subj)
+		if on_steps:
+			print("  на ступенях террасы (лежит на пандусе коллизии): " + s2)
+		elif soft:
+			print("  предмет с физикой поверх мелочи без коллизии: " + s2)
+		else:
+			keep.append(s2)
+			print("  НАРУШЕНИЕ (2-й проход): " + s2)
+	r.bad = keep
+	return r
+
+
+## Ступень террасы — 0,2 м: на пандусе коллизии предмет не выше этого над видимой ступенью, см.
+const STEP_GAP_CM := 10.0
+
+
+func _soft(kind: String) -> bool:
+	var inf := PropLibrary.info(kind)
+	return inf.get("low", false) and inf.get("collide", Vector3.ZERO) == Vector3.ZERO
 
 
 ## Отдельные узлы-предметы: физические предметы и то, что расстановщик поставил узлом.

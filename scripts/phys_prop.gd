@@ -55,38 +55,35 @@ func setup(kind_name: String) -> void:
 	BlobShadow.attach(self, Vector2(ab.size.x, ab.size.z), 0.8)
 	var cs := CollisionShape3D.new()
 	var size: Array = info.size
+	# Форма — выпуклая оболочка видимого меша (полировка демо 9, п. 3): модель не может войти в стену или пол глубже,
+	# чем её форма (раньше — восьмигранник / коробка по числам из data/stealth.gd, местами меньше модели)
+	var hull := ConvexPolygonShape3D.new()
+	hull.points = _hull_points(mi.mesh)
+	cs.shape = hull
+	_height = ab.end.y
 	match info.shape:
 		"cyl":
-			# Восьмигранник по силуэту кувшина (донце уже, плечи шире, горло): выпуклая форма лежит спокойно,
-			# цилиндр в Godot Physics дрожит и не засыпает
-			var r: float = size[0]
-			var hh: float = size[1]
-			var pts := PackedVector3Array()
-			for ring: Vector2 in [Vector2(0.0, 0.8), Vector2(0.45, 1.0), Vector2(0.8, 0.85), Vector2(1.0, 0.45)]:
-				for i in 8:
-					var a := TAU * i / 8.0
-					pts.append(Vector3(cos(a) * r * ring.y, hh * ring.x, sin(a) * r * ring.y))
-			var c := ConvexPolygonShape3D.new()
-			c.points = pts
-			cs.shape = c
-			_height = hh
 			# Центр масс — пониже середины (донце тяжелее)
 			center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 			center_of_mass = Vector3(0.0, size[1] * 0.4, 0.0)
-		"box":
-			var b := BoxShape3D.new()
-			b.size = Vector3(size[0], size[1], size[2])
-			cs.shape = b
-			cs.position.y = size[1] * 0.5
-			_height = size[1]
-		_:
-			# Комок (черепок, камень): коробка низом на точке предмета — как и меш (он «посажен» низом на 0, MeshRest)
-			var b := BoxShape3D.new()
-			b.size = Vector3(size[0], size[1], size[2])
-			cs.shape = b
-			cs.position.y = size[1] * 0.5
-			_height = size[1]
 	add_child(cs)
+
+
+## Точки выпуклой оболочки меша: вершины без повторов (с точностью 2 мм); если их больше 96 — только те, что
+## на краю оболочки (Mesh.create_convex_shape).
+static func _hull_points(m: Mesh) -> PackedVector3Array:
+	var seen := {}
+	var pts := PackedVector3Array()
+	for si in m.get_surface_count():
+		for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			var k := Vector3i(roundi(v.x * 500.0), roundi(v.y * 500.0), roundi(v.z * 500.0))
+			if not seen.has(k):
+				seen[k] = true
+				pts.append(v)
+	if pts.size() <= 96:
+		return pts
+	# Оболочка самого движка: только точки на краю
+	return (m.create_convex_shape(true, false) as ConvexPolygonShape3D).points
 
 
 func _ready() -> void:

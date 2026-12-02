@@ -11,6 +11,7 @@ extends RefCounted
 const TOL := 0.01
 const MIN_CONTACTS := 3
 const SPREAD := 0.04
+const PHYS_SPREAD := 0.02
 const GEO_LAYER := 1 << 18
 const PROP_LAYER := 1 << 19
 const BODY_LAYER := 1 << 20
@@ -49,6 +50,7 @@ func build(level: Node3D, entries: Array, nodes: Array) -> void:
 	for n: MeshInstance3D in nodes:
 		var k: String = n.get_meta("kind", PropLibrary.kind_of(n.mesh))
 		_add_item(k + " (узел)", k, n.global_transform, n.mesh, false)
+		items[items.size() - 1].node = true
 	var gb := StaticBody3D.new()
 	gb.collision_layer = GEO_LAYER
 	gb.collision_mask = 0
@@ -89,7 +91,12 @@ func _add_item(label: String, kind: String, xf: Transform3D, mesh: Mesh, body: b
 			if not seen.has(key):
 				seen[key] = true
 				verts.append(w)
-	items.append({"label": label, "kind": kind, "xf": xf, "verts": verts, "faces": _faces(mesh, xf),
+	var rigid := {}
+	if mesh.has_meta("drape_rigid"):
+		for p: Vector3 in mesh.get_meta("drape_rigid"):
+			var w := xf * p
+			rigid[Vector3i(roundi(w.x * 500.0), roundi(w.y * 500.0), roundi(w.z * 500.0))] = true
+	items.append({"label": label, "kind": kind, "xf": xf, "verts": verts, "faces": _faces(mesh, xf), "rigid": rigid,
 		"on": "floor" if body else (on if on != "" else (inf.get("on", ["floor"]) as Array)[0]), "lean": inf.get("lean", false), "flat": inf.get("flat", false), "body": body})
 
 
@@ -150,6 +157,8 @@ func check(it: Dictionary) -> String:
 	var kind: String = it.kind
 	if kind in INSET or it.on in ["over"]:
 		return ""
+	if P.PROPS.get(kind, {}).has("drape"):
+		return check_cloth(it)
 	var verts: PackedVector3Array = it.verts
 	var out := PackedStringArray()
 	# Глубже всего ушедшая вершина (в геометрию / в предмет)
@@ -178,12 +187,32 @@ func check(it: Dictionary) -> String:
 			if v.y <= lo + TOL and not floor_ok:
 				floor_ok = not _space.intersect_ray(_ray(v + Vector3.UP * 0.012, v + Vector3.DOWN * 0.012, GEO_LAYER, it.rid, false)).is_empty()
 			if (inv * v).z >= back - TOL * 0.5 and not wall_ok:
-				wall_ok = not _space.intersect_ray(_ray(v - wall_dir * 0.012, v + wall_dir * 0.015, GEO_LAYER, it.rid, false)).is_empty()
+				wall_ok = not _space.intersect_ray(_ray(v - wall_dir * 0.012, v + wall_dir * 0.015, GEO_LAYER | PROP_LAYER, it.rid, false)).is_empty()
+		if it.on == "prop":
+			# К предмету: касается его видимого меша хоть одной вершиной (задней стороной)
+			wall_ok = false
+			var dmin := INF
+			var what := ""
+			# Касание — задней стороной (по wall_dir) или нависающей частью сверху на край предмета (вниз)
+			for v in verts:
+				for dd: Vector3 in [wall_dir, Vector3.DOWN]:
+					var hh := _space.intersect_ray(_ray(v - dd * 0.012, v + dd * 0.6, PROP_LAYER, it.rid, true))
+					if not hh.is_empty() and v.distance_to(hh.position) - 0.012 < dmin:
+						dmin = v.distance_to(hh.position) - 0.012
+						what = _rid_label.get(hh.rid, "?")
+			wall_ok = dmin <= 0.015
+			if not wall_ok:
+				out.append("до «%s» %.1f см" % [what, dmin * 100.0])
 		if not floor_ok:
 			out.append("прислонённое: не касается пола")
 		if not wall_ok:
-			out.append("прислонённое: не касается стены")
+			out.append("прислонённое: не касается %s" % ("предмета" if it.on == "prop" else "стены"))
 		return "; ".join(out)
+	# Плоское или высокое само не стоит (полировка демо 9, п. 4): толщина < 20 % высоты — нужна опора сбоку
+	if not it.flat and not it.body and it.on not in ["wall"] and not P.PROPS.get(kind, {}).get("stable", false):
+		var side := _side_support(it)
+		if side != "":
+			out.append(side)
 	# Опора (у того, что стоит или лежит; на стене — нет; содержимое корзины — нет)
 	if not it.flat and it.on not in ["wall"] and not P.PROPS.get(kind, {}).get("contents", false):
 		# Касания — вершины, под которыми опора (пол, предмет, другое тело) не дальше TOL: у тела в груде рука может
@@ -196,7 +225,8 @@ func check(it: Dictionary) -> String:
 		for v in verts:
 			if not it.body and v.y > lo + TOL:
 				continue
-			var hit := _space.intersect_ray(_ray(v + Vector3.UP * 0.012, v + Vector3.DOWN * 0.6, GEO_LAYER | PROP_LAYER, it.rid, false))
+			# Обе стороны треугольников: у моделей Meshy верх местами вывернут (сетка видна с обеих сторон)
+			var hit := _space.intersect_ray(_ray(v + Vector3.UP * 0.012, v + Vector3.DOWN * 0.6, GEO_LAYER | PROP_LAYER, it.rid, true))
 			if hit.is_empty():
 				continue
 			var gap: float = v.y - (hit.position as Vector3).y
@@ -207,13 +237,93 @@ func check(it: Dictionary) -> String:
 		for a: Vector3 in contacts:
 			for b: Vector3 in contacts:
 				spread = maxf(spread, Vector2(a.x - b.x, a.z - b.z).length())
-		if contacts.size() < MIN_CONTACTS or spread < SPREAD:
+		# Предмет с физикой лежит, как его уложила физика (выпуклая оболочка меша): разнос касаний — от PHYS_SPREAD
+		if contacts.size() < MIN_CONTACTS or spread < (PHYS_SPREAD if it.get("node", false) else SPREAD):
 			if min_gap == INF:
 				out.append("висит: под ним нет опоры")
 			elif min_gap > TOL:
 				out.append("висит на %.1f см" % (min_gap * 100.0))
 			else:
 				out.append("криво: касается в %d точк. (разнос %.1f см)" % [contacts.size(), spread * 100.0])
+	return "; ".join(out)
+
+
+## "" — устойчиво; иначе «стоит само без опоры сбоку». Тонкое по горизонтали в осях предмета (толщина < 20 % высоты,
+## выше 15 см) должно касаться чего-то сбоку (стена, предмет) в верхней половине.
+func _side_support(it: Dictionary) -> String:
+	var inv: Transform3D = (it.xf as Transform3D).affine_inverse()
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	var verts: PackedVector3Array = it.verts
+	for v in verts:
+		var l := inv * v
+		lo = lo.min(l)
+		hi = hi.max(l)
+	var sz := hi - lo
+	var sc := (it.xf as Transform3D).basis.get_scale()
+	var h := sz.y * sc.y
+	var thin := minf(sz.x * sc.x, sz.z * sc.z)
+	if h < 0.15 or thin >= 0.2 * h:
+		return ""
+	var b: Basis = (it.xf as Transform3D).basis.orthonormalized()
+	var y_mid := lo.y + sz.y * 0.5
+	for v in verts:
+		if (inv * v).y < y_mid:
+			continue
+		for d: Vector3 in [b.x, -b.x, b.z, -b.z]:
+			if not _space.intersect_ray(_ray(v - d * 0.005, v + d * 0.02, GEO_LAYER | PROP_LAYER, it.rid, false)).is_empty():
+				return ""
+	return "стоит само: толщина %.0f см при высоте %.0f см, опоры сбоку нет" % [thin * 100.0, h * 100.0]
+
+
+## Ткань (полировка демо 9, п. 2): каждая вершина не ниже видимой поверхности под ней (пол, ступени, предметы)
+## и не выше CLOTH_MAX над ней — кроме свисающих краёв (рядом, в CLOTH_EDGE м, поверхность выше на 2+ см) и жёстких
+## частей (drape.rigid: ком пелен, полоса с гвоздя).
+const CLOTH_MAX := 0.03
+const CLOTH_BELOW := 0.004
+const CLOTH_EDGE := 0.2
+
+
+func check_cloth(it: Dictionary) -> String:
+	var verts: PackedVector3Array = it.verts
+	# Жёсткие вершины (ком пелен, полоса с гвоздя — drape.rigid) — только они не обязаны лежать в 3 см от поверхности
+	var rigid: Dictionary = it.get("rigid", {})
+	var surf := PackedFloat32Array()
+	var below := 0
+	var worst_below := 0.0
+	for v in verts:
+		# Сверху вниз до самой вершины: поверхность выше вершины — вершина под ней
+		var top := _space.intersect_ray(_ray(v + Vector3.UP * 0.25, v + Vector3.DOWN * 0.6, GEO_LAYER | PROP_LAYER | BODY_LAYER, it.rid, false))
+		var y := NAN if top.is_empty() else (top.position as Vector3).y
+		surf.append(y)
+		# Под поверхностью — только под полом и ступенями (на ткань может лечь предмет: это не «под ним»)
+		var g := _space.intersect_ray(_ray(v + Vector3.UP * 0.25, v + Vector3.DOWN * 0.6, GEO_LAYER, it.rid, false))
+		var gy := NAN if g.is_empty() else (g.position as Vector3).y
+		if not is_nan(gy) and gy - v.y > CLOTH_BELOW:
+			below += 1
+			worst_below = maxf(worst_below, gy - v.y)
+	var high := 0
+	var worst_high := 0.0
+	for i in verts.size():
+		var v := verts[i]
+		if is_nan(surf[i]):
+			continue
+		var gap := v.y - surf[i]
+		if gap <= CLOTH_MAX or rigid.has(Vector3i(roundi(v.x * 500.0), roundi(v.y * 500.0), roundi(v.z * 500.0))):
+			continue
+		var edge := false
+		for j in verts.size():
+			if not is_nan(surf[j]) and surf[j] > surf[i] + 0.02 and Vector2(verts[j].x - v.x, verts[j].z - v.z).length() < CLOTH_EDGE:
+				edge = true
+				break
+		if not edge:
+			high += 1
+			worst_high = maxf(worst_high, gap)
+	var out := PackedStringArray()
+	if below > 0:
+		out.append("ткань: %d вершин под поверхностью (до %.1f см)" % [below, worst_below * 100.0])
+	if high > 0:
+		out.append("ткань: %d вершин выше %.0f см над поверхностью (до %.1f см)" % [high, CLOTH_MAX * 100.0, worst_high * 100.0])
 	return "; ".join(out)
 
 

@@ -209,7 +209,7 @@ func _process(delta: float) -> void:
 func _idle_anim(p: Dictionary) -> String:
 	if PRAY.has(p.do):
 		return PRAY[p.do]
-	return "idle_old" if int(p.variant) == 3 else "idle"
+	return "idle_old" if int(p.variant) in [3, 5, 6] else "idle"
 
 
 func _set_anim(p: Dictionary, anim_name: String, blend: float, speed := 1.0) -> void:
