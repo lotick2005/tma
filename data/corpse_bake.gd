@@ -1,6 +1,6 @@
 extends RefCounted
 ## Тела уровня 1, запечённые физикой (tools/models/bake_corpses.gd — не править руками, перезапустить).
-## id: "c:N" — CORPSES, "f:N" — затоптанные INTRO.falls, "h:N" — груда DEAD_CELLAR.heap.
+## id: "c:N" — CORPSES, "f:N" — затоптанные INTRO.falls.
 ## model, pose (data/props.gd POSES), xf — трансформ меша позы (scripts/corpse_placer.gd: pose_mesh).
 const BODIES := {
 	"c:0": {"model": "old_man", "pose": "curled", "xf": Transform3D(Vector3(0.60256, -0.21807, 0.76770), Vector3(0.01129, 0.96418, 0.26502), Vector3(-0.79799, -0.15103, 0.58344), Vector3(-4.7154, -7.1539, -39.3533))},

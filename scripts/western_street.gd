@@ -349,8 +349,7 @@ func _trail_props() -> Array:
 	return out
 
 
-## Подвал, куда сложили мёртвых (DEAD_CELLAR): тела свалены грудой — кладутся по очереди снизу вверх, каждое на пол
-## или на нижние (CorpsePlacer, heap), поза — из DEATHS.heap, у соседних разная.
+## Подвал, куда сложили мёртвых (DEAD_CELLAR): груда тел в пеленах — одна модель corpse_pile у восточной стены.
 func _build_dead_cellar() -> void:
 	# Полировка демо 9: груда — одна модель prop_corpse_pile (тела в пеленах), ставит расстановщик к восточной стене
 	var heap: Dictionary = D.DEAD_CELLAR.heap

@@ -100,7 +100,7 @@ func _run() -> void:
 	bad += _unreachable(geo, full)
 	bad += _targets(full, wide, start)
 	print("ДОСТИЖИМОСТЬ: нарушений %d" % bad)
-	quit()
+	quit(1 if bad > 0 else 0)
 
 
 func _capsule(r: float) -> CapsuleShape3D:
@@ -340,7 +340,6 @@ func _targets(full: Dictionary, wide: Dictionary, start: Vector3) -> int:
 		if dest == Vector3i.MAX:
 			continue
 		var door: Vector2i = h[0]
-		var dd: Vector2i = h[1]
 		var dpos := _q.cell_center(door.x, door.y)
 		var path := _path(full, wide, start, dest)
 		# Путь дверь → лестница вниз (подвал), если в доме есть лестница
@@ -359,7 +358,6 @@ func _targets(full: Dictionary, wide: Dictionary, start: Vector3) -> int:
 			var inside := _q.cell(floori(w.x - _ox), floori(w.y - _oz)) in QB.INDOOR
 			if near_door or (inside and stair != Vector2i(-1, -1)):
 				ns[_cell(w)] = "дверь %s" % _cell2(door) + ("" if near_door else " → лестница")
-		var _unused := dd
 		# Переулок у двери: в каждом поперечном сечении (через 0,25 м) должна пройти широкая капсула
 		for dr in range(-3, 4):
 			for dc in range(-3, 4):

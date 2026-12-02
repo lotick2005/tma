@@ -584,19 +584,6 @@ static func _make_shutter() -> Mesh:
 
 # ─── Рынок ───────────────────────────────────────────────────────────────────
 
-static func _stall_frame_old() -> Mesh:
-	var b := PB.new()
-	for x in [-0.95, 0.95]:
-		b.box(Vector3(x, 1.0, 0.45), Vector3(0.08, 2.0, 0.08), Tile.WOOD)
-		b.box(Vector3(x, 0.8, -0.45), Vector3(0.08, 1.6, 0.08), Tile.WOOD)
-	b.box(Vector3(0, 0.85, 0), Vector3(2.0, 0.06, 1.0), Tile.WOOD)
-	b.box(Vector3(0, 0.45, 0.45), Vector3(2.0, 0.7, 0.04), Tile.WOOD_DARK)
-	# Тканевый навес наклоном вперёд, с двух сторон
-	b.quad(Vector3(-1.05, 2.02, 0.55), Vector3(1.05, 2.02, 0.55), Vector3(1.05, 1.62, -0.75), Vector3(-1.05, 1.62, -0.75),
-		Tile.CLOTH_BLUE, true)
-	return b.commit()
-
-
 ## Полотнище поверх каркаса лотка (то же место и поворот, что у stall): провисает, края рваные — дыры, оторванный
 ## угол; спереди свисает кайма неровной длины. Лежит на 6–10 см выше синей ткани лотка, чтобы грани не слипались.
 static func _stall_cloth(tile: int, seed: int) -> Mesh:
@@ -2294,22 +2281,6 @@ static func _make_litter() -> Mesh:
 	b.quad(tilt * Vector3(-0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.12, 0.7),
 		tilt * Vector3(-0.28, 0.12, 0.7), Tile.LINEN, true)
 	_lump(b, tilt * Vector3(0.05, 0.12, 0.2), 0.22, 0.3, 0.07, Tile.LINEN, 107, 7)
-	return b.commit()
-
-
-## Опрокинутый лоток: столешница на боку, ножки торчат, навес сорван и лежит, фрукты раскатились.
-static func _make_stall_overturned() -> Mesh:
-	var b := PB.new()
-	var tip := Basis(Vector3.RIGHT, PI * 0.5)
-	b.box(Vector3(0, 0.5, 0.0), Vector3(2.0, 0.06, 1.0), Tile.WOOD, tip)
-	for x in [-0.92, 0.92]:
-		for y in [0.1, 0.9]:
-			b.box(Vector3(x, y, -0.4), Vector3(0.07, 0.07, 0.8), Tile.WOOD_DARK)
-	b.quad(Vector3(-1.0, 0.03, -0.9), Vector3(1.1, 0.12, -0.8), Vector3(1.2, 0.02, -1.9), Vector3(-0.9, 0.04, -1.8), Tile.CLOTH_BLUE, true)
-	var rng := _rng(108)
-	for i in 10:
-		_ball(b, Vector3(rng.randf_range(-1.2, 1.2), 0.04, rng.randf_range(-1.6, -0.2)), 0.045,
-			Tile.CLOTH_RED if i % 2 else Tile.FOOD)
 	return b.commit()
 
 

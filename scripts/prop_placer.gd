@@ -35,6 +35,8 @@ const DOOR_CLEAR := 1.2
 const DOOR_CLEAR_W := 1.2
 const PATH_CLEAR_W := 0.9
 const BIG_H := 0.25
+## Низкое, но длиннее этого (м) — тоже крупное для полос прохода: носилки (2 м), упавшая лестница.
+const BIG_LONG := 1.6
 ## Полуширина свободной полосы посередине переулка шириной до 2 м (полировка демо 9: кувшин и ящик друг напротив
 ## друга оставляли у двери дома с подвалом щель 0,75 м).
 const ALLEY_HALF := 0.45
@@ -361,7 +363,11 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 				return "полоса посередине главной дороги"
 			if not opts.get("road_ok", false) and not PropLibrary.info(kind).get("low", false) and _on_alley_line(w):
 				return "полоса посередине переулка"
-	if not opts.get("door_ok", false) and not PropLibrary.info(kind).get("low", false) and (ab.size.y > BIG_H or opts.get("phys", false)):
+	# Крупное: выше BIG_H или с физикой (кроме низкого, что перешагивают), а также длинное низкое (носилки, лестница);
+	# ткань (пелены, плащ) — нет: по ней проходят
+	var low_item: bool = PropLibrary.info(kind).get("low", false)
+	var big: bool = (not low_item and (ab.size.y > BIG_H or opts.get("phys", false))) or (maxf(ab.size.x, ab.size.z) > BIG_LONG and not PropLibrary.info(kind).has("drape"))
+	if not opts.get("door_ok", false) and big:
 		var lane := _in_clear(origin, yaw, ab)
 		if lane != "":
 			return "перекрывает проход (%s)" % lane
@@ -785,21 +791,27 @@ func drape(kind: String, xf: Transform3D) -> ArrayMesh:
 			if dd < 0.3:
 				ya = maxf(ya, float(surf[b[0]]) - DRAPE_HANG * dd)
 		eff[a[0]] = ya
+	var rigid_pts := PackedVector3Array()
 	for arr: Array in all_arrays:
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in vs.size():
 			var v := vs[i]
 			var key := Vector2i(roundi(v.x * 1000.0), roundi(v.z * 1000.0))
 			var h := (v.y - lo_y) * scl
-			var up := h if v.y - lo_y > rigid else minf(h * DRAPE_FOLD_K, DRAPE_FOLD)
+			var is_rigid := v.y - lo_y > rigid
+			var up := h if is_rigid else minf(h * DRAPE_FOLD_K, DRAPE_FOLD)
 			var w := xf * v
 			w.y = float(eff[key]) + DRAPE_GAP + up
 			vs[i] = inv * w
+			if is_rigid:
+				rigid_pts.append(vs[i])
 		arr[Mesh.ARRAY_VERTEX] = vs
 		# Нормали — исходные: у двусторонних лент пелен пересчёт усредняет противоположные стороны в ноль (чёрные)
 		arr[Mesh.ARRAY_TANGENT] = null
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	out.set_meta("kind", kind)
+	# Жёсткие вершины (в осях меша) — проверка ткани (visible_check.check_cloth) не требует от них «не выше 3 см»
+	out.set_meta("drape_rigid", rigid_pts)
 	return out
 
 
@@ -1090,27 +1102,7 @@ func _on_road_line(w: Vector3) -> bool:
 
 ## Пересечение двух повёрнутых вокруг Y прямоугольников (теорема о разделяющей оси, 2D).
 static func _obb_overlap(pa: Vector3, ya: float, aa: AABB, pb: Vector3, yb: float, ab: AABB) -> bool:
-	var ca := _corners(pa, ya, aa)
-	var cb := _corners(pb, yb, ab)
-	for poly: Array in [ca, cb]:
-		for i in 4:
-			var e: Vector2 = poly[(i + 1) % 4] - poly[i]
-			var n := Vector2(-e.y, e.x)
-			var a0 := INF
-			var a1 := -INF
-			var b0 := INF
-			var b1 := -INF
-			for v: Vector2 in ca:
-				var d := n.dot(v)
-				a0 = minf(a0, d)
-				a1 = maxf(a1, d)
-			for v: Vector2 in cb:
-				var d := n.dot(v)
-				b0 = minf(b0, d)
-				b1 = maxf(b1, d)
-			if a1 <= b0 + 0.005 or b1 <= a0 + 0.005:
-				return false
-	return true
+	return _poly_overlap(_corners(pa, ya, aa), _corners(pb, yb, ab))
 
 
 static func _corners(p: Vector3, yaw: float, ab: AABB) -> Array:

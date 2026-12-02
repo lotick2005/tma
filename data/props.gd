@@ -12,7 +12,8 @@ extends RefCounted
 ##   phys     — может быть предметом с физикой (§8, data/stealth.gd KINDS): в данных уровня такие ставятся
 ##              в PHYS_PROPS и становятся RigidBody3D; в обстановке комнат — статичные;
 ##   on       — на что можно ставить: floor (по умолчанию), wall (вешается или прислоняется к стене: задняя сторона
-##              к стене, поворот по нормали), table (на стол, лоток, сундук — всё, у чего "surface"), shelf (полка),
+##              к стене, поворот по нормали), prop (прислоняется к крупному предмету с коробкой — сундуку, столу),
+##              stack (стопкой на такой же — клетки; surface: stack), table (на стол, лоток, сундук — всё, у чего "surface"), shelf (полка),
 ##              niche (ниша), roof (плоская крыша), over (поверх другого предмета на той же точке — навес лотка,
 ##              рама над цистерной, бельё поперёк переулка: высоту задаёт меш);
 ##   rot      — поворот: any (любой вокруг Y; без поворота в данных — случайный), wall (только к стене), side (лежит
@@ -95,7 +96,6 @@ const PROPS := {
 	"basket_pomegranates": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"basket_figs": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"coins": {"collide": Vector3.ZERO, "mm": true, "flat": true},
-	"stall_overturned": {"collide": Vector3(2.0, 0.9, 1.1)},
 	# Полотнища на каркасах лотков и высыпанное зерно (полировка демо 4); точка — та же, что у лотка (stall), тот же поворот
 	"stall_cloth_red": {"collide": Vector3.ZERO, "on": ["over"]},
 	"stall_cloth_ochre": {"collide": Vector3.ZERO, "on": ["over"]},
@@ -371,8 +371,6 @@ const DEATHS := {
 	"fled": ["prone", "side"],
 	"laid": ["laid"],
 	"stairs": ["supine"],
-	# В груде («места, куда сложили мёртвых»): тела свалены как дрова — все позы вперемешку
-	"heap": ["laid", "prone", "side", "supine", "curled", "sprawled"],
 }
 
 ## Что лежит вокруг тела (story у тела в данных уровня): pool — лужа под головой ("head") или телом ("body");

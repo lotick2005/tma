@@ -48,10 +48,13 @@ func _run() -> void:
 	print("ПРОВЕРКА ПО ВИДИМОЙ МОДЕЛИ: проверено %d, нарушений %d (%d мс)" % [r.n, r.bad.size(), Time.get_ticks_msec() - t0])
 	# Второй проход (полировка демо 9, п. 3): через SETTLE_S с симуляции, как увидит игрок — все предметы с физикой
 	# разбужены (не заморожены), святые и герой не мешают
+	var bad: int = r.bad.size()
 	if not day:
 		var r2 := await _second_pass(lvl, entries, vc)
 		print("ВТОРОЙ ПРОХОД (через %.0f с физики): проверено %d, нарушений %d" % [SETTLE_S, r2.n, r2.bad.size()])
-	quit()
+		bad += r2.bad.size()
+	# Код выхода: 1 — есть нарушения (для автоматического прогона)
+	quit(1 if bad > 0 else 0)
 
 
 const SETTLE_S := 10.0
@@ -116,17 +119,27 @@ func _second_pass(lvl: Node3D, entries: Array, vc0) -> Dictionary:
 	var terr: Array = D.get_script_constant_map().TERRACES
 	var keep := []
 	for s2: String in r.bad:
+		var subj := s2.get_slice(" у ", 0)
+		var why := s2.get_slice(": ", 1)
+		# Только «висит» на высоту ступени и только в клетке, которая сама ступень террасы (улица в рядах перехода)
 		var on_steps := false
-		if s2.contains("(узел)"):
+		if subj.ends_with("(узел)") and why.begins_with("висит на ") and not why.contains(";") \
+				and float(why.trim_prefix("висит на ").get_slice(" ", 0)) <= STEP_GAP_CM:
 			var v := s2.get_slice(" у (", 1).get_slice(")", 0).split(", ")
+			var col := floori(float(v[0]) - q.x0)
 			var row := floori(float(v[2]) - q.z0)
 			for t: Array in terr:
-				if row >= int(t[0]) - 1 and row <= int(t[0]) + int(t[1]):
+				if row >= int(t[0]) and row < int(t[0]) + int(t[1]) and q.cell(col, row) in ".+,":
 					on_steps = true
-		# Предмет с физикой после толчка въехал в мелочь без коллизии (плоды, черепки): её он не чувствует
-		var subj := s2.get_slice(" у ", 0)
-		var soft: bool = s2.contains("(узел)»") and PropLibrary.info(subj).get("low", false) \
-			and PropLibrary.info(subj).get("collide", Vector3.ZERO) == Vector3.ZERO
+		# Предмет с физикой после толчка въехал в мелочь без коллизии (плоды, черепки): её он не чувствует.
+		# Одна сторона — узел (предмет с физикой), другая — низкое без коллизии; уходит одно в другое и больше ничего
+		var other := s2.get_slice("«", 1).get_slice("»", 0)
+		var soft := false
+		if why.begins_with("уходит в «") and not why.contains(";"):
+			if subj.ends_with("(узел)") and not other.ends_with("(узел)"):
+				soft = _soft(other)
+			elif other.ends_with("(узел)") and not subj.ends_with("(узел)"):
+				soft = _soft(subj)
 		if on_steps:
 			print("  на ступенях террасы (лежит на пандусе коллизии): " + s2)
 		elif soft:
@@ -136,6 +149,15 @@ func _second_pass(lvl: Node3D, entries: Array, vc0) -> Dictionary:
 			print("  НАРУШЕНИЕ (2-й проход): " + s2)
 	r.bad = keep
 	return r
+
+
+## Ступень террасы — 0,2 м: на пандусе коллизии предмет не выше этого над видимой ступенью, см.
+const STEP_GAP_CM := 10.0
+
+
+func _soft(kind: String) -> bool:
+	var inf := PropLibrary.info(kind)
+	return inf.get("low", false) and inf.get("collide", Vector3.ZERO) == Vector3.ZERO
 
 
 ## Отдельные узлы-предметы: физические предметы и то, что расстановщик поставил узлом.

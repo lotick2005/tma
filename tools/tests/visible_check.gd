@@ -91,7 +91,12 @@ func _add_item(label: String, kind: String, xf: Transform3D, mesh: Mesh, body: b
 			if not seen.has(key):
 				seen[key] = true
 				verts.append(w)
-	items.append({"label": label, "kind": kind, "xf": xf, "verts": verts, "faces": _faces(mesh, xf),
+	var rigid := {}
+	if mesh.has_meta("drape_rigid"):
+		for p: Vector3 in mesh.get_meta("drape_rigid"):
+			var w := xf * p
+			rigid[Vector3i(roundi(w.x * 500.0), roundi(w.y * 500.0), roundi(w.z * 500.0))] = true
+	items.append({"label": label, "kind": kind, "xf": xf, "verts": verts, "faces": _faces(mesh, xf), "rigid": rigid,
 		"on": "floor" if body else (on if on != "" else (inf.get("on", ["floor"]) as Array)[0]), "lean": inf.get("lean", false), "flat": inf.get("flat", false), "body": body})
 
 
@@ -281,7 +286,8 @@ const CLOTH_EDGE := 0.2
 
 func check_cloth(it: Dictionary) -> String:
 	var verts: PackedVector3Array = it.verts
-	var rigid: bool = P.PROPS[it.kind].drape is Dictionary
+	# Жёсткие вершины (ком пелен, полоса с гвоздя — drape.rigid) — только они не обязаны лежать в 3 см от поверхности
+	var rigid: Dictionary = it.get("rigid", {})
 	var surf := PackedFloat32Array()
 	var below := 0
 	var worst_below := 0.0
@@ -303,7 +309,7 @@ func check_cloth(it: Dictionary) -> String:
 		if is_nan(surf[i]):
 			continue
 		var gap := v.y - surf[i]
-		if gap <= CLOTH_MAX or rigid:
+		if gap <= CLOTH_MAX or rigid.has(Vector3i(roundi(v.x * 500.0), roundi(v.y * 500.0), roundi(v.z * 500.0))):
 			continue
 		var edge := false
 		for j in verts.size():

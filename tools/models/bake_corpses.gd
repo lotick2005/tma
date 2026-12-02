@@ -2,7 +2,7 @@ extends SceneTree
 ## Полировка демо 7, п. 3 — запекание тел физикой (CLAUDE.md §6). Запускается вручную, когда менялись тела, позы
 ## или то, что вокруг них (геометрия, предметы):
 ##   <godot> --headless --path . --fixed-fps 60 -s tools/models/bake_corpses.gd
-## Пишет data/corpse_bake.gd: для каждого тела (CORPSES, затоптанные INTRO.falls, груда DEAD_CELLAR.heap) — модель,
+## Пишет data/corpse_bake.gd: для каждого тела (CORPSES, затоптанные INTRO.falls; груда в подвале с полировки демо 9 — одна модель, не тела) — модель,
 ## поза и итоговый трансформ. В игре тело только ставится (scripts/corpse_placer.gd).
 ##
 ## Как: уровень собирается без тел (CorpsePlacer.bake_mode), видимая геометрия и все предметы (их видимые меши)
@@ -522,7 +522,7 @@ func _write(out: Dictionary) -> void:
 	var lines := PackedStringArray()
 	lines.append("extends RefCounted")
 	lines.append("## Тела уровня 1, запечённые физикой (tools/models/bake_corpses.gd — не править руками, перезапустить).")
-	lines.append("## id: \"c:N\" — CORPSES, \"f:N\" — затоптанные INTRO.falls, \"h:N\" — груда DEAD_CELLAR.heap.")
+	lines.append("## id: \"c:N\" — CORPSES, \"f:N\" — затоптанные INTRO.falls.")
 	lines.append("## model, pose (data/props.gd POSES), xf — трансформ меша позы (scripts/corpse_placer.gd: pose_mesh).")
 	lines.append("const BODIES := {")
 	var keys := out.keys()
