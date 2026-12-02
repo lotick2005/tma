@@ -23,13 +23,19 @@ func _init(t: SceneTree, level: Node3D, out_dir: String) -> void:
 	dir = out_dir
 
 
-func setup() -> void:
+## Днём (полировка демо 9): свет дня, светильника у камеры нет.
+func setup_day() -> void:
+	await setup(true)
+	light.visible = false
+
+
+func setup(day := false) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	tree.paused = false
 	tree.root.content_scale_size = Vector2i(640, 480)
 	for c in tree.get_nodes_in_group("click_to_start"):
 		c.queue_free()
-	if lvl.has_method("is_day") and lvl.call("is_day"):
+	if not day and lvl.has_method("is_day") and lvl.call("is_day"):
 		lvl.call("toggle_day")
 	world = (lvl.get("_placer") as PropPlacer).world
 	var player: Node3D = lvl.get_node("Player")

@@ -151,6 +151,10 @@ func _add_day_prop(e: Array) -> void:
 		cs.position = Vector3.UP * size.y * 0.5
 		body.add_child(cs)
 		root.add_child(body)
+	# Товар на лотке днём (полировка демо 9): набор data/props.gd без самого лотка, узлами на «петле» — падает с ним
+	if e.size() > 6 and String(e[6]) != "":
+		var placer: PropPlacer = _level.get("_placer")
+		placer.place_set(e[6], xf.origin, deg_to_rad(e[4]), {"skip": [kind], "node": pivot, "floor_node": root, "tag": "вступление"})
 	_day_props[e[0]] = {"root": root, "pivot": pivot, "height": maxf(size.y, 0.5)}
 
 

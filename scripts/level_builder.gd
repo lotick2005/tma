@@ -156,13 +156,13 @@ func mesh_with_trimesh(mesh: Mesh, xform: Transform3D, mat: Material, inflate: b
 
 
 ## Невидимая стена или коробка коллизии. xform — центр коробки.
-func collision_box(xform: Transform3D, size: Vector3) -> void:
+func collision_box(xform: Transform3D, size: Vector3) -> CollisionShape3D:
 	var shape := BoxShape3D.new()
 	shape.size = size
-	collision_shape(shape, xform)
+	return collision_shape(shape, xform)
 
 
-func collision_shape(shape: Shape3D, xform: Transform3D) -> void:
+func collision_shape(shape: Shape3D, xform: Transform3D) -> CollisionShape3D:
 	if occlude:
 		if shape is BoxShape3D:
 			_occ_boxes.append([xform, (shape as BoxShape3D).size])
@@ -178,6 +178,7 @@ func collision_shape(shape: Shape3D, xform: Transform3D) -> void:
 	cs.shape = shape
 	cs.transform = xform
 	body.add_child(cs)
+	return cs
 
 
 ## Раздутие картинки, м: от 1 до 4,6 см, у идущих подряд построек — разное.

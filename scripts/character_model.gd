@@ -13,7 +13,7 @@ extends Node3D
 
 const MODEL_DIR := "res://models/"
 ## Все модели персонажей.
-const MODELS := ["hero", "townsman", "townswoman", "saint_a", "saint_b"]
+const MODELS := ["hero", "townsman", "townswoman", "soldier", "old_man", "matron", "merchant", "saint_a", "saint_b"]
 ## Пепел: цвет сожжённых (CLAUDE.md §6) — серый, текстура модели почти не видна.
 const ASH_COLOR := Color(0.42, 0.41, 0.4)
 

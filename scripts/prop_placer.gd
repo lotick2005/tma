@@ -28,6 +28,16 @@ const ROAD_HALF := 0.6
 const ROAD_PUSH := 1.2
 ## Свободно вокруг точек маршрутов святых, м.
 const ROUTE_CLEAR := 0.6
+## Проход у открытых дверей (полировка демо 9): перед проёмом снаружи и внутри на DOOR_CLEAR м (полоса шириной
+## DOOR_CLEAR_W) и полоса PATH_CLEAR_W от двери к лестнице вниз или к середине комнаты — без крупного
+## (выше BIG_H или с физикой). Проверка достижимости — tools/tests/reach_check.gd.
+const DOOR_CLEAR := 1.2
+const DOOR_CLEAR_W := 1.2
+const PATH_CLEAR_W := 0.9
+const BIG_H := 0.25
+## Полуширина свободной полосы посередине переулка шириной до 2 м (полировка демо 9: кувшин и ящик друг напротив
+## друга оставляли у двери дома с подвалом щель 0,75 м).
+const ALLEY_HALF := 0.45
 ## Разброс высот опоры под одним предметом, при котором он ещё «на ровном», м.
 const STEP_TOL := 0.02
 ## Висит / утоплен, если опора под углом дальше этого, м (проверка после расстановки).
@@ -60,6 +70,14 @@ var _grid := {}
 ## Коробка коллизии, которую добавил последний emit (−1 — нет): проверка «висит» её не видит у самого предмета.
 var _last_box := -1
 var _road := {}
+## Последний _on_surface не нашёл места на мебели (она есть, но занята) — на пол не ставить.
+var _surface_full := false
+## Меш вместо реестрового для следующего emit (прислонённый к предмету — своя высота).
+var _mesh_override: Mesh
+## Полоса посередине узких переулков (2 м): клетка → [ось, середина] (как _road).
+var _alley := {}
+## Полосы прохода у открытых дверей: [a (Vector2), b (Vector2), полуширина, подпись].
+var _clear: Array = []
 var _mat: Material
 
 
@@ -73,6 +91,8 @@ func _init(place_world: PlaceWorld, quarter_builder: QuarterBuilder, level_build
 	_mat = PropLibrary.material()
 	if quarter:
 		_build_road()
+		_build_road(".", _alley, 2)
+		_build_clear()
 
 
 ## Ставить дальше в другой строитель и огоньки (предметы «после тьмы» — отдельным узлом).
@@ -112,9 +132,12 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 	match on:
 		"wall":
 			res = _on_wall(kind, approx, yaw, ab, opts)
+		"stack":
+			res = _on_stack(kind, approx, yaw, ab)
 		"table", "shelf", "niche":
+			_surface_full = false
 			res = _on_surface(kind, approx, yaw, ab, on, opts)
-			if res == null:
+			if res == null and not _surface_full:
 				stats.moved_notes.append("%s у %s: нет мебели «%s» — на пол" % [kind, _where(approx), on])
 				res = _on_floor(kind, approx, yaw, ab, opts)
 		"roof":
@@ -123,6 +146,8 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 				_skip(kind, approx, "нет крыши")
 			else:
 				res = Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, top - ab.position.y + GAP, approx.z))
+		"prop":
+			res = _on_prop(kind, approx, ab, opts)
 		"over":
 			# Поверх другого предмета на той же точке (или в воздухе на lift над землёй): высоту задаёт меш
 			var g := world.floor_at(approx, 0.6)
@@ -181,17 +206,26 @@ func place_node(kind: String, approx: Vector3, yaw: float, parent: Node, opts: D
 	return last_node
 
 
-## Набор (data/props.gd SETS): предметы относительно точки и поворота.
+## Набор (data/props.gd SETS): предметы относительно точки и поворота. opts.skip — виды, которые не ставить
+## (товар дневного лотка без самого лотка); opts.node — каждый предмет отдельным узлом в этот узел.
 func place_set(set_name: String, approx: Vector3, yaw: float, opts: Dictionary = {}) -> void:
 	var items: Array = P.SETS.get(set_name, [])
 	if items.is_empty():
 		_skip("set:" + set_name, approx, "нет набора в data/props.gd SETS")
 		return
 	var basis := Basis(Vector3.UP, yaw)
+	var skip: Array = opts.get("skip", [])
 	for it: Array in items:
+		if it[0] in skip:
+			continue
 		var o := opts.duplicate()
+		o.erase("skip")
+		o.erase("floor_node")
 		if it.size() > 4:
 			o.merge(it[4], true)
+		# Что на полу — в свой узел (товар у ног дневного лотка не падает вместе с лотком)
+		if opts.has("floor_node") and String(o.get("on", (PropLibrary.info(it[0]).get("on", ["floor"]) as Array)[0])) == "floor":
+			o.node = opts.floor_node
 		var off := basis * Vector3(it[1], 0.0, it[2])
 		var y: float = NAN if (it[3] == null) else yaw + deg_to_rad(float(it[3]))
 		place(it[0], approx + off, y, o)
@@ -211,6 +245,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 				offsets.append(Vector2(cos(a), sin(a)) * r)
 			r += SHIFT_STEP
 	var why := ""
+	var lane_hit := false
 	for o: Vector2 in offsets:
 		var p := approx + Vector3(o.x, 0.0, o.y)
 		# На пол — всегда на землю, не на коробку коллизии мебели (её видимый верх другой: предмет висел бы над
@@ -223,9 +258,13 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 		var bad := _blocked(kind, origin, yaw, ab, opts, flat)
 		if bad != "":
 			why = bad
+			if o == Vector2.ZERO and bad.begins_with("перекрывает проход"):
+				lane_hit = true
 			continue
 		if o != Vector2.ZERO:
 			stats.shifted += 1
+		if lane_hit:
+			stats.moved_notes.append("перекрыл проход: %s @%s → сдвинут на %.1f м" % [kind, _where(approx), o.length()])
 		return Transform3D(Basis(Vector3.UP, yaw), origin)
 	# Стоит на полосе посередине главной дороги — к ближнему краю полосы (поперёк дороги, до ROAD_PUSH)
 	if why == "полоса посередине главной дороги" and quarter and not opts.get("no_road_push", false):
@@ -263,6 +302,8 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 		if not is_nan(y):
 			stats.moved_notes.append("%s у %s: поставлен как в катсцене (%s)" % [kind, _where(approx), why])
 			return Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, y - ab.position.y + (FLAT_GAP if flat else GAP), approx.z))
+	if lane_hit:
+		stats.moved_notes.append("перекрыл проход: %s @%s → убран" % [kind, _where(approx)])
 	_skip(kind, approx, why)
 	return null
 
@@ -318,6 +359,12 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 				return "дверной проём"
 			if not opts.get("road_ok", false) and _on_road_line(w):
 				return "полоса посередине главной дороги"
+			if not opts.get("road_ok", false) and not PropLibrary.info(kind).get("low", false) and _on_alley_line(w):
+				return "полоса посередине переулка"
+	if not opts.get("door_ok", false) and not PropLibrary.info(kind).get("low", false) and (ab.size.y > BIG_H or opts.get("phys", false)):
+		var lane := _in_clear(origin, yaw, ab)
+		if lane != "":
+			return "перекрывает проход (%s)" % lane
 	var radius := Vector2(ab.size.x, ab.size.z).length() * 0.5
 	if opts.get("avoid_bodies", false):
 		for b: Array in bodies:
@@ -386,7 +433,8 @@ func _on_wall(kind: String, approx: Vector3, _yaw: float, ab: AABB, opts: Dictio
 	for h: float in [1.0, 2.5, 0.3, 3.4]:
 		for d: Vector3 in dirs:
 			var from := Vector3(approx.x, g + h, approx.z) - d * 0.3
-			var hit := world.ray(from, from + d * 1.9, true, true)
+			# extra_wall — стеной может быть и предмет с коробкой (задняя стенка караулки: стойка копий внутри)
+			var hit := world.ray(from, from + d * 1.9, true, not opts.get("extra_wall", false))
 			if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.3:
 				continue
 			var dist := from.distance_to(hit.pos)
@@ -407,7 +455,127 @@ func _on_wall(kind: String, approx: Vector3, _yaw: float, ab: AABB, opts: Dictio
 	var along := Vector3(-n.z, 0.0, n.x)
 	var p := at + along * along.dot(approx - at)
 	var pg := world.floor_at(p + n * 0.15)
-	return Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, g if is_nan(pg) else pg, p.z))
+	var res := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, g if is_nan(pg) else pg, p.z))
+	# Крупное на стене (полка, лестница, коновязь, будка) не перекрывает проход у двери
+	var inf := PropLibrary.info(kind)
+	if quarter and not opts.get("door_ok", false) and (inf.get("collide", Vector3.ZERO) != Vector3.ZERO or inf.has("parts") or inf.get("lean", false)):
+		var lane := _in_clear(res.origin, yaw, ab)
+		if lane != "":
+			stats.moved_notes.append("перекрыл проход: %s @%s → убран" % [kind, _where(approx)])
+			_skip(kind, approx, "перекрывает проход (%s)" % lane)
+			return null
+	return res
+
+
+## Прислонить к крупному предмету рядом (полировка демо 9, п. 4: on: prop): к ближайшей вертикальной грани
+## поставленного предмета с коробкой коллизии (сундук, стол) в пределах 2 м; меш — PropLibrary.lean_to по высоте
+## предмета, касание — по видимому мешу предмета.
+func _on_prop(kind: String, approx: Vector3, ab: AABB, opts: Dictionary) -> Variant:
+	var best := -1
+	var bd := 2.0
+	for i in placed.size():
+		var e: Array = placed[i]
+		if e.size() < 7 or int(e[6]) < 0 or not e[3]:
+			continue
+		var d := Vector2((e[1] as Transform3D).origin.x - approx.x, (e[1] as Transform3D).origin.z - approx.z).length()
+		if d < bd:
+			bd = d
+			best = i
+	if best < 0:
+		_skip(kind, approx, "нет крупного предмета рядом (on: prop)")
+		return null
+	var e: Array = placed[best]
+	var bi: int = e[6]
+	var bxf: Transform3D = world._xf[bi]
+	var half: Vector3 = world._half[bi]
+	var l := bxf.affine_inverse() * approx
+	# Грань, обращённая к примерной точке: по большей доле выхода за коробку
+	var ax := 0 if absf(l.x) / half.x > absf(l.z) / half.z else 2
+	var nl := Vector3.ZERO
+	nl[ax] = signf(l[ax])
+	var n := (bxf.basis * nl)
+	n.y = 0.0
+	n = n.normalized()
+	var other := 2 - ax
+	var along := clampf(l[other], -half[other] + ab.size.x * 0.5, half[other] - ab.size.x * 0.5) if half[other] > ab.size.x * 0.5 else 0.0
+	var lp := Vector3.ZERO
+	lp[ax] = nl[ax] * half[ax]
+	lp[other] = along
+	var face := bxf * lp
+	var g := world.floor_at(face + n * 0.3, 0.6, 1.0, true)
+	if is_nan(g):
+		_skip(kind, approx, "нет пола у предмета (on: prop)")
+		return null
+	var sxf: Transform3D = e[1]
+	var smesh := PropLibrary.mesh(e[0])
+	var h := sxf.origin.y + smesh.get_aabb().end.y * sxf.basis.get_scale().y - g - 0.02
+	var m := PropLibrary.lean_to(kind, h)
+	var yaw := atan2(-n.x, -n.z)
+	var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(face.x, g + GAP, face.z) + n * 0.15)
+	# Придвинуть к видимому мешу предмета: самое короткое расстояние от вершин щита (ниже верха предмета) до него
+	var faces := smesh.get_faces()
+	for i in faces.size():
+		faces[i] = sxf * faces[i]
+	var gap := INF
+	var mf := m.get_faces()
+	for i in mf.size():
+		mf[i] = xf * mf[i]
+	# Обе стороны: от вершин щита к предмету и от вершин предмета к щиту (край верха предмета под нависающим щитом)
+	for pair: Array in [[mf, faces, -n], [faces, mf, n]]:
+		var src: PackedVector3Array = pair[0]
+		var dst: PackedVector3Array = pair[1]
+		var dir: Vector3 = pair[2]
+		for w in src:
+			for i in range(0, dst.size(), 3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(w, w + dir * 0.6, dst[i], dst[i + 1], dst[i + 2])
+				if hit != null:
+					gap = minf(gap, w.distance_to(hit))
+	if gap == INF:
+		_skip(kind, approx, "не дотянуться до «%s» (on: prop)" % e[0])
+		return null
+	xf.origin -= n * (gap - 0.004)
+	_mesh_override = m
+	return xf
+
+
+## Стопкой (полировка демо 9: ящики, клетки): ровно на такой же предмет под точкой (ближе 0,6 м), тот же поворот
+## (или развёрнут на 180°), низ — на верх нижнего по его мешу: углы рамы совпадают — опора в 4 точках.
+func _on_stack(kind: String, approx: Vector3, yaw: float, ab: AABB) -> Variant:
+	var best: Dictionary = {}
+	var best_d := 0.6
+	for s: Dictionary in _surfaces:
+		if s.type != "stack":
+			continue
+		var d := Vector2((s.xf as Transform3D).origin.x - approx.x, (s.xf as Transform3D).origin.z - approx.z).length()
+		# Самый верхний в стопке
+		if d < best_d or (not best.is_empty() and d < 0.6 and (s.xf as Transform3D).origin.y > (best.xf as Transform3D).origin.y + 0.05):
+			best_d = d
+			best = s
+	if best.is_empty():
+		_skip(kind, approx, "нет стопки (on: stack)")
+		return null
+	var sxf: Transform3D = best.xf
+	var e: Array = placed[best.id]
+	var top := sxf.origin.y + PropLibrary.mesh(e[0]).get_aabb().end.y * sxf.basis.get_scale().y
+	var syaw := sxf.basis.get_euler().y
+	var flip := PI if absf(wrapf(yaw - syaw, -PI, PI)) > PI * 0.5 else 0.0
+	var xf := Transform3D(Basis(Vector3.UP, syaw + flip), Vector3(sxf.origin.x, top - ab.position.y + 0.001, sxf.origin.z))
+	# Опустить до касания по видимым мешам: лучи вниз от нижних вершин верхнего на меш нижнего
+	var lower := PropLibrary.mesh(e[0]).get_faces()
+	for i in lower.size():
+		lower[i] = sxf * lower[i]
+	var drop := INF
+	for v in PropLibrary.mesh(kind).get_faces():
+		if v.y > ab.position.y + 0.01:
+			continue
+		var w := xf * v
+		for i in range(0, lower.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(w + Vector3.UP * 0.01, w + Vector3.DOWN * 0.3, lower[i], lower[i + 1], lower[i + 2])
+			if hit != null:
+				drop = minf(drop, w.y - (hit as Vector3).y)
+	if drop < INF and drop > 0.0:
+		xf.origin.y -= drop - 0.002
+	return xf
 
 
 func _on_surface(kind: String, approx: Vector3, yaw: float, ab: AABB, on: String, opts: Dictionary) -> Variant:
@@ -450,7 +618,40 @@ func _on_surface(kind: String, approx: Vector3, yaw: float, ab: AABB, on: String
 		# У модели стола верх не идеально ровный: предмет садится на 5 мм ниже самой высокой точки под ним — касается
 		# в нескольких точках, а не на одном бугорке (в стол глубже 1 см не входит)
 		top = found - 0.005
-	return Transform3D(Basis(Vector3.UP, yaw), Vector3(w.x, top - ab.position.y + GAP, w.z))
+	# Предмет с физикой ляжет на коробку коллизии мебели (она чуть выше неровного видимого верха) — сразу на неё
+	var origin := Vector3(w.x, top - ab.position.y + GAP, w.z)
+	# На прилавке не пересекаться с тем, что уже на нём (полировка демо 9): сдвиг вдоль прилавка, иначе пропуск
+	# Сдвигается только крупный товар-модель (ящики, клетки, корзины); мелочь и процедурное (весы, гири) — как есть
+	if maxf(ab.size.x, ab.size.z) < 0.3 or not PropLibrary.info(kind).has("model"):
+		return Transform3D(Basis(Vector3.UP, yaw), origin)
+	var axis := sxf.basis.x.normalized()
+	for step: float in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.5, -0.5]:
+		var o2 := origin + axis * step
+		var l2 := inv * o2
+		if absf(l2.x - sab.get_center().x) > sab.size.x * 0.5 - r * 0.6:
+			continue
+		var clash := false
+		for i: int in _near_placed(o2):
+			var pe: Array = placed[i]
+			if pe[4] not in ["table", "stack"]:
+				continue
+			# Мелочь (чаши, гири, светильник) друг другу не мешает: только крупное (ящики, клетки, корзины)
+			if maxf((pe[2] as AABB).size.x, (pe[2] as AABB).size.z) < 0.3 or not PropLibrary.info(pe[0]).has("model"):
+				continue
+			var pxf: Transform3D = pe[1]
+			var pab: AABB = pe[2]
+			if absf(pxf.origin.y - o2.y) > 0.25:
+				continue
+			if _obb_overlap(o2, yaw, ab, pxf.origin, pxf.basis.orthonormalized().get_euler().y, pab):
+				clash = true
+				break
+		if not clash:
+			if step != 0.0:
+				stats.shifted += 1
+			return Transform3D(Basis(Vector3.UP, yaw), o2)
+	_skip(kind, approx, "на «%s» нет места" % skind)
+	_surface_full = true
+	return null
 
 
 # ─── Как предмет попадает в уровень ──────────────────────────────────────────
@@ -461,10 +662,14 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 	PropRegistry.add(kind, xf)
 	builder.layer = LevelBuilder.INTERIOR_LAYER if indoor else 1
 	var mat: Material = PropLibrary.material_for(kind) if inf.has("mat") or inf.has("model") or inf.get("flat", false) else _mat
-	if inf.get("mm", false):
-		builder.add_instance(PropLibrary.mesh(kind), xf, mat)
+	var m: Mesh = drape(kind, xf) if inf.has("drape") else PropLibrary.mesh(kind)
+	if _mesh_override:
+		m = _mesh_override
+		_mesh_override = null
+	if inf.get("mm", false) and not inf.has("drape"):
+		builder.add_instance(m, xf, mat)
 	else:
-		builder.add_mesh(PropLibrary.mesh(kind), xf, mat)
+		builder.add_mesh(m, xf, mat)
 	var size: Vector3 = inf.get("collide", Vector3.ZERO)
 	var scl := xf.basis.get_scale().x
 	if size != Vector3.ZERO:
@@ -472,7 +677,7 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 		var rot := xf.basis.orthonormalized()
 		var cxf := Transform3D(rot, xf.origin + xf.basis * at + Vector3.UP * size.y * scl * 0.5)
 		builder.occlude = false
-		builder.collision_box(cxf, size * scl)
+		_tag_shape(builder.collision_box(cxf, size * scl), kind, xf.origin)
 		builder.occlude = true
 		# Мебель с коллизией — опора и препятствие для следующих предметов и тел
 		_last_box = world.add_box(cxf, size * scl)
@@ -481,7 +686,7 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 		var psize: Vector3 = (part[0] as Vector3) * scl
 		var prot := xf.basis.orthonormalized()
 		var pxf := Transform3D(prot, xf.origin + xf.basis * (part[1] as Vector3) + Vector3.UP * psize.y * 0.5)
-		builder.collision_box(pxf, psize)
+		_tag_shape(builder.collision_box(pxf, psize), kind, xf.origin)
 		world.add_box(pxf, psize)
 	for g: Array in inf.get("glow", []):
 		var far: bool = g.size() > 3 and g[3]
@@ -507,6 +712,102 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 	for al: Array in inf.get("also", []):
 		var axf := Transform3D(xf.basis * Basis(Vector3.UP, float(al[2])), xf * (al[1] as Vector3))
 		emit(al[0], axf, indoor)
+
+
+# ─── Ткань по поверхности (полировка демо 9, п. 2) ──────────────────────────────
+
+## Над видимой поверхностью, м: ткань лежит на DRAPE_GAP выше; складки ткани сжаты до DRAPE_FOLD (их рисует
+## текстура), чтобы вершина не была выше поверхности больше чем на 3 см.
+const DRAPE_GAP := 0.015
+const DRAPE_FOLD := 0.012
+const DRAPE_FOLD_K := 0.15
+## Край, который свисает с предмета: спадает не круче этого (м вниз на м вбок) — не протыкает край.
+const DRAPE_HANG := 4.0
+
+
+## Меш ткани kind в точке xf, каждая вершина которого лежит на видимой поверхности: пол, ступени (видимые
+## заслонители уровня, без коробок мебели) и меши поставленных раньше предметов под тканью. Вершины выше
+## drape.rigid (м, в осях меша: ком пелен, полоса, висящая с гвоздя) — жёсткие: держат свою высоту над поверхностью.
+func drape(kind: String, xf: Transform3D) -> ArrayMesh:
+	var src: Mesh = PropLibrary.mesh(kind)
+	var inf := PropLibrary.info(kind)
+	var d: Variant = inf.get("drape")
+	var rigid: float = float((d as Dictionary).get("rigid", INF)) if d is Dictionary else INF
+	var inv := xf.affine_inverse()
+	var scl := xf.basis.get_scale().y
+	var lo_y := src.get_aabb().position.y
+	# Что лежит под тканью: треугольники поставленных раньше предметов, чьи габариты задевают её габарит
+	var wab := xf * src.get_aabb()
+	var under := PackedVector3Array()
+	for e: Array in placed:
+		if e[4] not in ["floor", "table", "roof"] or PropLibrary.info(e[0]).get("flat", false) or PropLibrary.info(e[0]).has("drape"):
+			continue
+		var oxf: Transform3D = e[1]
+		if oxf.is_equal_approx(xf):
+			continue
+		var om: Mesh = PropLibrary.mesh(e[0])
+		var oab := oxf * om.get_aabb()
+		if not oab.grow(0.05).intersects(wab.grow(0.3)):
+			continue
+		var f := om.get_faces()
+		for i in f.size():
+			f[i] = oxf * f[i]
+		under.append_array(f)
+	# Поверхность под каждой вершиной (по уникальным точкам)
+	var surf := {}
+	var pts := []
+	var out := ArrayMesh.new()
+	var all_arrays := []
+	for si in src.get_surface_count():
+		var arr := src.surface_get_arrays(si)
+		all_arrays.append(arr)
+		for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+			var key := Vector2i(roundi(v.x * 1000.0), roundi(v.z * 1000.0))
+			if surf.has(key):
+				continue
+			var w := xf * Vector3(v.x, lo_y, v.z)
+			var y := world.floor_at(w, 0.6, 1.2, true)
+			for i in range(0, under.size(), 3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(w + Vector3.UP * 0.9, w + Vector3.DOWN * 0.3,
+					under[i], under[i + 1], under[i + 2])
+				if hit != null and (is_nan(y) or (hit as Vector3).y > y):
+					y = (hit as Vector3).y
+			if is_nan(y):
+				y = w.y
+			surf[key] = y
+			pts.append([key, Vector2(w.x, w.z)])
+	# Свисающий край: не ниже, чем спадает ткань от соседних точек
+	var eff := {}
+	for a: Array in pts:
+		var ya: float = surf[a[0]]
+		for b: Array in pts:
+			var dd := (a[1] as Vector2).distance_to(b[1])
+			if dd < 0.3:
+				ya = maxf(ya, float(surf[b[0]]) - DRAPE_HANG * dd)
+		eff[a[0]] = ya
+	for arr: Array in all_arrays:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var v := vs[i]
+			var key := Vector2i(roundi(v.x * 1000.0), roundi(v.z * 1000.0))
+			var h := (v.y - lo_y) * scl
+			var up := h if v.y - lo_y > rigid else minf(h * DRAPE_FOLD_K, DRAPE_FOLD)
+			var w := xf * v
+			w.y = float(eff[key]) + DRAPE_GAP + up
+			vs[i] = inv * w
+		arr[Mesh.ARRAY_VERTEX] = vs
+		# Нормали — исходные: у двусторонних лент пелен пересчёт усредняет противоположные стороны в ноль (чёрные)
+		arr[Mesh.ARRAY_TANGENT] = null
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.set_meta("kind", kind)
+	return out
+
+
+## Пометить коробку коллизии предмета (tools/tests/reach_check.gd находит по ней, какой предмет отрезал проход).
+func _tag_shape(cs: CollisionShape3D, kind: String, at: Vector3) -> void:
+	if cs:
+		cs.set_meta("prop_kind", kind)
+		cs.set_meta("prop_at", _where(at))
 
 
 ## Тело или другой готовый меш (corpse_placer.gd) — в тот же пакет и реестр подписей.
@@ -576,6 +877,7 @@ func report(title: String) -> String:
 	var lines := PackedStringArray()
 	lines.append("Расстановщик (%s): поставлено %d, сдвинуто %d, пропущено %d, висящих %d, утопленных %d" % [title,
 		stats.placed, stats.shifted, (stats.skipped as Array).size(), (v.hanging as Array).size(), (v.sunk as Array).size()])
+	lines.append("  полос прохода у открытых дверей: %d (%s)" % [_clear.size(), ", ".join(_clear.map(func(l: Array) -> String: return l[3]))])
 	for s: String in stats.skipped:
 		lines.append("  пропущен: " + s)
 	for s: String in stats.moved_notes:
@@ -637,31 +939,145 @@ func _is_door(w: Vector3) -> bool:
 
 
 ## Полоса посередине главной дороги: для клеток «+» — ось дороги (по узкому направлению) и её середина.
-func _build_road() -> void:
+func _build_road(ch := "+", into: Dictionary = _road, max_w := 3) -> void:
 	for r in quarter.h:
 		for c in quarter.w:
-			if quarter.cell(c, r) != "+":
+			if quarter.cell(c, r) != ch:
 				continue
 			var c0 := c
-			while quarter.cell(c0 - 1, r) == "+":
+			while quarter.cell(c0 - 1, r) == ch:
 				c0 -= 1
 			var c1 := c
-			while quarter.cell(c1 + 1, r) == "+":
+			while quarter.cell(c1 + 1, r) == ch:
 				c1 += 1
 			var r0 := r
-			while quarter.cell(c, r0 - 1) == "+":
+			while quarter.cell(c, r0 - 1) == ch:
 				r0 -= 1
 			var r1 := r
-			while quarter.cell(c, r1 + 1) == "+":
+			while quarter.cell(c, r1 + 1) == ch:
 				r1 += 1
 			var wx := c1 - c0 + 1
 			var wz := r1 - r0 + 1
 			# Узкое направление — поперёк дороги; на площадках (обе стороны широкие) полосы нет
 			# Главная дорога — 3 м; шире (рынок под мостом, площадки) — не полоса
-			if wx <= 3 and wx < wz:
-				_road[Vector2i(c, r)] = [0, quarter.x0 + (c0 + c1 + 1) * 0.5]
-			elif wz <= 3 and wz < wx:
-				_road[Vector2i(c, r)] = [2, quarter.z0 + (r0 + r1 + 1) * 0.5]
+			if wx <= max_w and wx < wz:
+				into[Vector2i(c, r)] = [0, quarter.x0 + (c0 + c1 + 1) * 0.5]
+			elif wz <= max_w and wz < wx:
+				into[Vector2i(c, r)] = [2, quarter.z0 + (r0 + r1 + 1) * 0.5]
+
+
+## Полосы прохода у открытых дверей (o, d, x между улицей или двором и комнатой или двором).
+func _build_clear() -> void:
+	var sides := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var walk := QuarterBuilder.INDOOR + ",.+"
+	for r in quarter.h:
+		for c in quarter.w:
+			if quarter.cell(c, r) not in "oxd":
+				continue
+			for d: Vector2i in sides:
+				var ins := quarter.cell(c + d.x, r + d.y)
+				if ins in QuarterBuilder.DOORS:
+					continue
+				# Внутрь — комната или двор; наружу (через толстую стену — через вторую клетку двери) — улица или двор
+				var k := 1
+				while quarter.cell(c - d.x * k, r - d.y * k) in "oxd":
+					k += 1
+				var outc := quarter.cell(c - d.x * k, r - d.y * k)
+				if ins not in QuarterBuilder.INDOOR + "," or outc not in walk:
+					continue
+				var ctr := Vector2(quarter.x0 + c + 0.5, quarter.z0 + r + 0.5)
+				var n := Vector2(d)
+				var inner := ctr + n * (0.5 + DOOR_CLEAR)
+				var outer := ctr - n * (0.5 + float(k - 1) + DOOR_CLEAR)
+				var tag := "дверь (%d, %d)" % [c, r]
+				_clear.append([outer, inner, DOOR_CLEAR_W * 0.5, tag])
+				# Дальше — к лестнице вниз в том же помещении или к его середине
+				# Двор — открытое место: полосы к середине нет
+				if ins == ",":
+					continue
+				var room := _room_cells(Vector2i(c + d.x, r + d.y))
+				if room.is_empty():
+					continue
+				var target := Vector2.INF
+				var best := INF
+				var sum := Vector2.ZERO
+				for rc: Vector2i in room:
+					var p := Vector2(quarter.x0 + rc.x + 0.5, quarter.z0 + rc.y + 0.5)
+					sum += p
+					if quarter.cell(rc.x, rc.y) == "\\" and p.distance_to(ctr) < best:
+						best = p.distance_to(ctr)
+						target = p
+				if target == Vector2.INF:
+					# К середине комнаты — не до самой середины (там стол): до метра от неё
+					var mid: Vector2 = sum / room.size()
+					target = ctr + (mid - ctr).normalized() * maxf(0.0, mid.distance_to(ctr) - 1.0)
+				if target.distance_to(ctr) > 0.5 + DOOR_CLEAR:
+					_clear.append([ctr + n * 0.5, target, PATH_CLEAR_W * 0.5, tag + (" → лестница" if best < INF else " → середина")])
+
+
+## Клетки помещения (комната или двор), в которое ведёт дверь.
+func _room_cells(start: Vector2i) -> Array:
+	var cls := QuarterBuilder.INDOOR if quarter.cell(start.x, start.y) in QuarterBuilder.INDOOR else ","
+	var seen := {start: true}
+	var st := [start]
+	while not st.is_empty() and seen.size() < 200:
+		var c: Vector2i = st.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := c + d
+			if not seen.has(n) and quarter.cell(n.x, n.y) in cls and quarter.cell(n.x, n.y) not in "mM":
+				seen[n] = true
+				st.append(n)
+	return seen.keys()
+
+
+## Перекрывает ли предмет (прямоугольник низа) полосу прохода: подпись полосы или "".
+func _in_clear(origin: Vector3, yaw: float, ab: AABB) -> String:
+	var cs := _corners(origin, yaw, ab)
+	for lane: Array in _clear:
+		var a: Vector2 = lane[0]
+		var b: Vector2 = lane[1]
+		var hw: float = lane[2]
+		if absf(origin.y - _ground_y(a)) > 1.5:
+			continue
+		var dir := (b - a).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		var lane_poly := [a + side * hw, b + side * hw, b - side * hw, a - side * hw]
+		if _poly_overlap(cs, lane_poly):
+			return lane[3]
+	return ""
+
+
+func _ground_y(p: Vector2) -> float:
+	var r := clampi(floori(p.y - quarter.z0), 0, quarter.h - 1)
+	return quarter.ground[r]
+
+
+static func _poly_overlap(ca: Array, cb: Array) -> bool:
+	for poly: Array in [ca, cb]:
+		for i in poly.size():
+			var e: Vector2 = poly[(i + 1) % poly.size()] - poly[i]
+			var n := Vector2(-e.y, e.x)
+			var a0 := INF
+			var a1 := -INF
+			var b0 := INF
+			var b1 := -INF
+			for v: Vector2 in ca:
+				a0 = minf(a0, n.dot(v))
+				a1 = maxf(a1, n.dot(v))
+			for v: Vector2 in cb:
+				b0 = minf(b0, n.dot(v))
+				b1 = maxf(b1, n.dot(v))
+			if a1 <= b0 + 0.005 or b1 <= a0 + 0.005:
+				return false
+	return true
+
+
+func _on_alley_line(w: Vector3) -> bool:
+	var key := Vector2i(floori(w.x - quarter.x0), floori(w.z - quarter.z0))
+	if not _alley.has(key):
+		return false
+	var e: Array = _alley[key]
+	return absf(w[e[0]] - float(e[1])) < ALLEY_HALF
 
 
 func _on_road_line(w: Vector3) -> bool:

@@ -544,7 +544,14 @@ func _write(out: Dictionary) -> void:
 func _poses() -> void:
 	await process_frame
 	root.content_scale_size = Vector2i(480, 360)
+	var args := OS.get_cmdline_user_args()
 	var dir := "res://docs/qa/polish7/poses"
+	var models := ["townsman", "hero"]
+	# -- --poses --models soldier,old_man --dir res://docs/qa/polish9/poses (полировка демо 9: новые модели)
+	if args.find("--models") >= 0:
+		models = Array(args[args.find("--models") + 1].split(","))
+	if args.find("--dir") >= 0:
+		dir = args[args.find("--dir") + 1]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	var scene := Node3D.new()
 	root.add_child(scene)
@@ -574,7 +581,7 @@ func _poses() -> void:
 	var mi := MeshInstance3D.new()
 	scene.add_child(mi)
 	for pose: String in P.POSES:
-		for model: String in ["townsman", "hero"]:
+		for model: String in models:
 			var pm := CorpsePlacer.pose_mesh(model, pose)
 			mi.mesh = pm.mesh
 			mi.material_override = CharacterModel.material(model)

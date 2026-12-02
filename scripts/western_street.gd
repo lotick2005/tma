@@ -179,7 +179,10 @@ func _build_props() -> void:
 	# Предметы с физикой: место и высоту считает расстановщик, тела RigidBody3D появятся со стелсом
 	for e in D.PHYS_PROPS:
 		var off := Vector3(e[4] if e.size() > 4 else 0.0, 0.0, e[5] if e.size() > 5 else 0.0)
-		_placer.place(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]), {"phys": true})
+		var po: Dictionary = {"phys": true}
+		if e[e.size() - 1] is Dictionary:
+			po.merge(e[e.size() - 1])
+		_placer.place(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]), po)
 	_phys_spawns = _placer.phys_spawns
 	# Записки: на полу или поверх того, что лежит (подстилка в подвале)
 	for e in D.NOTES:
@@ -280,13 +283,21 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 		var k: Array = Corpses.KINDS[f.kind]
 		var pose: String = FALL_POSES.get(k[1], "prone")
 		var back: bool = pose == "supine"
-		_corpses.place_body("f:%d" % fi, {"model": k[0], "pose": pose, "at": f.at, "head": float(f.yaw) + (PI if back else 0.0),
+		# Тело — той же модели, что человек толпы (полировка демо 9: торговец, старик, пожилая женщина)
+		var who: String = CutsceneActor.model_for_variant(int(D.INTRO.crowd[f.index][4]))
+		_corpses.place_body("f:%d" % fi, {"model": who, "pose": pose, "at": f.at, "head": float(f.yaw) + (PI if back else 0.0),
 			"fixed": true, "story": {"pool": "body"}, "label": "затоптан на площади (%s)" % f.anim})
 		fi += 1
 	# То, что опрокинули: лоток на боку, кувшин вдребезги
 	for e in D.INTRO.day_props:
 		var yaw := deg_to_rad(e[4])
-		_placer.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw, {"force": true})
+		if String(e[5]).begins_with("set:"):
+			# Опрокинутый лоток и рассыпанный товар (полировка демо 9: набор fallen_goods) — там, где стоял
+			# Восьмое поле — на сколько градусов развернуть упавший (лоток у стены падает вперёд, от стены)
+			var fy := yaw + (deg_to_rad(float(e[7])) if e.size() > 7 else 0.0)
+			_placer.place_set(String(e[5]).trim_prefix("set:"), map_point(Vector2(e[2], e[3])), fy)
+		else:
+			_placer.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw, {"force": true})
 	# Истории тел (лужи, брызги, предметы рядом) — по итоговой позе, после всего остального
 	_corpses.place_stories()
 	_after_b.local = false
@@ -341,20 +352,12 @@ func _trail_props() -> Array:
 ## Подвал, куда сложили мёртвых (DEAD_CELLAR): тела свалены грудой — кладутся по очереди снизу вверх, каждое на пол
 ## или на нижние (CorpsePlacer, heap), поза — из DEATHS.heap, у соседних разная.
 func _build_dead_cellar() -> void:
+	# Полировка демо 9: груда — одна модель prop_corpse_pile (тела в пеленах), ставит расстановщик к восточной стене
 	var heap: Dictionary = D.DEAD_CELLAR.heap
 	var center: Vector2 = heap.center
 	var floor_y: float = _quarter.ground[floori(center.y)] - D.QUARTER.basement_depth
-	var i := 0
-	var heap_poses: Array = P.DEATHS.heap
-	for e: Array in heap.bodies:
-		# Поза — по очереди из DEATHS.heap (у соседних разная); падают по одному в этом порядке (запекание)
-		var spec := {"model": e[0], "pose": heap_poses[(i * 5) % heap_poses.size()], "heap": true, "fixed": true, "indoor": true,
-			"at": Vector3(_quarter.x0 + center.x + float(e[2]), floor_y, _quarter.z0 + center.y + float(e[3])),
-			"head": deg_to_rad(float(e[4])), "label": "в груде %d" % (i + 1)}
-		if e[1] != null:
-			spec.dye = e[1]
-		_corpses.place_body("h:%d" % i, spec)
-		i += 1
+	var at := Vector3(_quarter.x0 + center.x, floor_y, _quarter.z0 + center.y)
+	_placer.place("corpse_pile", at, deg_to_rad(float(heap.yaw)), {"indoor": true, "tag": "груда в подвале"})
 
 
 ## В подвале с мёртвыми и на лестнице к нему — тёмный гул поверх фона тьмы (плавно).

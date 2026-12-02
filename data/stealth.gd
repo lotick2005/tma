@@ -62,6 +62,11 @@ const KINDS := {
 		"max_radius": 8.0, "break_speed": 2.4, "break_radius": 16.0, "shards": [3, 4], "pick": 0, "bump": 1.7},
 	"stool": {"mesh": "stool", "mass": 2.5, "material": "wood", "shape": "box", "size": [0.31, 0.46, 0.3],
 		"max_radius": 6.0, "break_speed": 0.0, "pick": 0},
+	# Ящик с плодами и клетка с голубями на краю прилавка (полировка демо 9): задел — упали, глухой деревянный стук
+	"fruit_crate": {"mesh": "fruit_crate", "mass": 5.0, "material": "wood", "shape": "box", "size": [0.6, 0.28, 0.54],
+		"max_radius": 7.0, "break_speed": 0.0, "pick": 0},
+	"dove_cage": {"mesh": "dove_cage", "mass": 2.0, "material": "wood", "shape": "box", "size": [0.58, 0.39, 0.35],
+		"max_radius": 6.0, "break_speed": 0.0, "pick": 0},
 	"sack": {"mesh": "sack", "mass": 18.0, "material": "cloth", "shape": "box", "size": [0.4, 0.58, 0.32],
 		"max_radius": 4.0, "break_speed": 0.0, "pick": 0, "bump": 0.45},
 }
