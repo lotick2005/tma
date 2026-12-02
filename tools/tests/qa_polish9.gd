@@ -106,7 +106,7 @@ func _market() -> void:
 	for e: Array in placer.placed:
 		var xf: Transform3D = e[1]
 		var r := xf.origin.z - _q.z0
-		if e[0] in ["stall", "market_stall_fallen", "lamb_pen", "table"] and r > 126.0 and r < 151.0:
+		if e[0] in ["stall", "market_stall_fallen", "market_stall_fallen_fwd", "lamb_pen", "table"] and r > 126.0 and r < 151.0:
 			# Спереди лотка (−Z лотка), со стороны прохода
 			var front := xf.basis.orthonormalized() * Vector3(0.0, 0.0, -1.0)
 			var eye := xf.origin + front * 2.3 + xf.basis.orthonormalized().x * 0.6 + Vector3.UP * 1.6
@@ -119,7 +119,7 @@ func _plaza() -> void:
 	await _qa.shot_from(_lvl.map_point(Vector2(-20.0, -34.0)) + Vector3.UP * 1.6, c + Vector3.UP * 0.5, "Площадь: от места пробуждения", true)
 	for e: Array in placer.placed:
 		var xf: Transform3D = e[1]
-		if e[0] in ["market_stall_fallen", "dove_cage_crushed"] and xf.origin.z - _q.z0 > 187.0:
+		if e[0] in ["market_stall_fallen", "market_stall_fallen_fwd", "dove_cage_crushed"] and xf.origin.z - _q.z0 > 187.0:
 			await _qa.shot_at(xf.origin, 2.6, "Площадь после пробуждения: %s у %s" % [e[0], placer._where(xf.origin)])
 
 

@@ -638,6 +638,11 @@ static func _make_market_stall_fallen() -> Mesh:
 	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(84.0)), Vector3.ZERO))
 
 
+## Лоток рухнул вперёд (навес — к −Z, в проход): второй вариант, чтобы опрокинутые не были одинаковыми.
+static func _make_market_stall_fallen_fwd() -> Mesh:
+	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-84.0)), Vector3.ZERO))
+
+
 ## Ящик с плодами на боку: плоды высыпались (их кладёт набор fallen_goods).
 static func _make_fruit_crate_spilled() -> Mesh:
 	return _model("prop_fruit_crate", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(96.0)), Vector3.ZERO))

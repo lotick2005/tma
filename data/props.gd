@@ -83,7 +83,9 @@ const PROPS := {
 	"fruit_crate_spilled": {"collide": Vector3.ZERO, "model": "prop_fruit_crate", "settle": true, "low": true},
 	"dove_cage_open": {"collide": Vector3.ZERO, "model": "prop_dove_cage", "settle": true, "low": true},
 	"dove_cage_crushed": {"collide": Vector3.ZERO, "model": "prop_dove_cage", "low": true},
-	"market_stall_fallen": {"collide": Vector3(2.3, 1.1, 1.5), "collide_at": Vector3(0.0, 0.0, 0.8), "model": "prop_market_stall",
+	"market_stall_fallen_fwd": {"collide": Vector3(2.4, 1.14, 1.63), "collide_at": Vector3(0.0, 0.0, -0.8), "model": "prop_market_stall",
+		"settle": true, "stable": true},
+	"market_stall_fallen": {"collide": Vector3(2.4, 1.14, 1.63), "collide_at": Vector3(0.0, 0.0, 0.8), "model": "prop_market_stall",
 		"settle": true, "stable": true},
 	# Сорванные полотнища на земле (по поверхности — drape)
 	"stall_cloth_red_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
@@ -323,6 +325,10 @@ const SETS := {
 	# После паники: лоток опрокинут назад, ящик на боку, плоды раскатились (мелочь без коллизии)
 	"fallen_goods": [["market_stall_fallen", 0.0, 0.0, 0.0, {"force": true}], ["fruit_crate_spilled", 0.5, -0.95, 20.0], ["fruit", 0.2, -1.55, 0.0],
 		["fruit", 0.95, -1.75, 0.0], ["fruit", -0.45, -1.45, 0.0]],
+	# Второй вариант (чтобы опрокинутые не были одинаковыми): лоток рухнул вперёд, на свой товар; корзина раздавлена,
+	# ящик выкатился вбок, плоды — в другую сторону
+	"fallen_goods_b": [["market_stall_fallen_fwd", 0.0, 0.0, 0.0, {"force": true}], ["fruit_crate_spilled", -1.65, 0.2, 200.0],
+		["fruit", -1.4, -0.9, 0.0], ["fruit", -1.9, -0.5, 0.0], ["fruit", 1.5, 0.4, 0.0], ["basket_crushed", 1.6, -0.3, 30.0]],
 	# Товар у лотка: мешки с зерном, корзина с плодами, кувшин
 	"market_goods": [["sack", 0.0, 0.0, null], ["sack", 0.5, 0.15, null], ["basket_figs", -0.6, 0.1, 0.0], ["jug_large", 0.25, 0.7, null]],
 	"market_goods_small": [["sack", 0.0, 0.0, null], ["basket_pomegranates", 0.6, 0.0, 0.0], ["jug_small", -0.45, 0.2, null]],
