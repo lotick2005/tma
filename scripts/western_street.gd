@@ -272,6 +272,10 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 			_place_corpse(i)
 	for e in D.PLAZA_AFTERMATH:
 		_placer.place(e[0], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
+	# Дневной рынок у краёв площади после паники (полировка демо 10): брошенное там, где стояли ряды
+	for e: Array in D.INTRO.day_market:
+		if String(e[4]) != "":
+			_placer.place_set(e[4], map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]))
 	# На местах людей толпы — брошенное и растоптанное (сами люди убежали или их унесли)
 	for e in D.INTRO.crowd:
 		if e[5] != "":

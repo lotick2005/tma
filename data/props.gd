@@ -8,7 +8,8 @@ extends RefCounted
 ## «лицо» — к −Z). Без "model" меш строит PropLibrary._make_<вид>() кодом (процедурный).
 ##
 ## Поля (все необязательны):
-##   model    — models/<model>.glb (Meshy, CREDITS.md «Предметы»); свой материал, не атлас;
+##   model    — models/<model>.glb (Meshy, CREDITS.md «Предметы»); свой материал, не атлас; model_scale — модель крупнее
+##              или мельче во столько раз (печь), model_yaw — развернуть модель на столько градусов («лицо» — к −Z);
 ##   phys     — может быть предметом с физикой (§8, data/stealth.gd KINDS): в данных уровня такие ставятся
 ##              в PHYS_PROPS и становятся RigidBody3D; в обстановке комнат — статичные;
 ##   on       — на что можно ставить: floor (по умолчанию), wall (вешается или прислоняется к стене: задняя сторона
@@ -91,9 +92,29 @@ const PROPS := {
 	"stall_cloth_red_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
 	"stall_cloth_ochre_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
 	"stall_cloth_white_torn": {"collide": Vector3.ZERO, "low": true, "drape": true},
+	# Полировка демо 10 — модели Meshy (CREDITS.md «Предметы»), ряды по товару — наборы SETS (wine_row, grain_row, cloth_stall,
+	# bread_row …). Стойка с пятью амфорами (вино, масло), три открытых мешка (пшеница, чечевица, нут), свёрнутые ковры
+	# на помосте, низкий стол с лепёшками и маслинами
+	"amphora_rack": {"collide": Vector3(1.5, 0.95, 0.58), "model": "prop_amphora_rack", "mm": true, "scale": 0.1, "stable": true},
+	"grain_sacks": {"collide": Vector3(1.25, 0.6, 1.1), "model": "prop_grain_sacks", "mm": true, "scale": 0.04, "stable": true},
+	"rug_stack": {"collide": Vector3(1.5, 0.8, 1.0), "model": "prop_rug_stack", "mm": true, "scale": 0.1, "stable": true},
+	"bread_table": {"collide": Vector3(1.1, 0.6, 0.82), "model": "prop_bread_table", "mm": true, "scale": 0.1, "stable": true},
+	# Во тьме — брошено в панике: стойка амфор на боку (рядом черепки и пятно вина), мешок повален, ковёр раскатан по
+	# плитам (ткань — drape; свёрнутый конец жёсткий), хлеб на земле
+	"amphora_rack_fallen": {"collide": Vector3(1.5, 0.6, 0.95), "collide_at": Vector3(0.0, 0.0, 0.49), "model": "prop_amphora_rack",
+		"settle": true, "scale": 0.08, "stable": true},
+	"sack_fallen": {"collide": Vector3(0.58, 0.42, 0.34), "collide_at": Vector3(0.25, 0.0, -0.03), "model": "prop_sack", "settle": true,
+		"scale": 0.06, "stable": true},
+	"wine_pool": {"collide": Vector3.ZERO, "mat": "wine", "flat": true},
+	"rug_unrolled_red": {"collide": Vector3.ZERO, "low": true, "drape": {"rigid": 0.03}},
+	"rug_unrolled_blue": {"collide": Vector3.ZERO, "low": true, "drape": {"rigid": 0.03}},
+	"bread_ground": {"collide": Vector3.ZERO, "mm": true, "low": true},
+	# Деревянный совок для зерна
+	"scoop": {"collide": Vector3.ZERO, "low": true, "on": ["floor", "table"]},
 	"scales": {"collide": Vector3.ZERO, "on": ["table"]},
 	"weights": {"collide": Vector3.ZERO, "on": ["table"]},
-	"crate": {"collide": Vector3(0.6, 0.5, 0.5)},
+	# Простой ящик: ставится и стопкой (ящик на ящик, корзина или ящик с плодами сверху — on: stack)
+	"crate": {"collide": Vector3(0.6, 0.5, 0.5), "on": ["floor", "stack"], "surface": "stack", "top": 0.5, "stable": true},
 	"fruit": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	"basket_pomegranates": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
 	"basket_figs": {"collide": Vector3.ZERO, "contents": true, "also": [["basket", Vector3.ZERO, 0.0]]},
@@ -117,8 +138,11 @@ const PROPS := {
 	"bitter_herbs": {"collide": Vector3.ZERO, "on": ["table"]},
 	"lamb_bones": {"collide": Vector3.ZERO, "on": ["table"]},
 	# Мастерская гончара
-	"kiln": {"collide": Vector3(1.7, 1.7, 1.7), "glow": [[Vector3(0.0, 0.35, -0.86), 0.16, 1.1], [Vector3(0.0, 0.4, -0.95), 0.4, 0.35]],
-		"smoke": [[Vector3(0.0, 1.9, 0.0), 0.7]]},
+	# Печь для обжига — модель prop_kiln (полировка демо 10): купол ~1 м, увеличен до ~1,4 м (model_scale); топка у модели
+	# смотрит в +Z — развёрнута к −Z (model_yaw). В топке — угли (glow), из отверстия сверху — дым
+	"kiln": {"collide": Vector3(2.1, 1.3, 1.9), "model": "prop_kiln", "model_scale": 1.45, "model_yaw": 180.0, "stable": true,
+		"glow": [[Vector3(0.0, 0.3, -0.92), 0.17, 1.1], [Vector3(0.0, 0.34, -1.0), 0.42, 0.35]],
+		"smoke": [[Vector3(0.0, 1.6, 0.0), 0.6]]},
 	"potters_wheel": {"collide": Vector3(0.75, 0.8, 1.25), "collide_at": Vector3(0.0, 0.0, 0.25), "also": [["water_bowl", Vector3(0.55, 0.0, -0.25), 0.0], ["clay_lump", Vector3(-0.55, 0.0, -0.2), 0.6]]},
 	"water_bowl": {"collide": Vector3.ZERO, "low": true},
 	"clay_lump": {"collide": Vector3.ZERO, "low": true},
@@ -297,7 +321,7 @@ const SETS := {
 	# Баррикада полукругом перед воротами (точка — середина створок у стены): перевёрнутые столы, сундуки, мешки — посередине
 	# прорвана; щиты: один прислонён к западному сундуку, три лежат плашмя (полировка демо 9: щит сам не стоит —
 	# «стена щитов» стоймя убрана), сломанные копья, шлемы, плащ — у её южного края
-	"gate_barricade": [["trunk", -5.31, 1.42, -75.0], ["table_overturned", -4.21, 3.54, -50.0], ["sack", -2.75, 4.76, null], ["sack", -2.06, 5.1, null], ["sack", 2.32, 4.98, null], ["table_overturned", 4.21, 3.54, 50.0], ["trunk", 5.31, 1.42, 75.0],
+	"gate_barricade": [["trunk", -5.31, 1.42, -75.0], ["table_overturned", -4.21, 3.54, -50.0], ["sack", -2.75, 4.76, 20.0], ["sack", -2.06, 5.1, 70.0], ["sack", 2.32, 4.98, null], ["table_overturned", 4.21, 3.54, 50.0], ["trunk", 5.31, 1.42, 75.0],
 		["shield_leaning", -4.5, 1.6, null, {"on": "prop"}], ["shield", -3.2, 6.7, 15.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
 		["spear_broken", -1.6, 6.2, 30.0], ["spear_broken", 3.6, 6.6, 110.0], ["helmet", -1.2, 7.4, 40.0], ["helmet", 4.4, 5.6, 200.0],
 		["cloak", 2.5, 6.9, 20.0]],
@@ -329,6 +353,62 @@ const SETS := {
 	# ящик выкатился вбок, плоды — в другую сторону
 	"fallen_goods_b": [["market_stall_fallen_fwd", 0.0, 0.0, 0.0, {"force": true}], ["fruit_crate_spilled", -1.65, 0.2, 200.0],
 		["fruit", -1.4, -0.9, 0.0], ["fruit", -1.9, -0.5, 0.0], ["fruit", 1.5, 0.4, 0.0], ["basket_crushed", 1.6, -0.3, 30.0]],
+	# ─── Рынок плотнее (полировка демо 10): ряды по товару. Точка — середина ряда у стены или опоры («вперёд», −Z, —
+	# к проходу), ряд тянется вдоль оси x набора. Всё, что ниже, — не глубже ~1,3 м (между опорами ряды по 1,1–1,4 м)
+	# Ящики стопками: два ящика друг на друге, рядом ящик с плодами на ящике
+	"crate_stacks": [["crate", -0.34, 0.0, 0.0], ["crate", -0.34, 0.0, 4.0, {"on": "stack"}], ["crate", -0.34, 0.0, -2.0, {"on": "stack"}],
+		["crate", 0.34, 0.02, -3.0], ["fruit_crate", 0.34, 0.02, 0.0, {"on": "stack"}]],
+	# Товар у ног перед лотком (полоса ~0,45 м между прилавком и проходом): корзины с плодами, кувшинчик
+	"front_goods": [["basket_figs", -0.7, 0.0, 0.0], ["jug_small", 0.05, 0.05, null], ["basket_pomegranates", 0.75, 0.0, 0.0]],
+	# Кучка товара между рядами: большой кувшин, мешок, корзина
+	"goods_cluster": [["jug_large", 0.0, 0.0, null], ["basket", 0.55, 0.05, null], ["sack", -0.5, 0.0, null]],
+	# Клетки с голубями стопкой по три
+	"cage_stack": [["dove_cage", 0.0, 0.0, 0.0], ["dove_cage", 0.0, 0.0, 5.0, {"on": "stack"}], ["dove_cage", 0.0, 0.0, -4.0, {"on": "stack"}]],
+	# Узкий ряд у опоры (между опорой и проходом ~0,8 м, 5,4 м вдоль): ящики, клетки, корзины, мешки, кувшин — не глубже 0,55 м
+	"narrow_row": [["crate", -2.35, 0.0, 90.0], ["crate", -2.35, 0.0, 93.0, {"on": "stack"}], ["dove_cage", -1.6, 0.05, 0.0],
+		["dove_cage", -1.6, 0.05, 4.0, {"on": "stack"}], ["dove_cage", -1.6, 0.05, -3.0, {"on": "stack"}], ["basket_pomegranates", -0.85, 0.05, 0.0],
+		["sack", -0.25, 0.05, 0.0], ["sack", 0.2, 0.08, 20.0], ["fruit_crate", 0.95, 0.02, 0.0], ["jug_large", 1.7, 0.05, null],
+		["basket_figs", 2.35, 0.05, 0.0]],
+	# Лотки между опорами (ряд 1,15–1,3 м): то же, но у концов только рядом, без вещей позади и впереди
+	"fruit_stall_b": [["stall", 0.0, 0.0, 0.0], ["fruit_crate", -0.75, 0.05, 0.0, {"on": "table"}], ["basket_pomegranates", -0.05, 0.1, 0.0, {"on": "table"}],
+		["fruit_crate", 1.6, 0.05, 90.0], ["basket_figs", -1.6, 0.1, 0.0], ["fruit", 0.6, -0.75, 0.0]],
+	"grain_stall_b": [["stall", 0.0, 0.0, 0.0], ["basket", 0.5, 0.05, 0.0, {"on": "table"}], ["scoop", -0.1, 0.0, 40.0, {"on": "table"}],
+		["jug_small", -0.45, 0.1, null, {"on": "table"}], ["sack", 1.55, 0.0, null], ["sack", -1.55, 0.05, null], ["grain_spill", 0.9, -0.85, 0.0]],
+	# Плоды россыпью у ног: ящики и корзины низким рядом (2,6 м)
+	"fruit_heap": [["fruit_crate", -0.95, 0.0, 0.0], ["basket_pomegranates", -0.25, 0.05, 0.0], ["basket_figs", 0.35, 0.0, 0.0],
+		["fruit_crate", 1.12, 0.02, 3.0], ["fruit", 0.05, -0.5, 0.0], ["fruit", -0.6, -0.45, 0.0]],
+	# Винно-масляный ряд: стойка амфор, большие кувшины по краям, кувшинчики впереди
+	"wine_row": [["amphora_rack", 0.0, 0.0, 0.0], ["jug_large", 1.15, 0.0, null], ["jug_large", -1.12, 0.02, null],
+		["jug_small", -1.2, -0.42, null], ["jug_small", 1.18, -0.45, null]],
+	# Лоток вина и масла: кувшинчики на прилавке, большие кувшины у концов
+	"wine_stall": [["stall", 0.0, 0.0, 0.0], ["jug_small", -0.6, 0.1, null, {"on": "table"}], ["jug_small", -0.2, 0.15, null, {"on": "table"}],
+		["jug_small", 0.55, 0.05, null, {"on": "table"}], ["jug_large", 1.55, 0.0, null], ["jug_large", -1.55, 0.05, null]],
+	# Брошено: стойка повалена назад (лежит за точкой, до 1 м к стене), две амфоры разбиты — черепки и пятно вина впереди
+	"wine_fallen": [["amphora_rack_fallen", 0.0, 0.0, 0.0], ["shards", 0.35, -0.45, 0.0], ["shards", -0.45, -0.6, 70.0],
+		["wine_pool", 0.1, -0.85, 8.0], ["jug_large", 1.2, 0.35, null]],
+	# То же, но стойка повалена вперёд (от стены — у стены площади), черепки и вино — перед ней
+	"wine_fallen_fwd": [["amphora_rack_fallen", 0.0, 0.0, 180.0], ["shards", 0.35, -1.3, 0.0], ["shards", -0.5, -1.2, 70.0],
+		["wine_pool", 0.1, -1.55, 8.0], ["jug_large", 1.25, 0.05, null], ["jug_small", -1.2, -0.3, null]],
+	# Клетки упали: одна раскрылась (пустая), другая раздавлена
+	"cages_fallen": [["dove_cage_open", 0.0, 0.0, 30.0], ["dove_cage_crushed", 0.65, -0.3, 80.0]],
+	# Зерновой ряд: три открытых мешка (пшеница, чечевица, нут), по бокам мешки и корзина, совок, просыпанное зерно
+	"grain_row": [["grain_sacks", 0.0, 0.0, 0.0], ["sack", 0.98, 0.15, null], ["sack", 0.95, -0.3, 40.0], ["basket", -1.0, 0.05, null],
+		["scoop", -0.95, -0.45, 30.0], ["grain_spill", 0.2, -0.85, 0.0]],
+	# Брошено: мешки повалены, зерно рассыпано по плитам
+	"grain_fallen": [["grain_sacks", 0.0, 0.0, 0.0], ["sack_fallen", 1.05, -0.1, 20.0], ["sack_fallen", -1.05, 0.0, 200.0],
+		["grain_spill", 1.3, -0.75, 0.0], ["grain_spill", 0.2, -1.0, 70.0], ["grain_spill", -1.0, -0.7, 140.0], ["scoop", 0.6, -1.1, 110.0]],
+	# То же у стены площади (перед нишей в стене — её не закрывать): мешки повалены по сторонам, зерно по плитам
+	"grain_fallen_wall": [["grain_spill", 0.0, -0.25, 0.0], ["sack_fallen", 1.6, -0.9, 20.0], ["sack_fallen", -1.6, -0.85, 200.0],
+		["grain_spill", 1.5, -1.4, 0.0], ["grain_spill", 0.3, -1.05, 70.0], ["grain_spill", -1.4, -1.3, 140.0], ["scoop", 0.5, -1.35, 110.0]],
+	# Тканевый ряд: две стопки ковров на помостах, один ковёр развёрнут перед ними — показать узор
+	"cloth_row": [["rug_stack", -0.85, 0.0, 0.0], ["rug_stack", 0.85, 0.05, 180.0], ["rug_unrolled_red", 0.0, -1.1, 92.0]],
+	# Брошено: одна стопка, остальные ковры раскатаны по плитам
+	"cloth_fallen": [["rug_stack", -0.85, 0.0, 0.0], ["rug_unrolled_blue", 0.75, -0.55, 80.0], ["rug_unrolled_red", -0.55, -1.15, 100.0]],
+	# Хлебный ряд: два низких стола с лепёшками и маслинами, мешок муки и корзина
+	"bread_row": [["bread_table", -0.65, 0.0, 0.0], ["bread_table", 0.65, 0.02, 180.0], ["sack", -1.55, 0.05, null], ["basket", 1.6, 0.05, null]],
+	# Брошено: один стол опрокинут, хлеб на земле, корзина растоптана
+	"bread_fallen": [["bread_table", 0.8, 0.0, 0.0], ["table_overturned", -0.9, 0.2, 8.0], ["bread_ground", -0.6, -0.75, 0.0],
+		["bread_ground", 0.35, -0.85, 130.0], ["bread_ground", -1.5, -0.35, 60.0], ["basket_crushed", 1.75, -0.2, 30.0]],
 	# Товар у лотка: мешки с зерном, корзина с плодами, кувшин
 	"market_goods": [["sack", 0.0, 0.0, null], ["sack", 0.5, 0.15, null], ["basket_figs", -0.6, 0.1, 0.0], ["jug_large", 0.25, 0.7, null]],
 	"market_goods_small": [["sack", 0.0, 0.0, null], ["basket_pomegranates", 0.6, 0.0, 0.0], ["jug_small", -0.45, 0.2, null]],

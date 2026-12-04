@@ -42,6 +42,8 @@ var _ring: AudioStreamPlayer
 var _debug_keys := false
 ## Дневные предметы, которые опрокидывают в панике: имя → {pivot: Node3D, body: StaticBody3D, kind}.
 var _day_props := {}
+## Дневной рынок у краёв площади (INTRO.day_market): узел со всеми его предметами.
+var _day_market: Node3D
 var _tweens: Array[Tween] = []
 ## Куда герой смотрит лёжа (по горизонтали) — туда же встаёт дублёр.
 var _fall_dir := Vector3.FORWARD
@@ -100,6 +102,15 @@ func setup(level: Node3D, data: Dictionary, player: Player) -> void:
 
 	for e: Array in data.day_props:
 		_add_day_prop(e)
+	# Дневной рынок у краёв площади (полировка демо 10): наборы отдельными узлами — уходят после вступления; что на их
+	# месте после тьмы, уровень поставил заранее (WesternStreet._build_aftermath). Соседей не проверяем: на этих местах
+	# уже стоит спрятанное «после тьмы»
+	_day_market = Node3D.new()
+	_day_market.name = "DayMarket"
+	level.add_child(_day_market)
+	var placer: PropPlacer = level.get("_placer")
+	for e: Array in data.get("day_market", []):
+		placer.place_set(e[0], level.map_point(Vector2(e[1], e[2])), deg_to_rad(e[3]), {"node": _day_market, "solo": true, "tag": "вступление"})
 
 	# Невидимая стена поперёк главной дороги: пока день, в квартал не пройти
 	var a: Vector3 = level.cell_point(data.barrier_cols.x, data.barrier_row)
@@ -530,6 +541,9 @@ func aftermath() -> void:
 	for n: String in _day_props:
 		(_day_props[n].root as Node3D).queue_free()
 	_day_props.clear()
+	if _day_market and is_instance_valid(_day_market):
+		_day_market.queue_free()
+		_day_market = null
 	if _barrier and is_instance_valid(_barrier):
 		_barrier.queue_free()
 		_barrier = null
