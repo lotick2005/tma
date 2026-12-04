@@ -62,6 +62,11 @@ signal lean_shift
 @export var lean_time := 0.15
 @export var lean_wall_radius := 0.15
 
+@export_group("Режим бога (отладка)")
+## Полёт сквозь стены (клавиша 7): скорость — ходьба × god_speed, с Shift — × god_fast; вверх — Пробел, вниз — C.
+@export var god_speed := 4.0
+@export var god_fast := 10.0
+
 @export_group("Обзор")
 ## Радиан на пиксель экрана.
 @export var mouse_sensitivity := 0.0022
@@ -115,6 +120,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _debug_keys and event.is_action_pressed("debug_6"):
 		set_orbit(_orbit == null or not _orbit.current)
 		return
+	if _debug_keys and event.is_action_pressed("debug_7"):
+		set_god(not GameState.god_mode)
+		return
 	if _orbit and _orbit.current:
 		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			var o: Vector2 = event.screen_relative * mouse_sensitivity
@@ -135,13 +143,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-d.x)
 		var limit := deg_to_rad(pitch_limit_deg)
 		_head.rotation.x = clampf(_head.rotation.x - d.y, -limit, limit)
-	elif event.is_action_pressed("crouch") and crouch_toggle:
+	elif event.is_action_pressed("crouch") and crouch_toggle and not GameState.god_mode:
 		_set_crouched(not _crouched)
 	elif event.is_action_pressed("lamp_toggle") and GameState.has_lamp:
 		_arms.toggle_lamp()
 
 
 func _physics_process(delta: float) -> void:
+	if GameState.god_mode:
+		_fly(delta)
+		return
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
@@ -194,6 +205,46 @@ func _process(delta: float) -> void:
 		var dir := Basis.from_euler(Vector3(_orbit_angles.y, _orbit_angles.x, 0.0)) * Vector3.BACK
 		_orbit.global_position = center + dir * _orbit_dist
 		_orbit.look_at(center)
+
+
+## Режим бога (полировка демо 11, клавиша 7 и кнопка в панели 0): полёт сквозь стены, святые героя не слышат и не
+## видят (Saint._look, NoiseSystem), смерти нет (Awaken). Выключили — герой опускается на пол там, где стоит.
+func set_god(on: bool) -> void:
+	GameState.god_mode = on
+	_collision.disabled = on
+	velocity = Vector3.ZERO
+	if on:
+		_set_crouched(false)
+		# Кто уже гонится — теряет след
+		for s in get_tree().get_nodes_in_group("saints"):
+			if s.has_method("reset") and s.get("state") == Saint.State.CHASE:
+				s.reset()
+		return
+	# На пол под собой: первый пол ниже ног (до 60 м), а если под ногами пусто (над крышей, в стене) — выше
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.5, global_position + Vector3.DOWN * 60.0, 1)
+	q.exclude = [get_rid()]
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		q = PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 30.0, global_position + Vector3.DOWN * 60.0, 1)
+		q.exclude = [get_rid()]
+		hit = space.intersect_ray(q)
+	if not hit.is_empty():
+		global_position = (hit.position as Vector3) + Vector3.UP * 0.02
+	_body.snap()
+
+
+## Полёт режима бога: WASD — по взгляду (по горизонтали), Пробел — вверх, C — вниз; сквозь стены.
+func _fly(delta: float) -> void:
+	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var up := 0.0
+	if not locked:
+		up = (1.0 if Input.is_action_pressed("kneel") else 0.0) - (1.0 if Input.is_action_pressed("crouch") else 0.0)
+	var speed := walk_speed * (god_fast if Input.is_action_pressed("run") else god_speed)
+	var v := transform.basis * Vector3(input.x, 0.0, input.y) + Vector3.UP * up
+	global_position += v.normalized() * speed * delta if v.length_squared() > 0.01 else Vector3.ZERO
+	velocity = Vector3.ZERO
+	_body.set_motion(Vector3.ZERO, false, walk_speed, run_speed)
 
 
 ## Камера со стороны (клавиша 6): облёт героя мышью, WASD по-прежнему двигает героя относительно его взгляда.

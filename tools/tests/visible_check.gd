@@ -327,6 +327,42 @@ func check_cloth(it: Dictionary) -> String:
 	return "; ".join(out)
 
 
+## Полировка демо 11, п. 8: огонёк (Glows: огонь светильника, ниши, жаровни, печи) не внутри видимой модели
+## соседнего предмета. Свои предметы огня (flame, glow, fire в реестре) не в счёт. Внутри — если из точки по 5 и
+## больше из 6 направлений первый треугольник этого предмета повёрнут от неё (открытый верх ящика — тоже внутри).
+## Вернёт "" или что не так.
+func check_glow(p: Vector3) -> String:
+	for it: Dictionary in items:
+		var inf: Dictionary = P.PROPS.get(it.kind, {})
+		if inf.has("flame") or inf.has("glow") or inf.has("fire") or it.body:
+			continue
+		if not it.has("aabb"):
+			var f: PackedVector3Array = it.faces
+			var ab := AABB(f[0], Vector3.ZERO) if f.size() > 0 else AABB()
+			for v in f:
+				ab = ab.expand(v)
+			it.aabb = ab
+		if not (it.aabb as AABB).grow(0.005).has_point(p):
+			continue
+		var n_in := 0
+		for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+			var best := INF
+			var back := false
+			var f2: PackedVector3Array = it.faces
+			for i in range(0, f2.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(p, d, f2[i], f2[i + 1], f2[i + 2])
+				if hit != null:
+					var dist := p.distance_to(hit)
+					if dist < best:
+						best = dist
+						back = (f2[i + 2] - f2[i]).cross(f2[i + 1] - f2[i]).dot(d) > 0.0
+			if best < INF and back:
+				n_in += 1
+		if n_in >= 5:
+			return "огонёк внутри %s (у %s)" % [it.label, _p(it.xf.origin)]
+	return ""
+
+
 ## Насколько точка внутри замкнутого объёма (геометрия или предмет, кроме exclude): {depth, what}.
 func inside(v: Vector3, mask: int, exclude: RID) -> Dictionary:
 	var dirs := [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]

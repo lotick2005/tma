@@ -79,7 +79,7 @@ var _placer: PropPlacer
 var _corpses: CorpsePlacer
 ## Анимация падения затоптанного → поза тела (data/props.gd POSES).
 ## Концы fall_back и hit_fall вычеркнуты (вывернуты) — такие лежат навзничь (death01).
-const FALL_POSES := {"fall_flat": "prone", "fall_back": "supine", "hit_fall": "supine", "hit_collapse": "hit_collapse"}
+const FALL_POSES := {"fall_flat": "collapse", "fall_back": "supine", "hit_fall": "supine", "hit_collapse": "hit_collapse"}
 ## Головы тел по id (CORPSES, опция id).
 var _body_heads := {}
 ## Предметы с физикой и записки — места посчитаны расстановщиком при сборке: [вид, точка, поворот (, внутри)].
@@ -285,7 +285,7 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 	var fi := 0
 	for f: Dictionary in Intro.falls(D.INTRO, self):
 		var k: Array = Corpses.KINDS[f.kind]
-		var pose: String = FALL_POSES.get(k[1], "prone")
+		var pose: String = FALL_POSES.get(k[1], "collapse")
 		var back: bool = pose == "supine"
 		# Тело — той же модели, что человек толпы (полировка демо 9: торговец, старик, пожилая женщина)
 		var who: String = CutsceneActor.model_for_variant(int(D.INTRO.crowd[f.index][4]))
@@ -296,10 +296,8 @@ func _build_aftermath(props: QuarterProps, split: Dictionary) -> void:
 	for e in D.INTRO.day_props:
 		var yaw := deg_to_rad(e[4])
 		if String(e[5]).begins_with("set:"):
-			# Опрокинутый лоток и рассыпанный товар (полировка демо 9: набор fallen_goods) — там, где стоял
-			# Восьмое поле — на сколько градусов развернуть упавший (лоток у стены падает вперёд, от стены)
-			var fy := yaw + (deg_to_rad(float(e[7])) if e.size() > 7 else 0.0)
-			_placer.place_set(String(e[5]).trim_prefix("set:"), map_point(Vector2(e[2], e[3])), fy)
+			# Брошенный лоток и рассыпанный товар (полировка демо 11: лоток стоит, набор *_abandoned) — там, где стоял
+			_placer.place_set(String(e[5]).trim_prefix("set:"), map_point(Vector2(e[2], e[3])), yaw)
 		else:
 			_placer.place(e[5], map_point(Vector2(e[2], e[3])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 0.5), yaw, {"force": true})
 	# Истории тел (лужи, брызги, предметы рядом) — по итоговой позе, после всего остального
@@ -521,6 +519,9 @@ func _start_stealth() -> void:
 	add_child(_notes)
 	for e: Array in _note_spots:
 		_notes.spawn(e[0], e[1], e[2], e[3])
+	# Надписи на предметах (полировка демо 11: водоём, гиря менялы, доска у поста под аркой)
+	for e: Array in _placer.signs:
+		_notes.add_sign(e[0], e[1], e[2])
 	if _player.hands():
 		_player.hands().props = _phys
 		_player.hands().notes = _notes
@@ -534,9 +535,9 @@ func _start_stealth() -> void:
 		var sn := _spawn_saint(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]), pts, st)
 		if e[4] == "kneel":
 			sn.pray_anim = "pray_kneel"
-		elif e[4] == "watch":
+		elif e[4] in ["watch", "kneel_watch"]:
 			var w: Dictionary = D.WATCH_SAINT
-			sn.pray_anim = w.anim
+			sn.pray_anim = "pray_kneel" if e[4] == "kneel_watch" else w.anim
 			sn.hearing = w.hearing
 			sn.sight_close = w.sight_close
 			sn.lamp_sight = w.lamp_sight
@@ -616,7 +617,7 @@ func _set_checkpoint(id: String, at: Vector3, yaw: float, held_at_entry: Array =
 		return
 	if held_at_entry.is_empty():
 		var h := _player.hands()
-		held_at_entry = [h.held_kind if h else "", h.held_count if h else 0]
+		held_at_entry = [h.held_kind if h else "", h.held_count if h else 0, h.held_origins.duplicate() if h else []]
 	if _control_busy():
 		_pending_checkpoint = [id, at, yaw, held_at_entry]
 		return
@@ -633,25 +634,27 @@ func _control_busy() -> bool:
 	return Cutscenes.playing or Awaken.busy or _player.locked
 
 
-## Снимок мира на чекпойнте: все предметы с физикой (вид, положение) и что в левой руке.
+## Снимок мира на чекпойнте: все предметы с физикой (вид, положение). То, что было в руке, — на место, где его взяли
+## (полировка демо 11: после смерти рука всегда пустая, взятое лежит там, где лежало).
 func _take_snapshot(held: Array) -> void:
 	var items := []
 	if _phys:
 		for p in _phys.bodies:
 			if is_instance_valid(p):
 				items.append([p.kind, p.global_transform])
-	var count: int = held[1]
-	_snapshot = {"items": items, "held_kind": held[0] if count > 0 else "", "held_count": count}
+	if held.size() > 2:
+		for o: Array in held[2]:
+			items.append([o[0], o[1]])
+	_snapshot = {"items": items}
 
 
 ## Вернуть мир к снимку: предметы — по местам (подобранные и разбитые возвращаются, брошенные — туда, где лежали),
-## в руке — то, что было на чекпойнте.
+## рука — пустая.
 func _restore_snapshot() -> void:
-	var hands0 := _player.hands()
+	var hands := _player.hands()
+	if hands:
+		hands.drop_all()
 	if _snapshot.is_empty() or _phys == null:
-		# Снимка нет — рука пустая, как в начале уровня
-		if hands0:
-			hands0.set_held("", 0)
 		return
 	for p in _phys.bodies.duplicate():
 		if is_instance_valid(p):
@@ -661,9 +664,6 @@ func _restore_snapshot() -> void:
 		var p := _phys.spawn(it[0], (it[1] as Transform3D).origin, 0.0)
 		if p:
 			p.global_transform = it[1]
-	var hands := _player.hands()
-	if hands:
-		hands.set_held(_snapshot.held_kind, _snapshot.held_count)
 
 
 ## Короткая белая вспышка: «сохранено» (чекпойнт записан).

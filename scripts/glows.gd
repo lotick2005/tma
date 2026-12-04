@@ -3,7 +3,8 @@ extends RefCounted
 ## Огоньки уровня (shaders/glow.gdshader): пламя в нишах, жаровни, маяк. Тёплые точки видны сквозь
 ## туман и ведут игрока. Все огоньки одного вида — один меш, то есть один вызов отрисовки.
 ## Виды: NEAR — ближние (ниши, светильники: гаснут к ~45 м), FAR — дальние (жаровни, маяк: видны через весь уровень),
-## SMOKE — дым (печь гончара): клубы поднимаются и тают, подсвечены огнём снизу (shaders/smoke.gdshader).
+## Дым (печь гончара) — с полировки демо 11 частицами: add_smoke → CPUParticles3D (shaders/smoke_particles.gdshader),
+## медленный столб мягких тёмно-серых клубов, поднимается на 2–3 м, расширяется и тает; один вызов отрисовки на столб.
 ## Настоящий свет (OmniLight3D) огоньки не дают — только картинку; где нужен свет, его ставит уровень.
 
 enum Kind { NEAR, FAR, SMOKE }
@@ -33,12 +34,82 @@ func light_spots() -> Array:
 	return out
 
 
-## Столб дыма над точкой pos: несколько клубов радиуса radius с разной фазой подъёма.
-func add_smoke(pos: Vector3, radius: float, clouds: int = 10) -> void:
-	for i in clouds:
-		# Центры чуть разные — по ним шейдер даёт каждому клубу свою фазу
-		var p := pos + Vector3(0.013 * i, 0.0, -0.011 * i)
-		(_quads[Kind.SMOKE] as Array).append([p, radius, Color(0.32, 0.2, 0.16, 0.55)])
+## Столб дыма над точкой pos (radius — ширина устья, м): частицы создаются в commit().
+func add_smoke(pos: Vector3, radius: float, _clouds: int = 0) -> void:
+	_smokes.append([pos, radius])
+
+
+var _smokes: Array = []
+
+## Дым: частиц на столб, сколько живёт клуб (с), скорость подъёма (м/с) — за жизнь поднимается на ~2,6 м,
+## размер клуба в начале и в конце (м).
+const SMOKE_AMOUNT := 24
+const SMOKE_LIFE := 6.5
+const SMOKE_RISE := 0.4
+const SMOKE_SIZE := Vector2(0.5, 1.8)
+
+
+func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Smoke"
+	p.amount = SMOKE_AMOUNT
+	p.lifetime = SMOKE_LIFE
+	p.preprocess = SMOKE_LIFE
+	p.local_coords = false
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = radius * 0.35
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3(0.03, 0.0, 0.0)
+	p.initial_velocity_min = SMOKE_RISE * 0.8
+	p.initial_velocity_max = SMOKE_RISE * 1.15
+	p.damping_min = 0.02
+	p.damping_max = 0.05
+	p.angle_min = 0.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -8.0
+	p.angular_velocity_max = 8.0
+	p.scale_amount_min = SMOKE_SIZE.x
+	p.scale_amount_max = SMOKE_SIZE.x * 1.3
+	# Предел кривой — до точек (иначе значение 3,6 обрезается до 1 и клуб не растёт)
+	var sc := Curve.new()
+	sc.max_value = SMOKE_SIZE.y / SMOKE_SIZE.x
+	sc.add_point(Vector2(0.0, 1.0))
+	sc.add_point(Vector2(1.0, SMOKE_SIZE.y / SMOKE_SIZE.x))
+	p.scale_amount_curve = sc
+	# Внизу — тёплый отсвет огня, выше — тёмно-серый, появляется и тает плавно
+	var g := Gradient.new()
+	g.set_color(0, Color(0.36, 0.24, 0.17, 0.0))
+	g.set_color(1, Color(0.2, 0.2, 0.21, 0.0))
+	g.add_point(0.1, Color(0.36, 0.27, 0.21, 0.62))
+	g.add_point(0.5, Color(0.3, 0.3, 0.31, 0.48))
+	g.add_point(0.8, Color(0.26, 0.26, 0.27, 0.25))
+	p.color_ramp = g
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	p.mesh = quad
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/smoke_particles.gdshader")
+	mat.set_shader_parameter("puff_texture", _puff_texture())
+	p.material_override = mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = pos
+	p.visibility_aabb = AABB(Vector3(-2.0, -0.5, -2.0), Vector3(4.0, 4.5, 4.0))
+	return p
+
+
+## Мягкий клуб: круг с размытым краем и неровной плотностью, 32×32.
+static func _puff_texture() -> ImageTexture:
+	var n := 32
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var c := Vector2(x + 0.5, y + 0.5) / n * 2.0 - Vector2.ONE
+			var r := c.length()
+			var wob := 0.12 * sin(c.x * 7.0 + 1.3) * cos(c.y * 6.0 - 0.7)
+			var a := clampf(1.0 - (r + wob), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a))
+	return ImageTexture.create_from_image(img)
 
 
 ## Создать меши под узлом parent. Вызвать один раз в конце сборки.
@@ -49,6 +120,8 @@ func commit(parent: Node3D) -> void:
 		Kind.FAR: {"fade_start": 400.0, "fade_end": 500.0, "flicker": 0.22, "min_angle": 0.022},
 		Kind.SMOKE: {"rise": 9.0, "speed": 0.05},
 	}
+	for sm: Array in _smokes:
+		parent.add_child(_smoke_particles(sm[0], sm[1]))
 	for kind in _quads:
 		var list: Array = _quads[kind]
 		if list.is_empty():

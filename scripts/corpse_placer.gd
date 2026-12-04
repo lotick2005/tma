@@ -118,7 +118,7 @@ func place_body(id: String, spec: Dictionary) -> Dictionary:
 static func pose_of(spec: Dictionary) -> String:
 	if spec.has("pose") and P.POSES.has(spec.pose):
 		return spec.pose
-	var poses: Array = P.DEATHS.get(spec.get("death", "fled"), ["prone"])
+	var poses: Array = P.DEATHS.get(spec.get("death", "fled"), ["collapse"])
 	return poses[0]
 
 

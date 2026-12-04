@@ -71,7 +71,7 @@ func _ready() -> void:
 
 ## Святой схватил героя: тянется, валит, держит; герой отбивается руками перед лицом; потом — чернота и «очнулся».
 func caught_by_saint(saint: Saint, player: Player) -> void:
-	if busy:
+	if busy or GameState.god_mode:
 		return
 	busy = true
 	player.set_locked(true)

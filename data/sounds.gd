@@ -280,7 +280,8 @@ const SOUNDS := {
 	## слышно только вплотную (+2 дБ, unit 2) — теперь +10 дБ, unit 3: в 3 м ясно (≈ −27, щелчки до −13 дБFS),
 	## в 8–10 м тихо (≈ −37 / −23), дальше 24 м не слышно.
 	## Полировка демо 7: у каждой жаровни (реестр data/props.gd: fire), unit 4 — ясно слышно с 8–10 м.
-	"fire_crackle": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 10.0, "loop": true,
+	## Полировка демо 11: слишком громко у жаровен — −5 дБ (+10 → +5; замер — docs/audio_levels.md, «у слушателя»).
+	"fire_crackle": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 5.0, "loop": true,
 		"unit": 4.0, "range": 24.0},
 	## Тот же огонь за скалой в конце демо (≈15 м, DemoEnd прибавляет ROCK_DB): обычно ≈ −44, щелчки до −30 дБFS.
 	"fire_crackle_far": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true,

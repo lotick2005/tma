@@ -49,6 +49,25 @@ func _run() -> void:
 	# Второй проход (полировка демо 9, п. 3): через SETTLE_S с симуляции, как увидит игрок — все предметы с физикой
 	# разбужены (не заморожены), святые и герой не мешают
 	var bad: int = r.bad.size()
+	# Огоньки не внутри соседних моделей (полировка демо 11, п. 8): ядра огней (тёплые) обоих Glows уровня
+	var glow_bad := 0
+	var glow_n := 0
+	for gname in ["_glows", "_after_glows"]:
+		var g = lvl.get(gname)
+		if g == null or (day and gname == "_after_glows"):
+			continue
+		var quads: Dictionary = g.get("_quads")
+		for kind in quads:
+			for q: Array in quads[kind]:
+				if q.size() > 3 and not q[3]:
+					continue
+				glow_n += 1
+				var why: String = vc.check_glow(q[0])
+				if why != "":
+					glow_bad += 1
+					print("  НАРУШЕНИЕ (огонёк): у %s: %s" % [(lvl.get("_placer") as PropPlacer)._where(q[0]), why])
+	print("ОГОНЬКИ: проверено %d, внутри чужих моделей %d" % [glow_n, glow_bad])
+	bad += glow_bad
 	if not day:
 		var r2 := await _second_pass(lvl, entries, vc)
 		print("ВТОРОЙ ПРОХОД (через %.0f с физики): проверено %d, нарушений %d" % [SETTLE_S, r2.n, r2.bad.size()])

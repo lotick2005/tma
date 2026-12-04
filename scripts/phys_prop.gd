@@ -43,6 +43,11 @@ func setup(kind_name: String) -> void:
 	continuous_cd = kind == "shard_piece" or kind == "stone_throw"
 	linear_damp = 0.1
 	angular_damp = 0.6
+	# Полировка демо 11: «только стоя» (реестр data/props.gd upright_only — ящик с плодами, клетка) — не опрокидывается:
+	# задели — сдвинется и повернётся, но не ляжет на бок
+	if PropLibrary.info(info.mesh).get("upright_only", false):
+		axis_lock_angular_x = true
+		axis_lock_angular_z = true
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.7
 	pm.bounce = 0.05 if info.material == "clay" else 0.15
