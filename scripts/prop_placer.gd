@@ -135,7 +135,7 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 		"wall":
 			res = _on_wall(kind, approx, yaw, ab, opts)
 		"stack":
-			res = _on_stack(kind, approx, yaw, ab)
+			res = _on_stack(kind, approx, yaw, ab, opts.get("solo", false))
 		"table", "shelf", "niche":
 			_surface_full = false
 			res = _on_surface(kind, approx, yaw, ab, on, opts)
@@ -169,7 +169,7 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 	stats.placed += 1
 	if inf.has("surface"):
 		var top_y: float = xf.origin.y + float(inf.get("top", ab.end.y))
-		_surfaces.append({"type": inf.surface, "xf": xf, "ab": ab, "top": top_y, "id": placed.size() - 1})
+		_surfaces.append({"type": inf.surface, "xf": xf, "ab": ab, "top": top_y, "id": placed.size() - 1, "solo": opts.get("solo", false)})
 	if phys:
 		phys_spawns.append([kind, xf.origin, yaw])
 	elif opts.has("node"):
@@ -177,7 +177,8 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 		# вступления (их опрокидывают), камень, который роняет святой, камень под светильником
 		var mi := MeshInstance3D.new()
 		mi.name = "Prop_" + kind
-		mi.mesh = PropLibrary.mesh(kind)
+		# Ткань — по полу; solo (днём вместо того, что здесь после тьмы) — не по чужим предметам
+		mi.mesh = drape(kind, xf, opts.get("solo", false)) if inf.has("drape") else PropLibrary.mesh(kind)
 		mi.material_override = PropLibrary.material_for(kind)
 		mi.set_meta("placed_by", "prop_placer")
 		mi.set_meta("kind", kind)
@@ -404,9 +405,11 @@ func _blocked(kind: String, origin: Vector3, yaw: float, ab: AABB, opts: Diction
 			continue
 		if _obb_overlap(origin, yaw, ab, oxf.origin, oxf.basis.orthonormalized().get_euler().y, oab):
 			return "пересекается с «%s»" % e[0]
+	# solo (днём вместо того, что лежит здесь после тьмы) — коробки чужой мебели не стены: соседей solo не видит
+	var walls_only: bool = opts.get("solo", false)
 	for w: Vector3 in pts:
 		for h: float in heights:
-			if world.inside(Vector3(w.x, y0 + h, w.z), 0.01):
+			if world.inside(Vector3(w.x, y0 + h, w.z), 0.01, walls_only):
 				return "упирается в стену"
 	return ""
 
@@ -546,11 +549,12 @@ func _on_prop(kind: String, approx: Vector3, ab: AABB, opts: Dictionary) -> Vari
 
 ## Стопкой (полировка демо 9: ящики, клетки): ровно на такой же предмет под точкой (ближе 0,6 м), тот же поворот
 ## (или развёрнут на 180°), низ — на верх нижнего по его мешу: углы рамы совпадают — опора в 4 точках.
-func _on_stack(kind: String, approx: Vector3, yaw: float, ab: AABB) -> Variant:
+## solo — только на то, что тоже поставлено solo (днём на месте того, что лежит здесь после тьмы: не на скрытое).
+func _on_stack(kind: String, approx: Vector3, yaw: float, ab: AABB, solo := false) -> Variant:
 	var best: Dictionary = {}
 	var best_d := 0.6
 	for s: Dictionary in _surfaces:
-		if s.type != "stack":
+		if s.type != "stack" or s.get("solo", false) != solo:
 			continue
 		var d := Vector2((s.xf as Transform3D).origin.x - approx.x, (s.xf as Transform3D).origin.z - approx.z).length()
 		# Самый верхний в стопке
@@ -734,7 +738,8 @@ const DRAPE_HANG := 4.0
 ## Меш ткани kind в точке xf, каждая вершина которого лежит на видимой поверхности: пол, ступени (видимые
 ## заслонители уровня, без коробок мебели) и меши поставленных раньше предметов под тканью. Вершины выше
 ## drape.rigid (м, в осях меша: ком пелен, полоса, висящая с гвоздя) — жёсткие: держат свою высоту над поверхностью.
-func drape(kind: String, xf: Transform3D) -> ArrayMesh:
+## alone — только по полу и стенам уровня, без предметов под тканью.
+func drape(kind: String, xf: Transform3D, alone := false) -> ArrayMesh:
 	var src: Mesh = PropLibrary.mesh(kind)
 	var inf := PropLibrary.info(kind)
 	var d: Variant = inf.get("drape")
@@ -745,7 +750,7 @@ func drape(kind: String, xf: Transform3D) -> ArrayMesh:
 	# Что лежит под тканью: треугольники поставленных раньше предметов, чьи габариты задевают её габарит
 	var wab := xf * src.get_aabb()
 	var under := PackedVector3Array()
-	for e: Array in placed:
+	for e: Array in ([] if alone else placed):
 		if e[4] not in ["floor", "table", "roof"] or PropLibrary.info(e[0]).get("flat", false) or PropLibrary.info(e[0]).has("drape"):
 			continue
 		var oxf: Transform3D = e[1]

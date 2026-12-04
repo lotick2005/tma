@@ -41,6 +41,8 @@ static func material_for(kind: String) -> ShaderMaterial:
 			return trail_material()
 		"blood":
 			return blood_material()
+		"wine":
+			return wine_material()
 		"dust":
 			return dust_material()
 		"cloak":
@@ -73,7 +75,9 @@ static func mesh(kind: String) -> Mesh:
 		else:
 			var inf := info(kind)
 			assert(inf.has("model"), "PropLibrary: нет меша для «%s»" % kind)
-			m = _model(inf.model)
+			# model_scale, model_yaw (реестр): модель крупнее и развёрнута (печь гончара — топкой к −Z)
+			var mb := Basis(Vector3.UP, deg_to_rad(float(inf.get("model_yaw", 0.0)))).scaled(Vector3.ONE * float(inf.get("model_scale", 1.0)))
+			m = _model(inf.model, Transform3D(mb, Vector3.ZERO))
 		if rests(kind):
 			m = MeshRest.rest(m, info(kind).has("model"), info(kind).get("settle", false))
 		elif info(kind).get("lean", false):
@@ -648,6 +652,52 @@ static func _make_fruit_crate_spilled() -> Mesh:
 	return _model("prop_fruit_crate", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(96.0)), Vector3.ZERO))
 
 
+## Стойка амфор повалена назад (полировка демо 10): лежит на задней стороне, горлышки — к +Z. Черепки разбитых и пятно
+## вина кладёт набор (wine_fallen).
+## Стойка амфор стоит на четырёх ногах: в модели две ноги по диагонали на 8 см выше пола (стойка качалась бы на
+## двух) — низ модели (до 0,3 м) опускается к полу: поправка по нижним точкам четвертей с весом по расстоянию.
+static func _make_amphora_rack() -> Mesh:
+	var src := _model("prop_amphora_rack")
+	var ab := src.get_aabb()
+	# Самая низкая вершина в каждой четверти (−x−z, +x−z, −x+z, +x+z)
+	var lows := [INF, INF, INF, INF]
+	var at := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	for si in src.get_surface_count():
+		for v: Vector3 in src.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			var q := (1 if v.x > ab.get_center().x else 0) + (2 if v.z > ab.get_center().z else 0)
+			if v.y < lows[q]:
+				lows[q] = v.y
+				at[q] = v
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var arr := src.surface_get_arrays(si)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var v := vs[i]
+			# Поправка — по нижним точкам (ногам) с весом по расстоянию: у самой ноги — ровно её высота
+			var d := 0.0
+			var ws := 0.0
+			for q in 4:
+				var k: float = 1.0 / (Vector2(v.x - at[q].x, v.z - at[q].z).length_squared() + 0.0001)
+				d += k * lows[q]
+				ws += k
+			d /= ws
+			vs[i] = Vector3(v.x, v.y - d * clampf(1.0 - (v.y - d - ab.position.y) / 0.3, 0.0, 1.0), v.z)
+		arr[Mesh.ARRAY_VERTEX] = vs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(si, src.surface_get_material(si))
+	return out
+
+
+static func _make_amphora_rack_fallen() -> Mesh:
+	return _model("prop_amphora_rack", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(86.0)), Vector3.ZERO))
+
+
+## Мешок повален на бок, горловиной в сторону (зерно высыпалось — grain_spill рядом).
+static func _make_sack_fallen() -> Mesh:
+	return _model("prop_sack", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(84.0)), Vector3.ZERO))
+
+
 ## Раздавленная клетка: сплющена втрое и перекошена.
 static func _make_dove_cage_crushed() -> Mesh:
 	var sq := Basis(Vector3.UP, 0.3) * Basis.from_scale(Vector3(1.12, 0.32, 1.05)) * Basis(Vector3.FORWARD, 0.12)
@@ -757,6 +807,8 @@ static func _make_crate() -> Mesh:
 	b.box(Vector3(0, 0.25, 0), Vector3(0.6, 0.5, 0.5), Tile.WOOD)
 	b.box(Vector3(0, 0.25, 0.255), Vector3(0.62, 0.06, 0.02), Tile.WOOD_DARK)
 	b.box(Vector3(0, 0.25, -0.255), Vector3(0.62, 0.06, 0.02), Tile.WOOD_DARK)
+	# Крышка чуть шире ящика: верхний в стопке стоит на ней и по краям (ребро в ребро)
+	b.box(Vector3(0, 0.49, 0), Vector3(0.62, 0.02, 0.52), Tile.WOOD_DARK)
 	return b.commit()
 
 
@@ -770,6 +822,66 @@ static func _make_bread() -> Mesh:
 	var b := PB.new()
 	b.lathe([Vector2(0, 0), Vector2(0.1, 0), Vector2(0.11, 0.02), Vector2(0.08, 0.04), Vector2(0, 0.045)], 7, Tile.FOOD)
 	return b.commit()
+
+
+## Хлеб на земле (полировка демо 10): три лепёшки вразброс, одна на боку — упали с опрокинутого стола.
+static func _make_bread_ground() -> Mesh:
+	var b := PB.new()
+	var rng := _rng(331)
+	for i in 3:
+		var a := rng.randf() * TAU
+		var c := Vector3(cos(a) * 0.16 * i, 0.0, sin(a) * 0.14 * i)
+		b.lathe([Vector2(0, 0), Vector2(0.1, 0), Vector2(0.11, 0.018), Vector2(0.08, 0.036), Vector2(0, 0.04)], 7, Tile.FOOD, c)
+	return b.commit()
+
+
+## Совок для зерна: неглубокая деревянная чаша с ручкой.
+static func _make_scoop() -> Mesh:
+	var b := PB.new()
+	b.lathe([Vector2(0, 0.0), Vector2(0.07, 0.005), Vector2(0.085, 0.04), Vector2(0.075, 0.05), Vector2(0.06, 0.012)], 7, Tile.WOOD)
+	b.box(Vector3(0.0, 0.03, 0.15), Vector3(0.03, 0.025, 0.14), Tile.WOOD_DARK, Basis(Vector3.RIGHT, -0.25))
+	return b.commit()
+
+
+## Ковёр, раскатанный по плитам (полировка демо 10): полотнище 1 × 1,8 м сеткой (его кладёт по поверхности drape), кайма
+## другого цвета по краям, бахрома на концах; дальний конец ещё свёрнут — валик (жёсткий: выше rigid).
+static func _rug(field: int, border: int, seed: int) -> Mesh:
+	var b := PB.new()
+	var rng := _rng(seed)
+	var nx := 4
+	var nz := 8
+	var w := 1.0
+	var l := 1.6
+	var grid := []
+	for j in nz + 1:
+		var row := []
+		for i in nx + 1:
+			# Чуть смят: край гуляет, середина не ровная (высоту потом задаст поверхность)
+			var jit := 0.03 if (i == 0 or i == nx) else 0.0
+			row.append(Vector3(lerpf(-w * 0.5, w * 0.5, float(i) / nx) + rng.randf_range(-jit, jit), 0.006,
+				lerpf(-l * 0.5, l * 0.5, float(j) / nz)))
+		grid.append(row)
+	for j in nz:
+		for i in nx:
+			var t := border if (i == 0 or i == nx - 1 or j == 0 or j == nz - 1) else field
+			b.quad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i], t, true)
+	# Бахрома на ближнем конце
+	for i in 8:
+		var x := lerpf(-w * 0.45, w * 0.45, float(i) / 7.0)
+		b.quad(Vector3(x - 0.02, 0.006, -l * 0.5), Vector3(x + 0.02, 0.006, -l * 0.5), Vector3(x + 0.02, 0.006, -l * 0.5 - 0.07),
+			Vector3(x - 0.02, 0.006, -l * 0.5 - 0.07), Tile.LINEN, true)
+	# Свёрнутый конец: валик Ø 0,16 м поперёк, лежит на земле
+	b.lathe([Vector2(0, -w * 0.5), Vector2(0.08, -w * 0.5), Vector2(0.08, w * 0.5), Vector2(0, w * 0.5)], 7, field,
+		Vector3(0.0, 0.08, l * 0.5 + 0.06), Basis(Vector3.FORWARD, PI * 0.5))
+	return b.commit()
+
+
+static func _make_rug_unrolled_red() -> Mesh:
+	return _rug(Tile.CLOTH_RED, Tile.CLOTH_OCHRE, 341)
+
+
+static func _make_rug_unrolled_blue() -> Mesh:
+	return _rug(Tile.CLOTH_BLUE, Tile.CLOTH_SAND, 342)
 
 
 # ─── Пасха ───────────────────────────────────────────────────────────────────
@@ -1233,22 +1345,6 @@ static func _make_lamb_bones() -> Mesh:
 
 
 # ─── Гончар ──────────────────────────────────────────────────────────────────
-
-## Печь для обжига: высокий глиняный купол, топка внизу (смотрит в −Z, там светятся угли), дым — из реестра data/props.gd.
-static func _make_kiln() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0.85, 0), Vector2(0.88, 0.6), Vector2(0.75, 1.2), Vector2(0.45, 1.6), Vector2(0.25, 1.75), Vector2(0.2, 1.8),
-		Vector2(0.15, 1.6)], 9, Tile.CLAY_DARK)
-	# Топка — тёмный проём с каменной рамкой
-	b.box(Vector3(0, 0.35, -0.84), Vector3(0.5, 0.45, 0.06), Tile.SOOT)
-	b.box(Vector3(0, 0.62, -0.86), Vector3(0.66, 0.09, 0.1), Tile.STONE)
-	for x in [-0.29, 0.29]:
-		b.box(Vector3(x, 0.32, -0.86), Vector3(0.09, 0.62, 0.1), Tile.STONE)
-	# Поленья у топки
-	for i in 3:
-		b.box(Vector3(-0.6 + i * 0.12, 0.06 + (i % 2) * 0.1, -1.0), Vector3(0.1, 0.1, 0.7), Tile.BARK, Basis(Vector3.UP, 0.4))
-	return b.commit()
-
 
 ## Гончарный круг: нижний маховик, ось, верхний круг с недоделанным горшком.
 ## Гончарный круг (полировка демо 6: раньше не узнавался): внизу тяжёлый каменный маховик (его крутят ногой), из него
@@ -1899,19 +1995,28 @@ static func blood_material() -> ShaderMaterial:
 	return _blood_mat
 
 
+static var _wine_mat: ShaderMaterial
+
+
+## Пятно вина (полировка демо 10: разбитые амфоры) — как кровь, но темнее и в лиловое, по краю светлее не бывает.
+static func wine_material() -> ShaderMaterial:
+	if _wine_mat == null:
+		_wine_mat = PsxMaterial.make_blood(_blood_spot_texture(Color(0.25, 0.045, 0.13), Color(0.13, 0.02, 0.07), 409))
+		_wine_mat.render_priority = DECAL_ORDER.blood
+	return _wine_mat
+
+
 ## Пятно крови 32×32: неровный контур (несколько гармоник по углу), мягкий край шириной ~4 пикселя (плавная альфа),
-## к середине темнее и гуще; без зерна, дизера и сетки. Цвет — тёмно-красный.
-static func _blood_spot_texture() -> ImageTexture:
+## к середине темнее и гуще; без зерна, дизера и сетки. Цвет — тёмно-красный (вино — свои цвета).
+static func _blood_spot_texture(edge := Color(0.46, 0.058, 0.064), core := Color(0.3, 0.03, 0.04), seed := 401) -> ImageTexture:
 	var n := 32
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
-	var rng := _rng(401)
+	var rng := _rng(seed)
 	var ph := [rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU]
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = 0.07
 	noise.seed = 7
-	var edge := Color(0.46, 0.058, 0.064)
-	var core := Color(0.3, 0.03, 0.04)
 	for y in n:
 		for x in n:
 			var p := (Vector2(x + 0.5, y + 0.5) / n - Vector2(0.5, 0.5)) * 2.0
@@ -2245,6 +2350,21 @@ static func _make_blood_pool() -> Mesh:
 		var edge := Vector3(0.45 * sgn, 0.0, rng.randf_range(-0.15, 0.15)) if along_x else Vector3(rng.randf_range(-0.25, 0.25), 0.0, 0.32 * sgn)
 		var c := edge + (Vector3(len * 0.5 * sgn, 0.012, 0.0) if along_x else Vector3(0.0, 0.012, len * 0.5 * sgn))
 		d.floor_spot(c, len if along_x else 0.05, 0.05 if along_x else len, 0.0, 0.85)
+	return d.commit()
+
+
+## Пятно вина из разбитых амфор (полировка демо 10): вытянутая лужа с языками — растеклось по плитам.
+static func _make_wine_pool() -> Mesh:
+	var d := DB.new()
+	var rng := _rng(71)
+	d.floor_spot(Vector3(0.0, 0.011, 0.0), 1.2, 0.7, 0.2)
+	d.floor_spot(Vector3(0.35, 0.012, 0.1), 0.7, 0.45, 1.1, 0.85, true)
+	d.floor_spot(Vector3(-0.5, 0.011, -0.15), 0.45, 0.3, 2.4)
+	for i in 6:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.5, 0.8)
+		var sz := rng.randf_range(0.05, 0.12)
+		d.floor_spot(Vector3(cos(a) * r * 1.2, 0.011, sin(a) * r * 0.7), sz, sz * rng.randf_range(0.7, 1.3), rng.randf() * TAU, 0.85)
 	return d.commit()
 
 
