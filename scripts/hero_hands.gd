@@ -27,6 +27,9 @@ enum Throw { NONE, CHARGE, RELEASE }
 ## Что в руке (вид data/stealth.gd KINDS) и сколько.
 var held_kind := ""
 var held_count := 0
+## Откуда взят каждый предмет в руке (вид, Transform3D) — полировка демо 11: после смерти рука пустая, а взятое
+## возвращается туда, где лежало.
+var held_origins: Array = []
 ## Предметы уровня (ставит уровень).
 var props: PhysProps
 ## Записки уровня и экран чтения (этап 5б, ставит уровень): ПКМ над запиской — читать, а не брать.
@@ -188,11 +191,17 @@ func try_pick() -> bool:
 	var p := props.pickable(cam.global_position, -cam.global_basis.z)
 	if p == null:
 		return false
+	return take(p)
+
+
+## Взять этот предмет в руку (try_pick и тест tools/tests/respawn_hand.gd). Вернёт true, если взял.
+func take(p: PhysProp) -> bool:
 	var limit := p.pick_limit()
 	if held_count > 0 and (held_kind != p.kind or held_count >= limit):
 		return false
 	held_kind = p.kind
 	held_count += 1
+	held_origins.append([p.kind, p.global_transform])
 	props.forget(p)
 	AudioManager.play_3d("wood_clack" if p.info.material == "wood" else "stone_drop", p.global_position,
 		{"db": -14.0, "pitch": 1.2})
@@ -319,6 +328,8 @@ func _launch() -> void:
 	var start := _throw_start()
 	var at: Vector3 = start[0]
 	held_count -= 1
+	if not held_origins.is_empty():
+		held_origins.pop_back()
 	var kind := held_kind
 	var p := props.spawn(kind, at, randf() * TAU, false)
 	if p:
@@ -417,6 +428,8 @@ func _update_arc() -> void:
 func set_held(kind: String, count: int) -> void:
 	held_kind = kind if count > 0 else ""
 	held_count = maxi(count, 0)
+	while held_origins.size() > held_count:
+		held_origins.pop_back()
 	_throw = Throw.NONE
 	_update_held()
 
@@ -424,5 +437,6 @@ func set_held(kind: String, count: int) -> void:
 ## Отдать всё из руки (поймали — уронил).
 func drop_all() -> void:
 	held_count = 0
+	held_origins.clear()
 	_throw = Throw.NONE
 	_update_held()

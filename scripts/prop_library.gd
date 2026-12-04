@@ -78,8 +78,10 @@ static func mesh(kind: String) -> Mesh:
 			# model_scale, model_yaw (реестр): модель крупнее и развёрнута (печь гончара — топкой к −Z)
 			var mb := Basis(Vector3.UP, deg_to_rad(float(inf.get("model_yaw", 0.0)))).scaled(Vector3.ONE * float(inf.get("model_scale", 1.0)))
 			m = _model(inf.model, Transform3D(mb, Vector3.ZERO))
+		if info(kind).get("upright_only", false) and info(kind).get("settle", false):
+			push_error("PropLibrary: «%s» — upright_only и settle вместе нельзя (только стоя)" % kind)
 		if rests(kind):
-			m = MeshRest.rest(m, info(kind).has("model"), info(kind).get("settle", false))
+			m = MeshRest.rest(m, info(kind).has("model"), info(kind).get("settle", false) and not info(kind).get("upright_only", false))
 		elif info(kind).get("lean", false):
 			m = MeshRest.lean(m)
 		_meshes[kind] = m
@@ -636,24 +638,6 @@ static func _stall_cloth(tile: int, seed: int) -> Mesh:
 
 ## ─── Рынок (полировка демо 9, п. 6): модели prop_market_stall, prop_fruit_crate, prop_dove_cage ──────────────
 
-## Лоток опрокинут назад (в панике): та же модель, завалившаяся на заднюю сторону (навес — к +Z, назад);
-## ровно ложится MeshRest (settle).
-static func _make_market_stall_fallen() -> Mesh:
-	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(84.0)), Vector3.ZERO))
-
-
-## Лоток рухнул вперёд (навес — к −Z, в проход): второй вариант, чтобы опрокинутые не были одинаковыми.
-static func _make_market_stall_fallen_fwd() -> Mesh:
-	return _model("prop_market_stall", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-84.0)), Vector3.ZERO))
-
-
-## Ящик с плодами на боку: плоды высыпались (их кладёт набор fallen_goods).
-static func _make_fruit_crate_spilled() -> Mesh:
-	return _model("prop_fruit_crate", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(96.0)), Vector3.ZERO))
-
-
-## Стойка амфор повалена назад (полировка демо 10): лежит на задней стороне, горлышки — к +Z. Черепки разбитых и пятно
-## вина кладёт набор (wine_fallen).
 ## Стойка амфор стоит на четырёх ногах: в модели две ноги по диагонали на 8 см выше пола (стойка качалась бы на
 ## двух) — низ модели (до 0,3 м) опускается к полу: поправка по нижним точкам четвертей с весом по расстоянию.
 static func _make_amphora_rack() -> Mesh:
@@ -689,27 +673,18 @@ static func _make_amphora_rack() -> Mesh:
 	return out
 
 
-static func _make_amphora_rack_fallen() -> Mesh:
-	return _model("prop_amphora_rack", Transform3D(Basis(Vector3.RIGHT, deg_to_rad(86.0)), Vector3.ZERO))
-
-
 ## Мешок повален на бок, горловиной в сторону (зерно высыпалось — grain_spill рядом).
 static func _make_sack_fallen() -> Mesh:
 	return _model("prop_sack", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(84.0)), Vector3.ZERO))
 
 
-## Раздавленная клетка: сплющена втрое и перекошена.
-static func _make_dove_cage_crushed() -> Mesh:
-	var sq := Basis(Vector3.UP, 0.3) * Basis.from_scale(Vector3(1.12, 0.32, 1.05)) * Basis(Vector3.FORWARD, 0.12)
-	return _model("prop_dove_cage", Transform3D(sq, Vector3.ZERO))
-
-
-## Клетка упала на бок и раскрылась — пустая: треугольники голубей (почти белые на текстуре модели) убраны.
+## Пустая клетка (голуби улетели — дверца сорвана в панике): стоит как задумана (upright_only, полировка демо 11),
+## треугольники голубей (почти белые на текстуре модели) убраны.
 static func _make_dove_cage_open() -> Mesh:
 	var img: Image = (load(CharacterModel.MODEL_DIR + "prop_dove_cage_0.png") as Texture2D).get_image()
 	if img.is_compressed():
 		img.decompress()
-	var src := _model("prop_dove_cage", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(88.0)), Vector3.ZERO))
+	var src := _model("prop_dove_cage")
 	var arr := src.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
@@ -789,6 +764,85 @@ static func _make_scales() -> Mesh:
 		b.lathe([Vector2(0, 0), Vector2(0.08, 0.02), Vector2(0.09, 0.03), Vector2(0, 0.025)], 6, Tile.METAL, Vector3(x, 0.22, 0))
 		b.box(Vector3(x, 0.32, 0), Vector3(0.005, 0.18, 0.005), Tile.SACK)
 	b.box(Vector3(0, 0.005, 0), Vector3(0.18, 0.01, 0.12), Tile.WOOD_DARK)
+	return b.commit()
+
+
+## Резьба на камне: ряды коротких канавок-«букв» на прямоугольнике (центр c, ширина w, высота h) грани с нормалью n
+## (горизонтальной), чуть над гранью. Читать — табличкой на экране (Notes, «надписи»).
+static func _carve_lines(b: PB, c: Vector3, n: Vector3, w: float, h: float, rows: int, seed: int, tile := Tile.BASALT) -> void:
+	var rng := _rng(seed)
+	var u := Vector3.UP.cross(n).normalized()
+	var bs := Basis(u, Vector3.UP, n)
+	var step := h / rows
+	for r in rows:
+		var y := h * 0.5 - step * (r + 0.5)
+		var x := -w * 0.5
+		var end := w * 0.5 - (rng.randf_range(0.0, w * 0.3) if r == rows - 1 else 0.0)
+		while x < end - 0.01:
+			var lw := minf(rng.randf_range(0.012, 0.03), end - x)
+			b.box(c + u * (x + lw * 0.5) + Vector3.UP * y + n * 0.002, Vector3(lw, step * 0.45, 0.004), tile, bs)
+			x += lw + rng.randf_range(0.006, 0.014)
+
+
+## Общественный водоём для омовения (полировка демо 11, площадь A): восьмигранная каменная чаша по пояс (~0,82 м) на
+## ступени вокруг, внутри тёмная вода; на лицевой грани (+Z) — резная надпись (табличка «s_basin»). К северу (−Z) —
+## каменный желоб и колодец с воротом (сруб-кольцо, два столба, вал с ручкой, верёвка, ведро на краю).
+static func _make_public_basin() -> Mesh:
+	var b := PB.new()
+	# Ступень вокруг
+	b.lathe([Vector2(1.45, 0.0), Vector2(1.45, 0.15), Vector2(1.02, 0.15)], 8, Tile.STONE, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
+	# Чаша: стенка, закраина, внутренняя стенка до воды
+	b.lathe([Vector2(1.0, 0.15), Vector2(1.0, 0.72), Vector2(1.08, 0.75), Vector2(1.08, 0.82), Vector2(0.88, 0.82), Vector2(0.86, 0.62)],
+		8, Tile.STONE, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
+	b.lathe([Vector2(0.86, 0.62), Vector2(0.0, 0.62)], 8, Tile.BASALT, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
+	# Надпись: плита на лицевой грани (+Z) и резьба по ней
+	b.box(Vector3(0.0, 0.44, 0.955), Vector3(0.66, 0.3, 0.1), Tile.STONE)
+	_carve_lines(b, Vector3(0.0, 0.44, 1.005), Vector3.BACK, 0.56, 0.22, 4, 31)
+	# Желоб: каменное корыто с водой, вплотную к ступени чаши
+	var tc := Vector3(-0.55, 0.0, -1.75)
+	b.box(tc + Vector3(0.0, 0.03, 0.0), Vector3(1.4, 0.06, 0.5), Tile.STONE)
+	for z in [-0.21, 0.21]:
+		b.box(tc + Vector3(0.0, 0.25, z), Vector3(1.4, 0.4, 0.08), Tile.STONE)
+	for x in [-0.66, 0.66]:
+		b.box(tc + Vector3(x, 0.25, 0.0), Vector3(0.08, 0.4, 0.34), Tile.STONE)
+	b.box(tc + Vector3(0.0, 0.34, 0.0), Vector3(1.24, 0.02, 0.34), Tile.BASALT)
+	# Колодец с воротом
+	var wc := Vector3(0.0, 0.0, -2.95)
+	b.lathe([Vector2(0.6, 0.0), Vector2(0.6, 0.72), Vector2(0.64, 0.75), Vector2(0.64, 0.8), Vector2(0.42, 0.8), Vector2(0.42, 0.3)],
+		8, Tile.STONE, wc, Basis(Vector3.UP, PI / 8.0))
+	b.lathe([Vector2(0.42, 0.3), Vector2(0.0, 0.3)], 8, Tile.BASALT, wc)
+	for z in [-0.66, 0.66]:
+		b.box(wc + Vector3(0.0, 0.85, z), Vector3(0.12, 1.7, 0.12), Tile.WOOD_DARK)
+	b.lathe([Vector2(0.055, -0.72), Vector2(0.055, 0.72)], 6, Tile.WOOD, wc + Vector3(0.0, 1.4, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
+	b.lathe([Vector2(0.075, -0.18), Vector2(0.075, 0.18)], 6, Tile.SACK, wc + Vector3(0.0, 1.4, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
+	b.box(wc + Vector3(0.0, 1.4, 0.8), Vector3(0.04, 0.04, 0.12), Tile.WOOD_DARK)
+	b.box(wc + Vector3(0.0, 1.3, 0.86), Vector3(0.04, 0.24, 0.04), Tile.WOOD_DARK)
+	b.box(wc + Vector3(0.0, 1.21, 0.92), Vector3(0.04, 0.04, 0.14), Tile.WOOD_DARK)
+	b.box(wc + Vector3(0.0, 0.88, 0.0), Vector3(0.012, 1.0, 0.012), Tile.SACK)
+	b.lathe([Vector2(0.0, 0.0), Vector2(0.11, 0.0), Vector2(0.13, 0.2), Vector2(0.11, 0.2), Vector2(0.09, 0.03)], 6, Tile.WOOD,
+		wc + Vector3(0.0, 0.8, 0.53))
+	return b.commit()
+
+
+## Гиря менялы с надписью (полировка демо 11, табличка «s_weight»): каменная, восьмигранная, с резьбой на боку (+Z).
+static func _make_weight_inscribed() -> Mesh:
+	var b := PB.new()
+	b.lathe([Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.095, 0.012), Vector2(0.095, 0.09), Vector2(0.075, 0.11), Vector2(0.0, 0.11)],
+		8, Tile.STONE, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
+	_carve_lines(b, Vector3(0.0, 0.052, 0.089), Vector3.BACK, 0.08, 0.05, 2, 37)
+	return b.commit()
+
+
+## Римская доска объявлений у поста под аркой (полировка демо 11, табличка «s_edict»): два столба, побелённая доска,
+## строки надписи краской; лицо — +Z.
+static func _make_notice_board() -> Mesh:
+	var b := PB.new()
+	for x in [-0.5, 0.5]:
+		b.box(Vector3(x, 0.9, 0.0), Vector3(0.09, 1.8, 0.09), Tile.WOOD_DARK)
+	b.box(Vector3(0.0, 1.3, 0.06), Vector3(1.0, 0.62, 0.04), Tile.WOOD)
+	b.box(Vector3(0.0, 1.3, 0.081), Vector3(0.92, 0.54, 0.004), Tile.SHROUD)
+	_carve_lines(b, Vector3(0.0, 1.3, 0.083), Vector3.BACK, 0.8, 0.44, 6, 41, Tile.BLOOD_BLACK)
+	b.box(Vector3(0.0, 1.64, 0.06), Vector3(1.1, 0.05, 0.12), Tile.WOOD_DARK)
 	return b.commit()
 
 
@@ -2234,10 +2288,20 @@ static func _make_hand_hanging() -> Mesh:
 	return b.commit()
 
 
-## Растоптанная корзина: модель корзины, сплющенная и перекошенная.
+## Брошенная корзина (вид basket_crushed): опрокинута на бок — полировка демо 11: раньше была сплющена неравномерным
+## масштабом (одно число на все оси — правило), теперь лежит как упала (settle).
 static func _make_basket_crushed() -> Mesh:
-	var squash := Basis(Vector3.BACK, 0.12) * Basis(Vector3.UP, 0.4) * Basis.from_scale(Vector3(1.2, 0.3, 1.05))
-	return _model("prop_basket", Transform3D(squash, Vector3(0.0, 0.01, 0.0)))
+	return _model("prop_basket", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(80.0)), Vector3.ZERO))
+
+
+## Опрокинутые кувшины (полировка демо 11: на рынке в панике опрокидывают только то, что с любой стороны выглядит
+## нормально): на боку, ровно ложится MeshRest (settle).
+static func _make_jug_small_tipped() -> Mesh:
+	return _model("prop_jug_small", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(88.0)), Vector3.ZERO))
+
+
+static func _make_jug_large_tipped() -> Mesh:
+	return _model("prop_jug_large", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(88.0)), Vector3.ZERO))
 
 
 # ─── Римское ─────────────────────────────────────────────────────────────────

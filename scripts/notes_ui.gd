@@ -16,6 +16,7 @@ const TEXT_COLOR := {
 	"sacred": Color(0.86, 0.79, 0.62),
 	"soldier": Color(0.80, 0.77, 0.71),
 	"madman": Color(0.84, 0.70, 0.62),
+	"inscription": Color(0.82, 0.80, 0.74),
 }
 ## Приписка под цитатой — чуть темнее цитаты.
 const ADDENDUM_COLOR := Color(0.70, 0.63, 0.48)
@@ -67,11 +68,12 @@ func is_open() -> bool:
 	return mode != Mode.NONE
 
 
-## Прочитать записку из мира: экран чтения, пауза, звук; записка — в журнал.
+## Прочитать записку из мира: экран чтения, пауза, звук; записка — в журнал (надпись — нет).
 func open_note(id: String) -> void:
 	if Notes.info(id).is_empty() or is_open():
 		return
-	if not GameState.read_notes.has(id):
+	# Надписи в мире (водоём, гиря, доска) — не в журнал (полировка демо 11)
+	if not Notes.is_sign(id) and not GameState.read_notes.has(id):
 		GameState.read_notes.append(id)
 	_fill_page(id)
 	_sound(id)
@@ -148,6 +150,8 @@ func _sound(id: String) -> void:
 	var form: String = Notes.info(id).get("form", "scroll")
 	if form == "scroll":
 		AudioManager.play_2d("parchment", {"always": true})
+	elif form == "stone" or form == "board":
+		return
 	else:
 		AudioManager.play_2d("wood_clack", {"always": true, "db": -4.0})
 

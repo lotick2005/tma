@@ -34,8 +34,9 @@ var _head := -1
 
 
 ## Модель по варианту толпы: 0–3 — чётные горожанин, нечётные горожанка; 4 — торговец, 5 — старик, 6 — пожилая
-## женщина (полировка демо 9: models/merchant, old_man, matron).
-const VARIANT_MODELS := {4: "merchant", 5: "old_man", 6: "matron"}
+## женщина (полировка демо 9: models/merchant, old_man, matron); 7 — римский солдат вспомогательной когорты со щитом и
+## копьём в руках (полировка демо 11: models/soldier, Crowd.GEAR).
+const VARIANT_MODELS := {4: "merchant", 5: "old_man", 6: "matron", 7: "soldier"}
 
 
 static func model_for_variant(v: int) -> String:

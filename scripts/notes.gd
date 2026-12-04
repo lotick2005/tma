@@ -34,7 +34,26 @@ var _t := 0.0
 
 ## Текст и поля записки по id ({} — нет такой).
 static func info(id: String) -> Dictionary:
-	return T.NOTES.get(id, {})
+	return T.NOTES.get(id, T.SIGNS.get(id, {}))
+
+
+## Надпись (полировка демо 11): не в журнал, не подсвечивается.
+static func is_sign(id: String) -> bool:
+	return T.SIGNS.has(id)
+
+
+## Надпись на предмете в мире (data/props.gd "sign"): точка pos у надписи, normal — куда она смотрит. Читается тем же
+## экраном, но только спереди (с её стороны), без подсветки и без «бликов».
+func add_sign(id: String, pos: Vector3, normal: Vector3) -> void:
+	if not is_sign(id):
+		push_warning("Notes: нет надписи «%s» в data/notes/notes.gd SIGNS" % id)
+		return
+	var node := Node3D.new()
+	node.name = "Sign_" + id
+	add_child(node)
+	node.global_position = pos
+	node.set_meta("normal", normal)
+	_items.append([id, node, null, 0.0])
 
 
 ## Положить записку id в точку pos (на пол / на стол), поворот yaw. indoor — внутри дома (слой без небесного света).
@@ -91,6 +110,10 @@ func readable(from: Vector3, dir: Vector3, exclude: Array = []) -> Dictionary:
 		var c := to.dot(dir) / d
 		if c < cos_max:
 			continue
+		# Надпись — только со своей стороны
+		var nm: Variant = (it[1] as Node3D).get_meta("normal", null)
+		if nm is Vector3 and to.dot(nm as Vector3) > 0.0:
+			continue
 		var score := d * (2.0 - c)
 		if score >= best_score:
 			continue
@@ -115,6 +138,8 @@ func _process(delta: float) -> void:
 	var flicker := 0.8 + 0.2 * sin(_t * 9.3) * sin(_t * 3.7 + 1.0)
 	for i in _items.size():
 		var it: Array = _items[i]
+		if it[2] == null:
+			continue
 		var d := cam.global_position.distance_to((it[1] as Node3D).global_position)
 		# Медленный пульс (у каждой записки своя фаза)
 		var pulse := 0.5 + 0.5 * sin(_t * TAU / PULSE_PERIOD + i * 1.7)

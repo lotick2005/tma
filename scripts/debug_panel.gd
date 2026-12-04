@@ -165,6 +165,15 @@ func _build() -> void:
 			_rebuild())
 		row.add_child(day_btn)
 
+	# Полировка демо 11: режим бога (то же — клавиша 7)
+	var god_btn := CheckButton.new()
+	god_btn.text = "Режим бога: полёт сквозь стены, святые не слышат, смерти нет (7)"
+	god_btn.button_pressed = GameState.god_mode
+	god_btn.toggled.connect(func(on: bool) -> void:
+		var pl := get_tree().get_first_node_in_group("player")
+		if pl and pl.has_method("set_god"):
+			pl.set_god(on))
+	pic.add_child(god_btn)
 	var labels_btn := CheckButton.new()
 	labels_btn.text = "Подписи предметов (имя под прицелом)"
 	labels_btn.button_pressed = _labels_on

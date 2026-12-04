@@ -443,7 +443,7 @@ func hear(pos: Vector3) -> void:
 func _look(delta: float) -> void:
 	_vision_timer -= delta
 	_lamp_seen_cool -= delta
-	if _vision_timer > 0.0 or _player == null or state == State.CATCH or state == State.SCENE:
+	if _vision_timer > 0.0 or _player == null or state == State.CATCH or state == State.SCENE or GameState.god_mode:
 		return
 	_vision_timer = 0.15
 	if _player.locked:
@@ -618,7 +618,7 @@ func _physics_process(delta: float) -> void:
 			_hidden = _hidden + delta if hid else 0.0
 			# Вплотную чует; пока слышит шаги — идёт прямо на героя, а не на место прошлого шага.
 			# Укрывшегося без света «вплотную» не чует: только если услышал шаг
-			if _player and not _player.locked and ((not hid and global_position.distance_to(_player.global_position) < sight_close * 1.4)
+			if _player and not _player.locked and not GameState.god_mode and ((not hid and global_position.distance_to(_player.global_position) < sight_close * 1.4)
 					or Time.get_ticks_msec() / 1000.0 - _step_heard < 1.0):
 				_target = _player.global_position
 			if not _arrived(_target):

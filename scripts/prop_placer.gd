@@ -61,6 +61,8 @@ var placed: Array = []
 var stats := {"placed": 0, "shifted": 0, "skipped": [], "moved_notes": []}
 ## Огонь поставленных жаровен (реестр: fire): {light, energy, range, sound, at, kind} — свет и звук создаёт уровень.
 var fires: Array = []
+## Надписи, которые можно прочитать (полировка демо 11, реестр "sign"): [id текста, точка в мире, нормаль надписи].
+var signs: Array = []
 ## Тела (corpse_placer): [Transform3D, AABB меша] — предмет с опцией avoid_bodies (история тела) на них не ложится.
 var bodies: Array = []
 ## Узел последнего предмета, поставленного с опцией node (place_node).
@@ -709,12 +711,22 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 		glows.add(tip, float(fl.halo[0]) * scl, Glows.Kind.NEAR, Glows.FIRE, float(fl.halo[1]), false)
 	for sm: Array in inf.get("smoke", []):
 		glows.add_smoke(xf * (sm[0] as Vector3), sm[1])
-	# Огонь (жаровня): настоящий свет и треск — уровень создаёт их по списку fires после сборки
+	# Огонь (жаровня, печь гончара — одна система, data/props.gd FIRE): огоньки ядро + ореол; настоящий свет и
+	# треск — уровень создаёт их по списку fires после сборки
 	if inf.has("fire"):
 		var f: Dictionary = inf.fire
+		var fp: Vector3 = xf * (f.get("at", Vector3.UP * 0.8) as Vector3)
+		var fs: float = float(f.get("size", 1.0)) * scl
+		var dim: float = f.get("dim", 1.0)
+		for part: String in ["core", "halo"]:
+			var c: Array = P.FIRE[part]
+			glows.add(fp + Vector3.UP * float(c[0]) * fs, float(c[1]) * fs, Glows.Kind.FAR, Glows.FIRE, float(c[2]) * dim, part == "core")
 		var l: Array = f.get("light", [1.0, 0.8, 5.0])
 		fires.append({"light": xf.origin + Vector3.UP * float(l[0]) * scl, "energy": l[1], "range": l[2],
-			"sound": f.get("sound", ""), "at": xf.origin + Vector3.UP * 0.8 * scl, "kind": kind})
+			"sound": f.get("sound", ""), "at": fp, "kind": kind})
+	if inf.has("sign"):
+		var sg: Array = inf.sign
+		signs.append([sg[0], xf * (sg[1] as Vector3), (xf.basis * Vector3.BACK).normalized()])
 	# Тень-пятно под предметом (жаровни): общий меш пятен строителя
 	if inf.has("blob"):
 		builder.blobs.add(xf, PropLibrary.mesh(kind).get_aabb(), float(inf.blob))
@@ -877,6 +889,10 @@ func verify() -> Dictionary:
 		for f: Vector2 in pts:
 			var w := xf.origin + basis * Vector3(ab.position.x + ab.size.x * f.x, 0.0, ab.position.z + ab.size.z * f.y)
 			if world.inside(Vector3(w.x, bottom + 0.5, w.z), 0.0, true):
+				continue
+			# Коллизия частями (водоём: ступень, колодец, желоб) — своя часть под точкой не пол; опору такого предмета
+			# проверяет tools/tests/place_check.gd по видимой модели
+			if PropLibrary.info(e[0]).has("parts") and world.inside(Vector3(w.x, bottom + 0.05, w.z)):
 				continue
 			var own: int = e[6] if e.size() > 6 else -1
 			var y := world.floor_at(Vector3(w.x, bottom + 0.05, w.z), 0.6, 1.0, flat, own)

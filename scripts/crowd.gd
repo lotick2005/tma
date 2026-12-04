@@ -57,6 +57,15 @@ const PRAY := {"sing": "pray_stand", "bow": "pray_bow", "kneel": "pray_kneel"}
 const TRADE_GAP := Vector2(3.0, 8.0)
 const TRADE_GESTURE := Vector2(2.2, 3.4)
 
+## Снаряжение солдат (вариант 7, полировка демо 11): [модель, кость, базис модели относительно тела, сдвиг от кости
+## в координатах тела (x — влево, y — вверх, z — вперёд)]. Щит (лежит лицом вверх, длина по X) — в левой руке стоймя,
+## лицом вперёд; копьё (вдоль X) — в правой, древком вниз, вертикально. Ориентация — от тела, а не от кисти: кисть
+## в анимациях крутится, предмет не должен.
+const GEAR := [
+	["prop_shield", "LeftHand", Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3(0.06, 0.0, 0.1)],
+	["prop_spear", "RightHand", Basis(Vector3(0, 1, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1)), Vector3(-0.03, 0.1, 0.03)],
+]
+
 ## Плач: 0 — нет, 1 — в полную силу (плавно).
 var wailing := 0.0
 
@@ -97,6 +106,8 @@ func commit() -> void:
 		m.rotation.y = p.yaw
 		p.model = m
 		p.anim = ""
+		if m.model == "soldier":
+			_add_gear(p)
 		_set_anim(p, _idle_anim(p), 0.0)
 		m.randomize_phase(_rng)
 		var cs := CollisionShape3D.new()
@@ -107,6 +118,52 @@ func commit() -> void:
 		_body.add_child(cs)
 		p.shape = cs
 	_update(0.0)
+
+
+## Щит и копьё солдату: на кости кисти (BoneAttachment3D), ориентация — от тела (_update_gear).
+func _add_gear(p: Dictionary) -> void:
+	var m: CharacterModel = p.model
+	p.gear = []
+	for g: Array in GEAR:
+		var att := BoneAttachment3D.new()
+		att.bone_name = g[1]
+		m.skeleton.add_child(att)
+		var mi := MeshInstance3D.new()
+		mi.mesh = PropLibrary._model(g[0])
+		mi.material_override = CharacterModel.material(g[0])
+		mi.top_level = true
+		att.add_child(mi)
+		p.gear.append({"att": att, "mesh": mi, "basis": g[2], "off": g[3], "model": g[0]})
+	_update_gear(p)
+
+
+func _update_gear(p: Dictionary) -> void:
+	var body := ((p.model as Node3D).global_basis).orthonormalized()
+	for g: Dictionary in p.gear:
+		if g.has("dropped"):
+			continue
+		(g.mesh as Node3D).global_transform = Transform3D(body * (g.basis as Basis), (g.att as Node3D).global_position + body * (g.off as Vector3))
+
+
+## Солдат бросил щит (паника): щит падает на мостовую плашмя и остаётся лежать (после вступления — вместе с толпой
+## уходит; после тьмы на этом месте — щит из данных уровня).
+func drop_shield(i: int) -> void:
+	var p := _people[i]
+	for g: Dictionary in p.get("gear", []):
+		if g.model == "prop_shield" and not g.has("dropped"):
+			g.dropped = true
+			var mi: MeshInstance3D = g.mesh
+			var from := mi.global_transform
+			# Щит больше не в руке: узел — к толпе (кость кисти бежит дальше)
+			mi.reparent(self)
+			mi.top_level = false
+			mi.global_transform = from
+			var floor_y := (p.model as Node3D).global_position.y
+			var to := Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)), Vector3(from.origin.x, floor_y + 0.01, from.origin.z)
+				+ (p.model as Node3D).global_basis.z * -0.4)
+			var tw := create_tween()
+			tw.tween_property(mi, "global_transform", to, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func() -> void: AudioManager.play_3d("wood_fall", to.origin, {"db": 2.0}))
 
 
 ## Где сейчас люди (точки у ног).
@@ -219,6 +276,9 @@ func _set_anim(p: Dictionary, anim_name: String, blend: float, speed := 1.0) -> 
 
 func _update(delta: float) -> void:
 	wailing = move_toward(wailing, _wail_target, delta * 0.5)
+	for p in _people:
+		if p.has("gear"):
+			_update_gear(p)
 	for p in _people:
 		var moving := false
 		if p.has("flee"):

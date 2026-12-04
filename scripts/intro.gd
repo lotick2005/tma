@@ -166,7 +166,8 @@ func _add_day_prop(e: Array) -> void:
 	if e.size() > 6 and String(e[6]) != "":
 		var placer: PropPlacer = _level.get("_placer")
 		placer.place_set(e[6], xf.origin, deg_to_rad(e[4]), {"skip": [kind], "node": pivot, "floor_node": root, "tag": "вступление"})
-	_day_props[e[0]] = {"root": root, "pivot": pivot, "height": maxf(size.y, 0.5)}
+	_day_props[e[0]] = {"root": root, "pivot": pivot, "height": maxf(size.y, 0.5), "mesh": mi,
+		"upright": PropLibrary.info(kind).get("upright_only", false)}
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -405,10 +406,66 @@ func panic() -> void:
 				end = "hide"
 			# Кто и как бежит: пробежка, бег, быстрый бег — своя анимация и скорость
 			opts.run_style = i % 3
+		if end != "fall":
+			route = _detour(pos[i], route)
 		_crowd.flee(i, route, speed, delay, end, opts)
+		# Солдат бросает щит, как только срывается с места (после тьмы щит лежит там — INTRO.crowd, последнее поле)
+		if int(_d.crowd[i][4]) == 7 and String(_d.crowd[i][5]) == "shield":
+			get_tree().create_timer(delay + 0.5).timeout.connect(_crowd.drop_shield.bind(i))
 	if _barrier and is_instance_valid(_barrier):
 		_barrier.queue_free()
 		_barrier = null
+
+
+## Препятствия посреди площади, которые бегущие обегают (полировка демо 11: водоём, колодец и желоб — коллизия
+## коробками из реестра): [центр, радиус] в мире. У толпы нет навигации — путь прямой от точки к точке.
+func _obstacles() -> Array:
+	var out := []
+	var placer: PropPlacer = _level.get("_placer")
+	for e: Array in placer.placed:
+		var inf := PropLibrary.info(String(e[0]))
+		if not inf.has("parts") or String(e[0]) != "public_basin":
+			continue
+		var xf: Transform3D = e[1]
+		var c: Vector3 = inf.collide
+		out.append([xf.origin, maxf(c.x, c.z) * 0.5 + 0.55])
+		for part: Array in inf.parts:
+			var ps: Vector3 = part[0]
+			if ps.y > 0.3:
+				out.append([xf * (part[1] as Vector3), maxf(ps.x, ps.z) * 0.5 + 0.45])
+	return out
+
+
+## Путь в обход препятствий: если отрезок проходит ближе радиуса к центру препятствия — точка сбоку (с той стороны,
+## куда ближе).
+func _detour(start: Vector3, route: PackedVector3Array) -> PackedVector3Array:
+	var obs := _obstacles()
+	if obs.is_empty():
+		return route
+	var out := PackedVector3Array()
+	var a := start
+	for b: Vector3 in route:
+		for o: Array in obs:
+			var c: Vector3 = o[0]
+			var r: float = o[1]
+			var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+			var l2 := ab.length_squared()
+			if l2 < 0.01:
+				continue
+			var t := clampf(Vector3(c.x - a.x, 0.0, c.z - a.z).dot(ab) / l2, 0.0, 1.0)
+			var q := a + ab * t
+			var away := Vector3(q.x - c.x, 0.0, q.z - c.z)
+			if away.length() >= r or t <= 0.0 or t >= 1.0:
+				continue
+			if away.length() < 0.05:
+				away = Vector3(-ab.z, 0.0, ab.x)
+			var side := c + away.normalized() * (r + 0.3)
+			side.y = a.y
+			out.append(side)
+			a = side
+		out.append(b)
+		a = b
+	return out
 
 
 ## Звук паники: гомон и птицы обрываются; крики толпы и топот (стерео-петли, слои фона), поверх — отдельные
@@ -445,12 +502,16 @@ func _on_fell(at: Vector3, anim: String) -> void:
 		AudioManager.play_3d("body_fall", at, {"db": 4.0})
 
 
-## Опрокинуть дневной предмет (кувшин, лоток): падает на бок, грохот.
+## Опрокинуть дневной предмет: кувшин падает на бок; лоток (upright_only, полировка демо 11) не опрокидывается — его
+## толкают, он дёргается, а товар с прилавка падает на плиты перед ним. Грохот.
 func tip(prop_name: String) -> void:
 	if not _day_props.has(prop_name):
 		return
 	var p: Dictionary = _day_props[prop_name]
 	var pivot: Node3D = p.pivot
+	if p.get("upright", false):
+		_jolt(p)
+		return
 	var tw := create_tween()
 	tw.tween_property(pivot, "rotation:x", deg_to_rad(88.0), 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(pivot, "rotation:x", deg_to_rad(82.0), 0.08)
@@ -460,6 +521,49 @@ func tip(prop_name: String) -> void:
 	get_tree().create_timer(0.38).timeout.connect(func() -> void:
 		if not Cutscenes.skipping and state == State.CUTSCENE:
 			AudioManager.play_3d("pot_break" if prop_name == "jar" else "wood_fall", at, {"db": 4.0}))
+
+
+## Лоток толкнули: качнулся и встал на место; товар с прилавка слетает вперёд (−Z лотка — к проходу) на плиты —
+## опрокидывается то, что можно (кувшины, корзины), остальное (ящики, клетки) падает стоя.
+func _jolt(p: Dictionary) -> void:
+	var pivot: Node3D = p.pivot
+	var root: Node3D = p.root
+	var tw := create_tween()
+	tw.tween_property(pivot, "rotation:x", deg_to_rad(-5.0), 0.1).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(pivot, "rotation:x", deg_to_rad(2.5), 0.12)
+	tw.tween_property(pivot, "rotation:x", 0.0, 0.15)
+	_tweens.append(tw)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var floor_y := root.global_position.y
+	var fwd := -root.global_transform.basis.z
+	var side := root.global_transform.basis.x
+	for c in pivot.get_children():
+		if c == p.get("mesh") or not (c is Node3D):
+			continue
+		var n := c as Node3D
+		var from := n.global_transform
+		if from.origin.y - floor_y < 0.3:
+			continue
+		var to := from
+		to.origin = from.origin + fwd * rng.randf_range(0.55, 1.0) + side * rng.randf_range(-0.25, 0.25)
+		to.origin.y = floor_y + (from.origin.y - floor_y) - 0.67
+		to.origin.y = maxf(to.origin.y, floor_y)
+		var kind := String(n.get_meta("kind", ""))
+		if not PropLibrary.info(kind).get("upright_only", false):
+			to.basis = Basis(side, deg_to_rad(rng.randf_range(70.0, 95.0))) * from.basis
+			to.origin.y += 0.08
+		else:
+			to.basis = Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)) * from.basis
+		var t2 := create_tween()
+		t2.tween_interval(rng.randf_range(0.05, 0.2))
+		t2.tween_property(n, "global_transform", to, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_tweens.append(t2)
+	var at := root.global_position
+	get_tree().create_timer(0.3).timeout.connect(func() -> void:
+		if not Cutscenes.skipping and state == State.CUTSCENE:
+			AudioManager.play_3d("wood_fall", at, {"db": 2.0})
+			AudioManager.play_3d("pot_break", at + fwd * 0.8, {"db": 2.0}))
 
 
 ## Свое тело спрятать (камера «из глаз» лежит на мостовой) / вернуть.
