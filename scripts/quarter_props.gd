@@ -23,8 +23,8 @@ const ALLEY_FLOOR := ["shards", "shards", "rubble_block", "sandals", "basket"]
 const ROOM_SETS := {
 	"living": {"wall": ["mattress", "mat_rolled", "basket", "jug_small", "mattress", "jug_small", "pillow"], "mid": ["mat"]},
 	"bedroom": {"wall": ["bed", "trunk", "jug_large", "stool", "cushion"], "mid": ["table"]},
-	"kitchen": {"wall": ["oven", "quern", "jug_large", "basket", "sack", "jug_small"], "mid": ["table"]},
-	"storage": {"wall": ["jug_large", "sack", "jug_large", "basket", "stone_vessel", "sack"], "mid": []},
+	"kitchen": {"wall": ["oven", "quern", "storage_jar", "basket", "sack", "cooking_pot"], "mid": ["table"]},
+	"storage": {"wall": ["storage_jar", "sack", "jug_large", "basket", "storage_jar", "sack"], "mid": []},
 	"basement": {"wall": ["jug_large", "sack", "jug_large"], "mid": []},
 	"hall": {"wall": ["mat_rolled", "basket"], "mid": []},
 }

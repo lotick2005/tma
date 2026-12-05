@@ -69,16 +69,21 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	var size := LOCAL_CHUNK if local else CHUNK
 	var cx := floori(center.x / size)
 	var cz := floori(center.z / size)
-	var key := "%d:%d:%d:%d:%d" % [mat.get_instance_id(), layer, int(local), cx, cz]
-	var st: SurfaceTool = _batches.get(key)
-	if st == null:
-		st = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_batches[key] = st
-		# Узел ставится в середину куска: дальность видимости считается от него
-		_batch_info[key] = [mat, layer, local, Vector3((cx + 0.5) * size, 0.0, (cz + 0.5) * size)]
-	var origin: Vector3 = _batch_info[key][3]
-	st.append_from(mesh, 0, Transform3D(Basis(), -origin) * xform)
+	# Меш из нескольких поверхностей (модель с несколькими материалами): каждая — в пакет своего материала
+	for s in mesh.get_surface_count():
+		var smat: Material = mesh.surface_get_material(s) if mesh.get_surface_count() > 1 else null
+		if smat == null:
+			smat = mat
+		var key := "%d:%d:%d:%d:%d" % [smat.get_instance_id(), layer, int(local), cx, cz]
+		var st: SurfaceTool = _batches.get(key)
+		if st == null:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_batches[key] = st
+			# Узел ставится в середину куска: дальность видимости считается от него
+			_batch_info[key] = [smat, layer, local, Vector3((cx + 0.5) * size, 0.0, (cz + 0.5) * size)]
+		var origin: Vector3 = _batch_info[key][3]
+		st.append_from(mesh, s, Transform3D(Basis(), -origin) * xform)
 
 
 ## Экземпляр повторяющегося предмета (MultiMeshInstance3D по кускам INSTANCE_CHUNK м, «местный»).

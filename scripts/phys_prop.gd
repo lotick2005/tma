@@ -62,9 +62,17 @@ func setup(kind_name: String) -> void:
 	var size: Array = info.size
 	# Форма — выпуклая оболочка видимого меша (полировка демо 9, п. 3): модель не может войти в стену или пол глубже,
 	# чем её форма (раньше — восьмигранник / коробка по числам из data/stealth.gd, местами меньше модели)
-	var hull := ConvexPolygonShape3D.new()
-	hull.points = _hull_points(mi.mesh)
-	cs.shape = hull
+	# «Только стоя» (ящик, клетка) — коробка по габариту модели: сложная оболочка (клетка — 169 точек) после толчка
+	# оседает в пол на ~2 см, коробка — нет; наклона у таких нет, коробка повторяет силуэт
+	if PropLibrary.info(info.mesh).get("upright_only", false):
+		var box := BoxShape3D.new()
+		box.size = ab.size
+		cs.shape = box
+		cs.position = ab.get_center()
+	else:
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = _hull_points(mi.mesh)
+		cs.shape = hull
 	_height = ab.end.y
 	match info.shape:
 		"cyl":
