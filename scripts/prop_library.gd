@@ -32,7 +32,17 @@ static func material() -> ShaderMaterial:
 
 ## Материал предмета: у следов волочения — свой (текстура с прозрачностью), у моделей — своя текстура,
 ## у остальных — общий атлас.
+## Меш из нескольких поверхностей (модель с несколькими материалами, ниша со светильником-моделью) несёт материалы
+## сам — тогда null (без material_override).
 static func material_for(kind: String) -> ShaderMaterial:
+	var inf: Dictionary = P.PROPS.get(kind, {})
+	if mesh(kind).get_surface_count() > 1:
+		return null
+	return base_material(kind)
+
+
+## Материал вида без учёта поверхностей меша.
+static func base_material(kind: String) -> ShaderMaterial:
 	var inf: Dictionary = P.PROPS.get(kind, {})
 	if inf.has("model"):
 		return CharacterModel.material(inf.model)
@@ -76,14 +86,20 @@ static func mesh(kind: String) -> Mesh:
 			var inf := info(kind)
 			assert(inf.has("model"), "PropLibrary: нет меша для «%s»" % kind)
 			# model_scale, model_yaw (реестр): модель крупнее и развёрнута (печь гончара — топкой к −Z)
+			# model_at — сдвиг модели (полка гончара — задней стороной к стене, z = 0)
 			var mb := Basis(Vector3.UP, deg_to_rad(float(inf.get("model_yaw", 0.0)))).scaled(Vector3.ONE * float(inf.get("model_scale", 1.0)))
-			m = _model(inf.model, Transform3D(mb, Vector3.ZERO))
+			m = _model(inf.model, Transform3D(mb, inf.get("model_at", Vector3.ZERO)))
 		if info(kind).get("upright_only", false) and info(kind).get("settle", false):
 			push_error("PropLibrary: «%s» — upright_only и settle вместе нельзя (только стоя)" % kind)
 		if rests(kind):
 			m = MeshRest.rest(m, info(kind).has("model"), info(kind).get("settle", false) and not info(kind).get("upright_only", false))
 		elif info(kind).get("lean", false):
 			m = MeshRest.lean(m)
+		# Несколько поверхностей: у каждой свой материал (у поверхности без своего — материал вида)
+		if m.get_surface_count() > 1:
+			for s in m.get_surface_count():
+				if m.surface_get_material(s) == null:
+					m.surface_set_material(s, base_material(kind))
 		_meshes[kind] = m
 	return _meshes[kind]
 
@@ -162,43 +178,67 @@ static func _model(name: String, xf := Transform3D()) -> ArrayMesh:
 ## Несколько копий модели в одном меше: [[xf, от–до по X модели (Vector2)], …]. Отрезок по X режет треугольники
 ## по плоскости (обломки копья); срез не закрывается — на тонком древке дыры не видно.
 ## Нормалей в файлах нет — считаются заново, сглаженные (где у соседних треугольников общие вершина и uv).
-static func _model_parts(name: String, parts: Array) -> ArrayMesh:
+## Модель с несколькими материалами (модели из Blender: водоём, полка гончара, круг, клетка) — меш с теми же
+## поверхностями, у каждой свой psx-материал с текстурой поверхности (surface_material); skip — имена материалов
+## поверхностей, которые не нужны (раскрытая клетка — без голубей).
+static func _model_parts(name: String, parts: Array, skip: Array = []) -> ArrayMesh:
 	var inst: Node = (load(CharacterModel.MODEL_DIR + name + ".glb") as PackedScene).instantiate()
 	var mi: MeshInstance3D = inst.find_children("*", "MeshInstance3D", true, false)[0]
-	var arr: Array = mi.mesh.surface_get_arrays(0)
+	var src: Mesh = mi.mesh
 	var own := mi.transform
+	var multi := src.get_surface_count() > 1
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var smat := src.surface_get_material(si)
+		if smat and String(smat.resource_name) in skip:
+			continue
+		var arr: Array = src.surface_get_arrays(si)
+		var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			for i in verts.size():
+				idx.append(i)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for part: Array in parts:
+			var xf: Transform3D = (part[0] as Transform3D) * own
+			var cut: Vector2 = part[1]
+			for t in range(0, idx.size(), 3):
+				# Вершина многоугольника: [точка, uv] в координатах модели
+				var poly := []
+				for k in 3:
+					var i := idx[t + k]
+					poly.append([verts[i], uvs[i]])
+				if cut.x > -INF:
+					poly = _clip_x(poly, cut.x, 1.0)
+				if cut.y < INF and poly.size() >= 3:
+					poly = _clip_x(poly, cut.y, -1.0)
+				for k in range(1, poly.size() - 1):
+					for v: Array in [poly[0], poly[k], poly[k + 1]]:
+						st.set_uv(v[1])
+						st.add_vertex(xf * (v[0] as Vector3))
+		st.index()
+		st.generate_normals()
+		st.commit(out)
+		if multi:
+			out.surface_set_material(out.get_surface_count() - 1, surface_material(name, si, smat))
 	inst.free()
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-	if idx.is_empty():
-		for i in verts.size():
-			idx.append(i)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for part: Array in parts:
-		var xf: Transform3D = (part[0] as Transform3D) * own
-		var cut: Vector2 = part[1]
-		for t in range(0, idx.size(), 3):
-			# Вершина многоугольника: [точка, uv] в координатах модели
-			var poly := []
-			for k in 3:
-				var i := idx[t + k]
-				poly.append([verts[i], uvs[i]])
-			if cut.x > -INF:
-				poly = _clip_x(poly, cut.x, 1.0)
-			if cut.y < INF and poly.size() >= 3:
-				poly = _clip_x(poly, cut.y, -1.0)
-			for k in range(1, poly.size() - 1):
-				for v: Array in [poly[0], poly[k], poly[k + 1]]:
-					st.set_uv(v[1])
-					st.add_vertex(xf * (v[0] as Vector3))
-	st.index()
-	st.generate_normals()
-	return st.commit()
+	return out
 
 
-## Отрезать от многоугольника всё, где side × (x − at) < 0 (Сазерленд — Ходжмен; uv — по интерполяции).
+static var _surface_mats := {}
+
+
+## psx-материал одной поверхности модели (своя текстура поверхности).
+static func surface_material(name: String, si: int, src: Material) -> ShaderMaterial:
+	var key := "%s:%d" % [name, si]
+	if not _surface_mats.has(key):
+		var tex: Texture2D = (src as BaseMaterial3D).albedo_texture if src is BaseMaterial3D else null
+		_surface_mats[key] = PsxMaterial.make(tex)
+	return _surface_mats[key]
+
+
 static func _clip_x(poly: Array, at: float, side: float) -> Array:
 	var out := []
 	for i in poly.size():
@@ -515,6 +555,10 @@ static func _make_lamp_niche_lit() -> Mesh:
 	return _niche(true)
 
 
+## Где на полке ниши стоит светильник (низ, координаты ниши).
+const NICHE_LAMP := Vector3(0.0, 1.345, -0.07)
+
+
 static func _niche(lit: bool) -> Mesh:
 	var b := PB.new()
 	# «Углубление» (у горящей — освещённая огнём глина) и копоть над ним
@@ -525,11 +569,13 @@ static func _niche(lit: bool) -> Mesh:
 	b.box(Vector3(-0.23, 1.53, -0.035), Vector3(0.08, 0.42, 0.07), Tile.STONE)
 	b.box(Vector3(0.23, 1.53, -0.035), Vector3(0.08, 0.42, 0.07), Tile.STONE)
 	b.box(Vector3(0, 1.75, -0.035), Vector3(0.54, 0.08, 0.07), Tile.STONE)
-	# Светильник: круглое тело и носик (к огоньку)
-	b.lathe([Vector2(0, 0), Vector2(0.045, 0), Vector2(0.055, 0.02), Vector2(0.025, 0.04), Vector2(0, 0.035)], 6,
-		Tile.CLAY, Vector3(0, 1.345, -0.09))
-	b.box(Vector3(0, 1.365, -0.13), Vector3(0.035, 0.018, 0.06), Tile.CLAY)
-	return b.commit()
+	# Светильник на полке — модель prop_oil_lamp (носик к −Z, к огоньку из реестра): второй поверхностью со своим
+	# материалом (у ниши — атлас, его ставит PropLibrary.mesh)
+	var m := b.commit()
+	var lamp := _model_parts("prop_oil_lamp", [[Transform3D(Basis(Vector3.UP, PI * 0.5), NICHE_LAMP), Vector2(-INF, INF)]])
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lamp.surface_get_arrays(0))
+	m.surface_set_material(1, base_material("lamp_floor_lit"))
+	return m
 
 
 static func _make_rope_coil() -> Mesh:
@@ -678,29 +724,9 @@ static func _make_sack_fallen() -> Mesh:
 	return _model("prop_sack", Transform3D(Basis(Vector3.FORWARD, deg_to_rad(84.0)), Vector3.ZERO))
 
 
-## Пустая клетка (голуби улетели — дверца сорвана в панике): стоит как задумана (upright_only, полировка демо 11),
-## треугольники голубей (почти белые на текстуре модели) убраны.
+## Пустая клетка (голуби улетели в панике): та же модель prop_dove_cage без поверхности голубей.
 static func _make_dove_cage_open() -> Mesh:
-	var img: Image = (load(CharacterModel.MODEL_DIR + "prop_dove_cage_0.png") as Texture2D).get_image()
-	if img.is_compressed():
-		img.decompress()
-	var src := _model("prop_dove_cage")
-	var arr := src.surface_get_arrays(0)
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t in range(0, idx.size(), 3):
-		var c := (uv[idx[t]] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0
-		var px := img.get_pixel(clampi(int(c.x * img.get_width()), 0, img.get_width() - 1), clampi(int(c.y * img.get_height()), 0, img.get_height() - 1))
-		if px.v > 0.7 and px.s < 0.2:
-			continue
-		for k in 3:
-			st.set_uv(uv[idx[t + k]])
-			st.add_vertex(v[idx[t + k]])
-	st.generate_normals()
-	return st.commit()
+	return _model_parts("prop_dove_cage", [[Transform3D(), Vector2(-INF, INF)]], ["dove"])
 
 
 ## Сорванное полотнище лотка на земле: то же полотнище, положенное плашмя (по поверхности его кладёт drape).
@@ -731,16 +757,6 @@ static func _make_stall_cloth_white_torn() -> Mesh:
 	return _torn_cloth(Tile.CLOTH_WHITE, 303)
 
 
-static func _make_stall_cloth_red() -> Mesh:
-	return _stall_cloth(Tile.CLOTH_FADED, 301)
-
-
-static func _make_stall_cloth_ochre() -> Mesh:
-	return _stall_cloth(Tile.CLOTH_SAND, 302)
-
-
-static func _make_stall_cloth_white() -> Mesh:
-	return _stall_cloth(Tile.CLOTH_WHITE, 303)
 
 
 ## Высыпанное зерно: неровное пятно соломенного цвета и россыпь зёрен вокруг.
@@ -782,46 +798,6 @@ static func _carve_lines(b: PB, c: Vector3, n: Vector3, w: float, h: float, rows
 			var lw := minf(rng.randf_range(0.012, 0.03), end - x)
 			b.box(c + u * (x + lw * 0.5) + Vector3.UP * y + n * 0.002, Vector3(lw, step * 0.45, 0.004), tile, bs)
 			x += lw + rng.randf_range(0.006, 0.014)
-
-
-## Общественный водоём для омовения (полировка демо 11, площадь A): восьмигранная каменная чаша по пояс (~0,82 м) на
-## ступени вокруг, внутри тёмная вода; на лицевой грани (+Z) — резная надпись (табличка «s_basin»). К северу (−Z) —
-## каменный желоб и колодец с воротом (сруб-кольцо, два столба, вал с ручкой, верёвка, ведро на краю).
-static func _make_public_basin() -> Mesh:
-	var b := PB.new()
-	# Ступень вокруг
-	b.lathe([Vector2(1.45, 0.0), Vector2(1.45, 0.15), Vector2(1.02, 0.15)], 8, Tile.STONE, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
-	# Чаша: стенка, закраина, внутренняя стенка до воды
-	b.lathe([Vector2(1.0, 0.15), Vector2(1.0, 0.72), Vector2(1.08, 0.75), Vector2(1.08, 0.82), Vector2(0.88, 0.82), Vector2(0.86, 0.62)],
-		8, Tile.STONE, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
-	b.lathe([Vector2(0.86, 0.62), Vector2(0.0, 0.62)], 8, Tile.BASALT, Vector3.ZERO, Basis(Vector3.UP, PI / 8.0))
-	# Надпись: плита на лицевой грани (+Z) и резьба по ней
-	b.box(Vector3(0.0, 0.44, 0.955), Vector3(0.66, 0.3, 0.1), Tile.STONE)
-	_carve_lines(b, Vector3(0.0, 0.44, 1.005), Vector3.BACK, 0.56, 0.22, 4, 31)
-	# Желоб: каменное корыто с водой, вплотную к ступени чаши
-	var tc := Vector3(-0.55, 0.0, -1.75)
-	b.box(tc + Vector3(0.0, 0.03, 0.0), Vector3(1.4, 0.06, 0.5), Tile.STONE)
-	for z in [-0.21, 0.21]:
-		b.box(tc + Vector3(0.0, 0.25, z), Vector3(1.4, 0.4, 0.08), Tile.STONE)
-	for x in [-0.66, 0.66]:
-		b.box(tc + Vector3(x, 0.25, 0.0), Vector3(0.08, 0.4, 0.34), Tile.STONE)
-	b.box(tc + Vector3(0.0, 0.34, 0.0), Vector3(1.24, 0.02, 0.34), Tile.BASALT)
-	# Колодец с воротом
-	var wc := Vector3(0.0, 0.0, -2.95)
-	b.lathe([Vector2(0.6, 0.0), Vector2(0.6, 0.72), Vector2(0.64, 0.75), Vector2(0.64, 0.8), Vector2(0.42, 0.8), Vector2(0.42, 0.3)],
-		8, Tile.STONE, wc, Basis(Vector3.UP, PI / 8.0))
-	b.lathe([Vector2(0.42, 0.3), Vector2(0.0, 0.3)], 8, Tile.BASALT, wc)
-	for z in [-0.66, 0.66]:
-		b.box(wc + Vector3(0.0, 0.85, z), Vector3(0.12, 1.7, 0.12), Tile.WOOD_DARK)
-	b.lathe([Vector2(0.055, -0.72), Vector2(0.055, 0.72)], 6, Tile.WOOD, wc + Vector3(0.0, 1.4, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
-	b.lathe([Vector2(0.075, -0.18), Vector2(0.075, 0.18)], 6, Tile.SACK, wc + Vector3(0.0, 1.4, 0.0), Basis(Vector3.RIGHT, PI * 0.5))
-	b.box(wc + Vector3(0.0, 1.4, 0.8), Vector3(0.04, 0.04, 0.12), Tile.WOOD_DARK)
-	b.box(wc + Vector3(0.0, 1.3, 0.86), Vector3(0.04, 0.24, 0.04), Tile.WOOD_DARK)
-	b.box(wc + Vector3(0.0, 1.21, 0.92), Vector3(0.04, 0.04, 0.14), Tile.WOOD_DARK)
-	b.box(wc + Vector3(0.0, 0.88, 0.0), Vector3(0.012, 1.0, 0.012), Tile.SACK)
-	b.lathe([Vector2(0.0, 0.0), Vector2(0.11, 0.0), Vector2(0.13, 0.2), Vector2(0.11, 0.2), Vector2(0.09, 0.03)], 6, Tile.WOOD,
-		wc + Vector3(0.0, 0.8, 0.53))
-	return b.commit()
 
 
 ## Гиря менялы с надписью (полировка демо 11, табличка «s_weight»): каменная, восьмигранная, с резьбой на боку (+Z).
@@ -1176,14 +1152,6 @@ static func _make_table_tipped() -> Mesh:
 
 # ─── Интерьер ────────────────────────────────────────────────────────────────
 
-static func _make_table_low() -> Mesh:
-	var b := PB.new()
-	b.box(Vector3(0, 0.36, 0), Vector3(1.0, 0.05, 0.6), Tile.WOOD)
-	for p in [Vector2(-0.42, -0.24), Vector2(0.42, -0.24), Vector2(0.42, 0.24), Vector2(-0.42, 0.24)]:
-		b.box(Vector3(p.x, 0.17, p.y), Vector3(0.05, 0.34, 0.05), Tile.WOOD_DARK)
-	return b.commit()
-
-
 ## Табурет 0,46 м (модель prop_stool).
 static func _make_stool() -> Mesh:
 	return _model("prop_stool")
@@ -1257,42 +1225,10 @@ static func _make_pillow() -> Mesh:
 	return b.commit()
 
 
-## Деревянное ложе в богатом доме: рама на ножках, тюфяк, покрывало, валик под голову.
-static func _make_bed() -> Mesh:
-	var b := PB.new()
-	for p in [Vector2(-0.4, -0.9), Vector2(0.4, -0.9), Vector2(0.4, 0.9), Vector2(-0.4, 0.9)]:
-		b.box(Vector3(p.x, 0.22, p.y), Vector3(0.07, 0.44, 0.07), Tile.WOOD_DARK)
-	b.box(Vector3(0, 0.4, 0), Vector3(0.9, 0.06, 1.9), Tile.WOOD)
-	b.box(Vector3(0, 0.5, 0), Vector3(0.82, 0.14, 1.8), Tile.LINEN)
-	b.box(Vector3(0, 0.585, 0.25), Vector3(0.86, 0.04, 1.3), Tile.CLOTH_RED)
-	b.lathe([Vector2(0, -0.38), Vector2(0.1, -0.38), Vector2(0.1, 0.38), Vector2(0, 0.38)], 6, Tile.LINEN,
-		Vector3(0, 0.66, -0.75), Basis(Vector3.BACK, PI * 0.5))
-	b.box(Vector3(0, 0.62, -0.95), Vector3(0.9, 0.3, 0.06), Tile.WOOD_DARK)
-	return b.commit()
-
-
-## Глиняный светильник на полу (носик в −Z).
-## Погасший светильник (полировка демо 6): опрокинут — лежит на боку носиком вбок, масло вытекло тёмным пятном.
-## Потухшие на уровне — только такие (выпал из руки, опрокинули), горящие стоят (lamp_floor_lit).
+## Погасший опрокинутый светильник (модель prop_oil_lamp вверх дном, носик в сторону); лёг устойчиво — MeshRest (settle).
 static func _make_lamp_floor() -> Mesh:
-	var b := PB.new()
-	var tip := Basis(Vector3.BACK, 1.45) * Basis(Vector3.UP, 0.5)
-	b.xf = Transform3D(tip, Vector3(0.0, 0.05, 0.0))
-	_lamp_body(b)
-	b.xf = Transform3D()
-	_blob(b, Vector3(0.06, 0.005, -0.03), 0.09, 0.06, Tile.SOOT, 211, 7)
-	return b.commit()
+	return _model("prop_oil_lamp", Transform3D(Basis(Vector3.BACK, PI - 0.2) * Basis(Vector3.UP, 0.4), Vector3.ZERO))
 
-
-static func _make_lamp_floor_lit() -> Mesh:
-	var b := PB.new()
-	_lamp_body(b)
-	return b.commit()
-
-
-static func _lamp_body(b: PB) -> void:
-	b.lathe([Vector2(0, 0), Vector2(0.04, 0), Vector2(0.05, 0.02), Vector2(0.022, 0.038), Vector2(0, 0.033)], 6, Tile.CLAY)
-	b.box(Vector3(0, 0.022, -0.055), Vector3(0.032, 0.018, 0.06), Tile.CLAY)
 
 
 # ─── Рынок ───────────────────────────────────────────────────────────────────
@@ -1400,65 +1336,11 @@ static func _make_lamb_bones() -> Mesh:
 
 # ─── Гончар ──────────────────────────────────────────────────────────────────
 
-## Гончарный круг: нижний маховик, ось, верхний круг с недоделанным горшком.
-## Гончарный круг (полировка демо 6: раньше не узнавался): внизу тяжёлый каменный маховик (его крутят ногой), из него
-## вверх — деревянная ось, наверху — маленький рабочий круг с недоделанным горшком (мокрая глина, вытянутые стенки);
-## рядом низкая скамья гончара. Миска с водой и ком глины — отдельными видами (реестр: also).
-static func _make_potters_wheel() -> Mesh:
-	var b := PB.new()
-	# Маховик: толстый каменный диск Ø 0,7 м с ободом
-	b.lathe([Vector2(0, 0.0), Vector2(0.3, 0.0), Vector2(0.35, 0.04), Vector2(0.35, 0.13), Vector2(0.3, 0.16), Vector2(0, 0.16)],
-		12, Tile.STONE)
-	# Ось и подпятник
-	b.lathe([Vector2(0, 0.16), Vector2(0.035, 0.16), Vector2(0.03, 0.74), Vector2(0, 0.74)], 6, Tile.WOOD_DARK)
-	b.box(Vector3(0, 0.45, 0.0), Vector3(0.6, 0.05, 0.06), Tile.WOOD_DARK)
-	b.box(Vector3(0.28, 0.25, 0.0), Vector3(0.05, 0.45, 0.05), Tile.WOOD_DARK)
-	b.box(Vector3(-0.28, 0.25, 0.0), Vector3(0.05, 0.45, 0.05), Tile.WOOD_DARK)
-	# Рабочий круг Ø 0,4 м и на нём горшок: широкое дно, вытянутые тонкие стенки, край неровный
-	b.lathe([Vector2(0, 0.74), Vector2(0.2, 0.74), Vector2(0.2, 0.79), Vector2(0, 0.79)], 10, Tile.WOOD)
-	b.lathe([Vector2(0, 0.79), Vector2(0.11, 0.79), Vector2(0.13, 0.84), Vector2(0.12, 0.92), Vector2(0.085, 0.99),
-		Vector2(0.095, 1.03), Vector2(0.08, 1.02), Vector2(0.07, 0.97), Vector2(0.1, 0.9), Vector2(0, 0.85)], 9, Tile.CLAY)
-	# Скамья гончара сзади
-	b.box(Vector3(0.0, 0.42, 0.62), Vector3(0.55, 0.06, 0.3), Tile.WOOD)
-	b.box(Vector3(-0.22, 0.2, 0.62), Vector3(0.06, 0.4, 0.26), Tile.WOOD_DARK)
-	b.box(Vector3(0.22, 0.2, 0.62), Vector3(0.06, 0.4, 0.26), Tile.WOOD_DARK)
-	return b.commit()
-
-
-## Миска с водой у гончарного круга: глиняная миска, тёмная вода.
-static func _make_water_bowl() -> Mesh:
-	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.09, 0), Vector2(0.15, 0.06), Vector2(0.16, 0.1), Vector2(0.14, 0.1), Vector2(0.13, 0.07),
-		Vector2(0, 0.07)], 8, Tile.CLAY_DARK)
-	b.lathe([Vector2(0, 0.075), Vector2(0.135, 0.075), Vector2(0, 0.076)], 8, Tile.SOOT)
-	return b.commit()
-
-
 ## Ком сырой глины на доске: неровный бугор.
 static func _make_clay_lump() -> Mesh:
 	var b := PB.new()
 	b.box(Vector3(0, 0.012, 0), Vector3(0.36, 0.024, 0.26), Tile.WOOD)
 	_lump(b, Vector3(0.0, 0.024, 0.0), 0.12, 0.1, 0.13, Tile.CLAY_DARK, 233)
-	return b.commit()
-
-
-## Полки у стены с горшками (точка — у стены, полки смотрят в −Z).
-static func _make_pot_shelf() -> Mesh:
-	var b := PB.new()
-	b.xf = Transform3D(Basis(), Vector3(0, 0, -0.23))
-	for x in [-0.78, 0.78]:
-		b.box(Vector3(x, 0.9, 0), Vector3(0.06, 1.8, 0.42), Tile.WOOD_DARK)
-	var rng := _rng(55)
-	for k in 3:
-		var y := 0.35 + k * 0.6
-		b.box(Vector3(0, y, 0), Vector3(1.6, 0.04, 0.42), Tile.WOOD)
-		var x := -0.6
-		while x < 0.65:
-			var h := rng.randf_range(0.14, 0.3)
-			var r := rng.randf_range(0.07, 0.12)
-			b.lathe([Vector2(0, 0), Vector2(r * 0.6, 0), Vector2(r, h * 0.45), Vector2(r * 0.55, h), Vector2(0, h)], 6,
-				Tile.CLAY if rng.randf() < 0.6 else Tile.CLAY_DARK, Vector3(x, y + 0.02, rng.randf_range(-0.06, 0.06)))
-			x += r * 2.0 + 0.06
 	return b.commit()
 
 
@@ -2459,20 +2341,6 @@ static func _make_blood_splatter() -> Mesh:
 
 # ─── Паника и святые ─────────────────────────────────────────────────────────
 
-## Брошенные носилки: две жерди, провисшее полотно, один конец упал на землю.
-static func _make_litter() -> Mesh:
-	var b := PB.new()
-	var tilt := Basis(Vector3.RIGHT, 0.12)
-	for x in [-0.3, 0.3]:
-		b.box(Vector3(x, 0.17, 0), Vector3(0.05, 0.05, 2.2), Tile.WOOD, tilt)
-	for z in [-0.55, 0.55]:
-		b.box(tilt * Vector3(0, 0.19, z), Vector3(0.62, 0.04, 0.04), Tile.WOOD_DARK, tilt)
-	b.quad(tilt * Vector3(-0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.17, -0.7), tilt * Vector3(0.28, 0.12, 0.7),
-		tilt * Vector3(-0.28, 0.12, 0.7), Tile.LINEN, true)
-	_lump(b, tilt * Vector3(0.05, 0.12, 0.2), 0.22, 0.3, 0.07, Tile.LINEN, 107, 7)
-	return b.commit()
-
-
 ## Погребальная пелена: длинная льняная лента зацепилась за гвоздь на углу (~1 м) и тянется по улице
 ## (по −Z) на 3 м, перекручиваясь.
 static func _make_shroud_strip() -> Mesh:
@@ -2697,13 +2565,12 @@ static func _make_hearth_embers() -> Mesh:
 	return b.commit()
 
 
-## Миска с недоеденной едой: глиняная миска, похлёбка, кусок лепёшки на краю.
-static func _make_bowl_food() -> Mesh:
+## Похлёбка в миске (bowl_food: модель prop_bowl): тёмная гуща на дне и кусок лепёшки — внутри миски.
+static func _make_bowl_stew() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0, 0), Vector2(0.06, 0), Vector2(0.11, 0.05), Vector2(0.12, 0.07), Vector2(0.1, 0.065)], 8, Tile.CLAY)
-	b.lathe([Vector2(0, 0.045), Vector2(0.1, 0.045), Vector2(0, 0.05)], 8, Tile.FOOD)
-	b.lathe([Vector2(0, 0), Vector2(0.06, 0), Vector2(0.065, 0.01), Vector2(0, 0.015)], 6, Tile.FOOD, Vector3(0.14, 0.0, 0.05),
-		Basis(Vector3.FORWARD, 0.2))
+	b.lathe([Vector2(0, 0.03), Vector2(0.075, 0.03), Vector2(0.085, 0.036), Vector2(0, 0.04)], 8, Tile.FOOD)
+	b.lathe([Vector2(0, 0.0), Vector2(0.05, 0.0), Vector2(0.052, 0.008), Vector2(0, 0.012)], 6, Tile.FOOD, Vector3(0.03, 0.038, 0.02),
+		Basis(Vector3.FORWARD, 0.15))
 	return b.commit()
 
 

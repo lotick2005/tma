@@ -93,8 +93,9 @@ static func rest(m: Mesh, model := false, settle := false) -> ArrayMesh:
 			var y := v[e.y].y - lo
 			v[e.y].y = 0.0 if y < flat else y
 			surfs[e.x][Mesh.ARRAY_VERTEX] = v
-	for arr: Array in surfs:
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	for s in surfs.size():
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfs[s])
+		out.surface_set_material(s, m.surface_get_material(s))
 	return out
 
 
@@ -209,7 +210,8 @@ static func lean(m: Mesh) -> ArrayMesh:
 			back = maxf(back, p.z)
 	var flat := clampf((hi - lo) * FLAT_K, FLAT_MIN, FLAT_MAX * 0.5)
 	var out := ArrayMesh.new()
-	for arr: Array in surfs:
+	for s in surfs.size():
+		var arr: Array = surfs[s]
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		for i in v.size():
 			var p := v[i] - Vector3(0.0, lo, back + 0.003)
@@ -218,4 +220,5 @@ static func lean(m: Mesh) -> ArrayMesh:
 			v[i] = p
 		arr[Mesh.ARRAY_VERTEX] = v
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(s, m.surface_get_material(s))
 	return out
