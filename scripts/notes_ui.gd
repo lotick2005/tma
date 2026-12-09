@@ -4,26 +4,26 @@ extends CanvasLayer
 ## тёмная подложка, игра на паузе.
 ##  • open_note(id) — прочитать записку из мира (зовёт HeroHands по ПКМ). ПКМ — дальше по страницам, на последней — закрыть.
 ##    Прочитанная попадает в журнал: GameState.read_notes (id в порядке прочтения).
-##  • Священная записка — цитата, под ней подпись-источник, пустая строка и приписка (чуть темнее). Если всё вместе не
-##    влезает в лист — две страницы: цитата с подписью, потом приписка. Шрифт не уменьшаем (BODY_FONT).
+##  • Лист — материал записки (свиток, восковая табличка, дощечка, черепок; у надписей — камень, свинец, дерево), фон
+##    рисует NoteMaterials кодом. Текст лежит внутри формы, цвет букв — по материалу.
+##  • Священная записка — цитата, под ней подпись-источник, пустая строка и приписка (чуть бледнее). Если всё вместе не
+##    влезает в лист — две страницы: цитата с подписью, потом приписка. Шрифт не уменьшаем (Public Pixel 8 px).
+##  • При первом прочтении сначала ~ORIG_HOLD с виден текст на языке автора (поле original: иврит справа налево или
+##    греческий), потом за ORIG_FADE с он растворяется дизерингом и проступает русский. ПКМ в это время — сразу русский.
+##    Из журнала — сразу русский.
 ##  • Tab — журнал: список прочитанных. W / S (или колесо мыши) — выбрать, ПКМ (или ЛКМ) — перечитать, ПКМ — назад к
 ##    списку, Tab — закрыть.
 ## Звук: свиток — parchment, табличка и черепок — wood_clack (play_2d с «always»: на паузе тоже звучит).
 
 enum Mode { NONE, READ, JOURNAL, JOURNAL_READ }
 
-const TEXT_COLOR := {
-	"sacred": Color(0.86, 0.79, 0.62),
-	"soldier": Color(0.80, 0.77, 0.71),
-	"madman": Color(0.84, 0.70, 0.62),
-	"inscription": Color(0.82, 0.80, 0.74),
-}
-## Приписка под цитатой — чуть темнее цитаты.
-const ADDENDUM_COLOR := Color(0.70, 0.63, 0.48)
-## Размер шрифта текста записки (ниже 11 при 320×240 уже не читается) и высота места под текст на листе, пикселей.
-const BODY_FONT := 11
-const BODY_W := 248.0
-const BODY_H := 132.0
+## Цвет заголовка журнала.
+const HEAD_COLOR := Color(0.86, 0.79, 0.62)
+## Материал по умолчанию — по виду записки в мире (если в данных нет поля material).
+const FORM_MATERIAL := {"scroll": "scroll", "tablet": "wood", "shard": "shard", "stone": "stone", "board": "wood"}
+## Оригинал: сколько виден, с, и за сколько растворяется в перевод, с.
+const ORIG_HOLD := 0.8
+const ORIG_FADE := 0.4
 ## Зазор между подписью-источником и припиской («пустая строка»), пикселей.
 const GAP := 8
 const DIM := Color(0.55, 0.5, 0.43)
@@ -40,7 +40,15 @@ var _page_i := 0
 var _player: Player
 var _sel := 0
 var _dim: ColorRect
-var _page: ColorRect
+var _page: Control
+var _bg: TextureRect
+var _body_w := 208.0
+var _body_h := 160.0
+var _orig_box: VBoxContainer
+var _orig: Label
+var _mat_ru: ShaderMaterial
+var _mat_orig: ShaderMaterial
+var _orig_tween: Tween
 var _body: VBoxContainer
 var _text: Label
 var _source: Label
@@ -74,9 +82,10 @@ func open_note(id: String) -> void:
 	if Notes.info(id).is_empty() or is_open():
 		return
 	# Надписи в мире (водоём, гиря, доска) — не в журнал (полировка демо 11)
-	if not Notes.is_sign(id) and not GameState.read_notes.has(id):
+	var first := not Notes.is_sign(id) and not GameState.read_notes.has(id)
+	if first:
 		GameState.read_notes.append(id)
-	_fill_page(id)
+	_fill_page(id, first)
 	_sound(id)
 	get_tree().paused = true
 	_show(Mode.READ)
@@ -96,10 +105,18 @@ func _input(event: InputEvent) -> void:
 	match mode:
 		Mode.READ:
 			if event.is_action_pressed("interact"):
-				_close()
+				if _orig_tween != null:
+					_end_original()
+				elif _page_i < _pages.size() - 1:
+					_turn_page()
+				else:
+					_close()
 		Mode.JOURNAL_READ:
 			if event.is_action_pressed("interact") or _is_click(event):
-				_show(Mode.JOURNAL)
+				if _page_i < _pages.size() - 1:
+					_turn_page()
+				else:
+					_show(Mode.JOURNAL)
 			elif event.is_action_pressed("journal"):
 				_close()
 		Mode.JOURNAL:
@@ -130,12 +147,14 @@ func _can_open_journal() -> bool:
 
 
 func _close() -> void:
+	_end_original()
 	_show(Mode.NONE)
 	get_tree().paused = false
 
 
 ## Закрыть записку или журнал, не снимая паузу: её теперь держит экран паузы (ClickToStart — Esc, курсор отпущен).
 func close_for_pause() -> void:
+	_end_original()
 	_show(Mode.NONE)
 
 
@@ -148,10 +167,10 @@ func _wheel(event: InputEvent, button: MouseButton) -> bool:
 
 
 func _sound(id: String) -> void:
-	var form: String = Notes.info(id).get("form", "scroll")
-	if form == "scroll":
+	var mat := _material_of(id)
+	if mat == "scroll":
 		AudioManager.play_2d("parchment", {"always": true})
-	elif form == "stone" or form == "board":
+	elif mat == "stone" or mat == "lead" or Notes.is_sign(id):
 		return
 	else:
 		AudioManager.play_2d("wood_clack", {"always": true, "db": -4.0})
@@ -167,24 +186,82 @@ func _show(m: Mode) -> void:
 
 # ─── Наполнение ──────────────────────────────────────────────────────────────
 
-## Наполнить лист запиской id и поставить первую страницу.
-func _fill_page(id: String) -> void:
+func _material_of(id: String) -> String:
 	var inf := Notes.info(id)
-	var type: String = inf.get("type", "soldier")
-	var sacred: bool = type == "sacred"
-	var color: Color = TEXT_COLOR.get(type, TEXT_COLOR.soldier)
+	return inf.get("material", FORM_MATERIAL.get(inf.get("form", "scroll"), "scroll"))
+
+
+## Наполнить лист запиской id и поставить первую страницу. first — первое прочтение: сначала оригинал.
+func _fill_page(id: String, first := false) -> void:
+	var inf := Notes.info(id)
+	var sacred: bool = inf.get("type", "soldier") == "sacred"
+	var m := NoteMaterials.get_material(_material_of(id))
+	_bg.texture = m.tex
+	var r: Rect2 = m.rect
+	_body_w = r.size.x
+	_body_h = r.size.y
+	for box: VBoxContainer in [_body, _orig_box]:
+		box.position = r.position
+		box.size = r.size
+	for l: Label in [_text, _source, _addendum, _orig]:
+		l.custom_minimum_size.x = _body_w
+		l.add_theme_color_override("font_shadow_color", m.shadow)
 	_text.text = inf.get("text", "")
-	_text.add_theme_color_override("font_color", color)
+	_text.add_theme_color_override("font_color", m.ink)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if sacred else HORIZONTAL_ALIGNMENT_LEFT
 	_source.text = inf.get("source", "")
+	_source.add_theme_color_override("font_color", m.faint)
 	_addendum.text = inf.get("addendum", "")
-	_addendum.add_theme_color_override("font_color", ADDENDUM_COLOR)
+	_addendum.add_theme_color_override("font_color", m.faint)
+	# Оригинал: иврит — справа налево, по правому краю; греческий — как русский текст
+	var orig: String = inf.get("original", "")
+	_orig.text = orig
+	_orig.add_theme_color_override("font_color", m.ink)
+	var rtl := _is_hebrew(orig)
+	_orig.text_direction = Control.TEXT_DIRECTION_RTL if rtl else Control.TEXT_DIRECTION_LTR
+	_orig.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if rtl else HORIZONTAL_ALIGNMENT_LEFT
 	_pages = [{"quote": true, "addendum": true}]
 	# Не влезло одним листом — цитата с подписью, потом приписка
-	if inf.has("addendum") and _height_of({"quote": true, "addendum": true}) > BODY_H:
+	if inf.has("addendum") and _height_of({"quote": true, "addendum": true}) > _body_h:
 		_pages = [{"quote": true, "addendum": false}, {"quote": false, "addendum": true}]
 	_page_i = 0
 	_show_page()
+	_end_original()
+	if first and orig != "":
+		_start_original()
+
+
+func _is_hebrew(t: String) -> bool:
+	for i in t.length():
+		var c := t.unicode_at(i)
+		if c >= 0x0590 and c <= 0x05FF:
+			return true
+	return false
+
+
+## Оригинал виден ORIG_HOLD с, потом за ORIG_FADE с растворяется дизерингом в перевод.
+func _start_original() -> void:
+	_set_dissolve(0.0)
+	_orig_box.visible = true
+	_orig_tween = create_tween()
+	_orig_tween.tween_interval(ORIG_HOLD)
+	_orig_tween.tween_method(_set_dissolve, 0.0, 1.0, ORIG_FADE)
+	_orig_tween.finished.connect(_end_original)
+
+
+## Сразу перевод (дорастворилось, ПКМ, закрыли).
+func _end_original() -> void:
+	if _orig_tween != null:
+		_orig_tween.kill()
+		_orig_tween = null
+	_set_dissolve(1.0)
+	if _orig_box != null:
+		_orig_box.visible = false
+
+
+func _set_dissolve(t: float) -> void:
+	_mat_ru.set_shader_parameter("t", t)
+	_mat_orig.set_shader_parameter("t", t)
 
 
 func _turn_page() -> void:
@@ -199,7 +276,7 @@ func _show_page() -> void:
 	_source.visible = pg.quote and _source.text != ""
 	_gap.visible = pg.quote and pg.addendum
 	_addendum.visible = pg.addendum and _addendum.text != ""
-	_body.size = Vector2(BODY_W, BODY_H)
+	_body.size = Vector2(_body_w, _body_h)
 	_update_hint()
 
 
@@ -213,7 +290,7 @@ func _update_hint() -> void:
 		_hint.text = ("ПКМ — назад · Tab — закрыть" if last else "ПКМ — дальше · Tab — закрыть")
 
 
-## Высота страницы (какие части видны), пикселей, при ширине BODY_W.
+## Высота страницы (какие части видны), пикселей, при ширине места под текст.
 func _height_of(pg: Dictionary) -> float:
 	var h := 0.0
 	if pg.quote:
@@ -228,7 +305,7 @@ func _height_of(pg: Dictionary) -> float:
 
 
 func _label_h(l: Label) -> float:
-	l.size = Vector2(BODY_W, 1.0)
+	l.size = Vector2(_body_w, 1.0)
 	return l.get_minimum_size().y
 
 
@@ -238,17 +315,17 @@ func _fill_list() -> void:
 	_keys_label.text = "Ключи: %d из 3" % GameState.keys if GameState.current_level == "level_1" else ""
 	var ids := GameState.read_notes
 	if ids.is_empty():
-		_list.add_child(_label("Пусто", 10, DIM))
+		_list.add_child(_label("Пусто", UIFonts.TEXT, DIM))
 		_journal_hint.text = "Tab — закрыть"
 		return
-	_journal_hint.text = "W / S — выбрать · ПКМ — читать · Tab — закрыть"
-	# Окно списка: не больше 9 строк вокруг выбранной
+	_journal_hint.text = "W / S — выбрать · ПКМ — читать\nTab — закрыть"
+	# Окно списка: не больше 9 строк вокруг выбранной (строка 8 px + 1)
 	var first := clampi(_sel - 4, 0, maxi(ids.size() - 9, 0))
 	for i in range(first, mini(first + 9, ids.size())):
 		var inf := Notes.info(ids[i])
 		var title: String = inf.title if inf.has("title") else (inf.source.trim_prefix("— ") if inf.has("source") else _short(inf.get("text", "")))
 		var on := i == _sel
-		_list.add_child(_label(("› " if on else "  ") + title, 10, SELECT if on else DIM))
+		_list.add_child(_label(("› " if on else "  ") + title, UIFonts.TEXT, SELECT if on else DIM))
 
 
 func _short(t: String) -> String:
@@ -271,51 +348,71 @@ func _build() -> void:
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
 
-	# Лист: тёмная подложка по центру. Текст в столбце: цитата, подпись-источник (справа), зазор, приписка
-	_page = _panel(Vector2(276, 176))
+	# Лист: фон-материал на весь экран (вне формы прозрачно). Текст в столбце внутри формы: цитата, подпись-источник
+	# (справа), зазор, приписка. Поверх — оригинал (тот же столбец), растворяется в перевод
+	_mat_ru = ShaderMaterial.new()
+	_mat_ru.shader = preload("res://shaders/note_dissolve.gdshader")
+	_mat_orig = _mat_ru.duplicate()
+	_mat_orig.set_shader_parameter("invert", true)
+	_page = Control.new()
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_page)
+	_bg = TextureRect.new()
+	_bg.size = Vector2(320, 240)
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(_bg)
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 0)
 	_body.alignment = BoxContainer.ALIGNMENT_CENTER
-	_body.position = Vector2(14, 12)
-	_body.size = Vector2(BODY_W, BODY_H)
 	_page.add_child(_body)
-	_text = _label("", BODY_FONT, TEXT_COLOR.soldier)
-	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_text = _note_label()
 	_body.add_child(_text)
-	_source = _label("", BODY_FONT, DIM)
+	_source = _note_label()
+	_source.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_body.add_child(_source)
 	_gap = Control.new()
 	_gap.custom_minimum_size = Vector2(0, GAP)
 	_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_child(_gap)
-	_addendum = _label("", BODY_FONT, ADDENDUM_COLOR)
-	_addendum.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_addendum = _note_label()
 	_body.add_child(_addendum)
+	_orig_box = VBoxContainer.new()
+	_orig_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_orig_box.visible = false
+	_page.add_child(_orig_box)
+	_orig = _note_label()
+	_orig.material = _mat_orig
+	_orig_box.add_child(_orig)
 
 	_journal = _panel(Vector2(276, 176))
-	var title := _label("Журнал", 11, TEXT_COLOR.sacred)
+	var title := _label("Журнал", UIFonts.HEAD, HEAD_COLOR)
 	title.position = Vector2(14, 8)
 	_journal.add_child(title)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 1)
-	_list.position = Vector2(14, 28)
-	_list.size = Vector2(248, 130)
+	_list.position = Vector2(14, 32)
+	_list.size = Vector2(248, 96)
 	_journal.add_child(_list)
 	# Цепочка ключей (уровень 1): отдельной строкой под записками
-	_keys_label = _label("", 9, TEXT_COLOR.soldier)
-	_keys_label.position = Vector2(14, 147)
+	_keys_label = _label("", UIFonts.TEXT, Color(0.80, 0.77, 0.71))
+	_keys_label.position = Vector2(14, 134)
 	_journal.add_child(_keys_label)
-	_journal_hint = _label("", 8, DIM)
+	_journal_hint = _label("", UIFonts.TEXT, DIM)
 	_journal_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_journal_hint.position = Vector2(0, 160)
-	_journal_hint.size = Vector2(276, 12)
+	_journal_hint.position = Vector2(0, 150)
+	_journal_hint.size = Vector2(276, 20)
 	_journal.add_child(_journal_hint)
 
-	_hint = _label("", 8, DIM)
+	# Подсказка под листом, внизу экрана
+	_hint = _label("", UIFonts.TEXT, Color(0.80, 0.75, 0.66))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.position = Vector2(0, 160)
-	_hint.size = Vector2(276, 12)
+	_hint.add_theme_color_override("font_outline_color", Color.BLACK)
+	_hint.add_theme_constant_override("outline_size", 2)
+	_hint.position = Vector2(0, 230)
+	_hint.size = Vector2(320, 10)
 	_page.add_child(_hint)
 
 
@@ -327,6 +424,17 @@ func _panel(size: Vector2) -> ColorRect:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(p)
 	return p
+
+
+## Строка текста записки: перенос по словам, шрифт темы (8 px), растворяется шейдером (перевод).
+func _note_label() -> Label:
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.material = _mat_ru
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

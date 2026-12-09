@@ -1,0 +1,8 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://fonts/PublicPixel.ttf" id="1_pix"]
+
+[resource]
+default_font = ExtResource("1_pix")
+default_font_size = 8
+Label/constants/line_spacing = 2

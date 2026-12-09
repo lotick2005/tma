@@ -20,6 +20,7 @@ anchor_right = 1.0
 offset_top = 70.0
 offset_bottom = 93.0
 grow_horizontal = 2
+theme_override_font_sizes/font_size = 16
 text = "ТЬМА ПО ВСЕЙ ЗЕМЛЕ"
 horizontal_alignment = 1
 
@@ -43,7 +44,6 @@ offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
-theme_override_font_sizes/font_size = 10
 text = "WASD — идти · Shift — бежать · C — присесть
 мышь — смотреть · Esc — отпустить курсор"
 horizontal_alignment = 1

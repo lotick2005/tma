@@ -100,7 +100,7 @@ func _build_sliders() -> void:
 func _slider(title: String, y: float, lo: float, hi: float, step: float, value: float) -> HSlider:
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", UIFonts.TEXT)
 	label.add_theme_color_override("font_color", Color(0.75, 0.7, 0.62))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.position = Vector2(60.0, y)
