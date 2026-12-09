@@ -77,6 +77,13 @@ const KINDS := {
 		"max_radius": 6.0, "break_speed": 0.0, "pick": 0},
 	"sack": {"mesh": "sack", "mass": 18.0, "material": "cloth", "shape": "box", "size": [0.4, 0.58, 0.32],
 		"max_radius": 4.0, "break_speed": 0.0, "pick": 0, "bump": 0.45},
+	# Кувшины-хранилища в кладовой (цепочка ключей): опрокинул — разбился (шум 12 м); hit_break — разбивается и от
+	# брошенного камня или черепка, летящего быстрее этого, м/с. jar_marked — с охряным крестом, внутри ключ
+	# (scripts/key_chain.gd ловит PhysProps.prop_broken)
+	"jar_storage": {"mesh": "jar_storage", "mass": 12.0, "material": "clay", "shape": "cyl", "size": [0.21, 0.64],
+		"max_radius": 8.0, "break_speed": 1.6, "break_radius": 12.0, "shards": [3, 4], "pick": 0, "bump": 1.9, "hit_break": 3.0},
+	"jar_marked": {"mesh": "jar_marked", "mass": 12.0, "material": "clay", "shape": "cyl", "size": [0.21, 0.64],
+		"max_radius": 8.0, "break_speed": 1.6, "break_radius": 12.0, "shards": [3, 4], "pick": 0, "bump": 1.9, "hit_break": 3.0},
 }
 
 ## ─── Герой задевает предметы ────────────────────────────────────────────────

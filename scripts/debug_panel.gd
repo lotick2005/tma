@@ -174,6 +174,10 @@ func _build() -> void:
 		if pl and pl.has_method("set_god"):
 			pl.set_god(on))
 	pic.add_child(god_btn)
+	var keys_btn := Button.new()
+	keys_btn.text = "Выдать 3 ключа (застава уровня 1)"
+	keys_btn.pressed.connect(func() -> void: get_tree().call_group("key_chain", "debug_give_keys"))
+	pic.add_child(keys_btn)
 	var labels_btn := CheckButton.new()
 	labels_btn.text = "Подписи предметов (имя под прицелом)"
 	labels_btn.button_pressed = _labels_on

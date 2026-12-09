@@ -262,6 +262,8 @@ const SOUNDS := {
 	"pot_wobble": {"file": _POT_WOBBLE, "bus": "SFX", "db": -3.0, "unit": 2.5, "range": 30.0},
 	"stone_drop": {"file": _STONE_DROP, "bus": "SFX", "db": -1.0, "unit": 2.5, "range": 35.0},
 	"wood_clack": {"file": _WOOD_CLACK, "bus": "SFX", "db": -4.0, "unit": 2.5, "range": 30.0},
+	## Цепочка ключей: лестница на плече скребёт и стукает при ходьбе (шум 6 м — data/level_1 KEY_CHAIN.carry_noise)
+	"wood_drag": {"file": "res://audio/wood_drag_01.ogg", "bus": "SFX", "db": -4.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.06},
 	## Записки (этап 5б): шорох свитка при чтении — не из точки (экран записки, play_2d); табличка — wood_clack.
 	"parchment": {"file": _PARCHMENT, "bus": "SFX", "db": -4.0},
 

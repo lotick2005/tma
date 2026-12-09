@@ -31,6 +31,7 @@ const SELECT := Color(1.0, 0.8, 0.5)
 ## Строка журнала для записки без подписи: начало текста, столько символов.
 const LIST_CHARS := 30
 
+var _keys_label: Label
 var mode := Mode.NONE
 ## Страницы открытой записки: [{"quote": bool, "addendum": bool}], номер текущей.
 var _pages: Array = []
@@ -234,6 +235,7 @@ func _label_h(l: Label) -> float:
 func _fill_list() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	_keys_label.text = "Ключи: %d из 3" % GameState.keys if GameState.current_level == "level_1" else ""
 	var ids := GameState.read_notes
 	if ids.is_empty():
 		_list.add_child(_label("Пусто", 10, DIM))
@@ -300,6 +302,10 @@ func _build() -> void:
 	_list.position = Vector2(14, 28)
 	_list.size = Vector2(248, 130)
 	_journal.add_child(_list)
+	# Цепочка ключей (уровень 1): отдельной строкой под записками
+	_keys_label = _label("", 9, TEXT_COLOR.soldier)
+	_keys_label.position = Vector2(14, 147)
+	_journal.add_child(_keys_label)
 	_journal_hint = _label("", 8, DIM)
 	_journal_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_journal_hint.position = Vector2(0, 160)

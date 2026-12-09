@@ -41,6 +41,8 @@ var lamp: LampPickup
 var _player: Player
 var _arms: Node3D
 var _throw := Throw.NONE
+## ПКМ сначала сюда (цепочка ключей уровня 1: ключи, лестница, решётка, засов): вернёт true — нажатие занято.
+var interact_hook: Callable
 var _t := 0.0
 var _w := 0.0
 var _charge := 0.0
@@ -71,6 +73,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _player.locked or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event.is_action_pressed("interact"):
+		if interact_hook.is_valid() and interact_hook.call():
+			return
 		if not try_lamp() and not try_read():
 			try_pick()
 	elif event.is_action_pressed("throw"):
@@ -242,7 +246,7 @@ func _update_held() -> void:
 # ─── Бросить ─────────────────────────────────────────────────────────────────
 
 func start_throw() -> void:
-	if held_count <= 0 or _throw != Throw.NONE:
+	if held_count <= 0 or _throw != Throw.NONE or _player.carrying:
 		return
 	_throw = Throw.CHARGE
 	_t = THROW_START

@@ -91,6 +91,17 @@ var orbit_focus := Vector3.ZERO
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 ## Наклон: −1 — влево, 1 — вправо (плавный), и куда наклоняется сейчас (по клавишам).
 var lean := 0.0
+## Цепочка ключей (scripts/key_chain.gd): несёт лестницу на плече — только шаг, скорость × carry_speed, без бега
+## и приседа.
+var carrying := false
+var carry_speed := 0.6
+## Приставные лестницы: [{foot (точка у стены, низ), n (от стены наружу), top (верх стены — край крыши, Y)}].
+var ladders: Array = []
+## Скорость подъёма по лестнице, м/с.
+const CLIMB_SPEED := 1.4
+## Лестница: низ в LADDER_FOOT м от стены, верх — на LADDER_RISE м выше низа (как меш ladder_leaning).
+const LADDER_FOOT := 1.2
+const LADDER_RISE := 3.92
 var _lean_want := 0.0
 
 @onready var _collision: CollisionShape3D = $CollisionShape3D
@@ -143,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		rotate_y(-d.x)
 		var limit := deg_to_rad(pitch_limit_deg)
 		_head.rotation.x = clampf(_head.rotation.x - d.y, -limit, limit)
-	elif event.is_action_pressed("crouch") and crouch_toggle and not GameState.god_mode:
+	elif event.is_action_pressed("crouch") and crouch_toggle and not GameState.god_mode and not carrying:
 		_set_crouched(not _crouched)
 	elif event.is_action_pressed("lamp_toggle") and GameState.has_lamp:
 		_arms.toggle_lamp()
@@ -153,15 +164,17 @@ func _physics_process(delta: float) -> void:
 	if GameState.god_mode:
 		_fly(delta)
 		return
+	if not locked and _climb(delta):
+		return
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 
-	if not crouch_toggle and not locked:
+	if not crouch_toggle and not locked and not carrying:
 		_set_crouched(Input.is_action_pressed("crouch"))
 
 	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var has_input := input.length_squared() > 0.01
-	var wants_run := has_input and Input.is_action_pressed("run")
+	var wants_run := has_input and Input.is_action_pressed("run") and not carrying
 	if wants_run and _crouched:
 		_set_crouched(false)
 	var running := wants_run and not _crouched and not _exhausted
@@ -176,6 +189,8 @@ func _physics_process(delta: float) -> void:
 			_exhausted = false
 
 	var speed := crouch_speed if _crouched else (run_speed if running else walk_speed)
+	if carrying:
+		speed = walk_speed * carry_speed
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
 	var target := dir * speed
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(target.x, target.z), acceleration * delta)
@@ -209,6 +224,57 @@ func _process(delta: float) -> void:
 
 ## Режим бога (полировка демо 11, клавиша 7 и кнопка в панели 0): полёт сквозь стены, святые героя не слышат и не
 ## видят (Saint._look, NoiseSystem), смерти нет (Awaken). Выключили — герой опускается на пол там, где стоит.
+## Взять / положить лестницу (цепочка ключей).
+func set_carrying(on: bool) -> void:
+	carrying = on
+	if on:
+		_set_crouched(false)
+
+
+## Подъём по приставной лестнице: в объёме у лестницы «вперёд, к стене» — вверх, «от стены» — вниз, без ввода —
+## висит. Сверху: шагнул с края крыши на лестницу — спускается. Вернёт true, если герой сейчас на лестнице.
+func _climb(delta: float) -> bool:
+	if ladders.is_empty():
+		return false
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
+	for lad: Dictionary in ladders:
+		var foot: Vector3 = lad.foot
+		var n: Vector3 = lad.n
+		var side := Vector3(-n.z, 0.0, n.x)
+		var rel := global_position - foot
+		var d := rel.dot(n)
+		var lat := rel.dot(side)
+		var y := rel.y
+		var top: float = float(lad.top) - foot.y
+		if absf(lat) > 0.6 or d < -0.7 or d > LADDER_FOOT + 0.5 or y < -0.3 or y > top + 0.6:
+			continue
+		var toward := dir.dot(-n)
+		if is_on_floor():
+			# Внизу: шагнул к стене — полез; на крыше — обычная ходьба (спуск — когда шагнёт с края)
+			if not (y < 0.5 and toward > 0.3):
+				continue
+		var vy := 0.0
+		if toward > 0.3:
+			vy = CLIMB_SPEED
+		elif toward < -0.3:
+			vy = -CLIMB_SPEED
+		# Где стоять: на линии лестницы (наклон — как у меша), над краем крыши — на крышу
+		var want_d := maxf(collision_radius, LADDER_FOOT * (1.0 - clampf(y / LADDER_RISE, 0.0, 1.0)) + 0.25)
+		if y > top + 0.03 and toward > 0.3:
+			want_d = -1.0
+			vy = 0.0
+		var vh := n * clampf((want_d - d) * 4.0, -1.5, 1.5) - side * clampf(lat * 3.0, -1.0, 1.0)
+		velocity = Vector3(vh.x, vy, vh.z)
+		move_and_slide()
+		if move_mode != MoveMode.STAND:
+			move_mode = MoveMode.STAND
+			move_mode_changed.emit(move_mode)
+		_body.set_motion(Vector3.ZERO, false, walk_speed, run_speed)
+		return true
+	return false
+
+
 func set_god(on: bool) -> void:
 	GameState.god_mode = on
 	_collision.disabled = on
