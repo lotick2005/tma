@@ -52,6 +52,9 @@ func setup(kind_name: String) -> void:
 	pm.friction = 0.7
 	pm.bounce = 0.05 if info.material == "clay" else 0.15
 	physics_material_override = pm
+	# Цепочка ключей: кувшин в кладовой разбивается и от брошенного камня или черепка (hit_break, м/с); ловят обе
+	# стороны — замороженный кувшин о касаниях не сообщает
+	body_entered.connect(_on_body_hit)
 	var mi := MeshInstance3D.new()
 	mi.mesh = PropLibrary.mesh(info.mesh)
 	mi.material_override = PropLibrary.material_for(info.mesh)
@@ -187,8 +190,21 @@ func _impact(speed: float) -> void:
 	NoiseSystem.make_noise(global_position, radius, "impact", self)
 
 
+## Попал брошенный предмет (камень, черепок): летел быстрее hit_break — глина разбилась.
+func _on_body_hit(body: Node) -> void:
+	if _broken or not body is PhysProp:
+		return
+	var p := body as PhysProp
+	if info.has("hit_break") and maxf(p._free_vel.length(), p._prev_vel.length()) >= float(info.hit_break):
+		_break.call_deferred()
+	elif p.info.has("hit_break") and maxf(_free_vel.length(), _prev_vel.length()) >= float(p.info.hit_break):
+		p._break.call_deferred()
+
+
 ## Глина разбилась: звук, большой шум, вместо предмета — черепки.
 func _break() -> void:
+	if _broken or not is_inside_tree():
+		return
 	_broken = true
 	var snd: String = S.BREAK_SOUND.get(kind, "pot_break")
 	AudioManager.play_3d(snd, global_position + Vector3.UP * 0.1)
@@ -199,6 +215,7 @@ func _break() -> void:
 		manager.spawn_shards(global_position + Vector3.UP * minf(_height * 0.5, 0.2), count, _prev_vel * 0.4)
 	if manager:
 		manager.forget(self)
+		manager.prop_broken.emit(kind, global_position)
 	queue_free()
 
 

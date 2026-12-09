@@ -3,7 +3,8 @@ extends Node
 ## Конец демо у запертых ворот Антонии (этап 5б, CLAUDE.md §3 «Демо»; полировка демо 5 — чтобы было понятно):
 ##  1. управление отнимается, герой смотрит на створки и дёргает их GATE_TUGS раза: створка гремит (gate_rattle), засов
 ##     лязгает в скобе (bolt_clank), камера вздрагивает — заперто;
-##  2. пауза PAUSE_TIME с, камера по-прежнему не своя: голова медленно поворачивается к скале (TURN_TIME); фон тьмы
+##  2. пауза PAUSE_TIME с, камера по-прежнему не своя: голова поворачивается к щели между стеной и скалой (завал,
+##     отсвет за ним, тропа на север — GAP_LOOK доля TURN_TIME), потом медленно поднимается к краю скалы над ней; фон тьмы
 ##     приглушается на AMBIENCE_DUCK дБ, а из-за скалы ясно слышно (без окклюзии, громче фона): обряд (ritual_far),
 ##     напевы святых, треск огня (fire_crackle_far), удары молотка по одному (hammer_far, паузы HAMMER_PAUSE), крик
 ##     (scream_pain), стоны (groan_pain); над краем скалы — отсвет огня (glow), на последних CROSS_TIME с на его фоне
@@ -40,6 +41,9 @@ const CROSS_ANGLE := 14.0
 const GLOW_BEHIND := 9.0
 const VIEW_BELOW := 14.0
 const EDGE_YAW := 35.0
+## Сколько от поворота головы — сначала на щель с завалом (доля TURN_TIME), сколько секунд смотрит туда.
+const GAP_LOOK := 0.45
+const GAP_HOLD := 1.2
 ## Отшатнулся от ворот на, м, за, с (в начале паузы).
 const STEP_BACK := 4.5
 const STEP_BACK_TIME := 3.0
@@ -66,6 +70,7 @@ var _cross_to := Vector3.ZERO
 var _glow: MeshInstance3D
 var _view_point := Vector3.ZERO
 var _boxes: Array[AABB] = []
+var _gap := Vector3.INF
 
 
 func _ready() -> void:
@@ -74,8 +79,10 @@ func _ready() -> void:
 
 ## gate — середина створок у земли (со стороны героя), behind — откуда звук за скалой; boxes — коробки скалы,
 ## здания и башен Антонии и стены у ворот (край скалы на фоне неба).
-func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: Array, boxes: Array[AABB] = []) -> void:
+func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: Array, boxes: Array[AABB] = [],
+		gap := Vector3.INF) -> void:
 	_level = level
+	_gap = gap
 	_boxes = boxes
 	_player = player
 	_gate = gate
@@ -112,7 +119,7 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	away = away.normalized() if away.length() > 0.1 else Vector3.BACK
 	_build_silhouette(_player.eye_camera().global_position + away * STEP_BACK)
 	_step_back(away, STEP_BACK, STEP_BACK_TIME)
-	_turn_to(_view_point, TURN_TIME)
+	_look_gap_then_edge()
 	var tw := create_tween()
 	tw.tween_method(func(a: float) -> void: _set_glow(a), 0.0, GLOW_ALPHA, 3.0)
 	await _wait(PAUSE_TIME - CROSS_TIME)
@@ -303,6 +310,16 @@ func _turn_to(point: Vector3, time: float) -> void:
 		if is_instance_valid(_player):
 			_player.set_look(lerp_angle(from.x, to.x, t), lerpf(from.y, to.y, t)), 0.0, 1.0, time)
 	await tw.finished
+
+
+## Сначала — на щель с завалом у земли (отсвет за ним), потом голова поднимается к краю скалы.
+func _look_gap_then_edge() -> void:
+	if _gap == Vector3.INF:
+		await _turn_to(_view_point, TURN_TIME)
+		return
+	await _turn_to(_gap + Vector3.UP * 1.2, TURN_TIME * GAP_LOOK)
+	await _wait(GAP_HOLD)
+	await _turn_to(_view_point, TURN_TIME * (1.0 - GAP_LOOK))
 
 
 ## Рывки створки: камера мелко вздрагивает за time секунд.

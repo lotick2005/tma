@@ -19,6 +19,7 @@ const OPEN_GROUND := ".+,*bo"
 const INDOOR := "_:mM\\"
 ## Ниже всего строится земля, м под уровнем клетки.
 const BASE := -8.0
+const SIDE_DIRS := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 
 var map: Array
 var w := 0
@@ -137,6 +138,7 @@ func build() -> void:
 	_build_doors()
 	_build_parapets()
 	_build_bridges()
+	_build_roof_holes()
 	_build_rubble()
 	_build_shops()
 	_b.local = false
@@ -185,6 +187,9 @@ func _solids_calc(c: int, r: int) -> Variant:
 		"V":
 			return [Vector2(lo, deck_y)]
 		"_", ":":
+			if Vector2i(c, r) in _cfg.get("roof_holes", []):
+				# Дыра в крыше (цепочка ключей): перекрытия нет, сверху — балки (_build_roof_holes)
+				return [Vector2(lo, g)]
 			return [Vector2(lo, g), Vector2(ceil_y, top)]
 		"D", "d", "x", "o", "B", "H", "c":
 			return [Vector2(lo, g), Vector2(g + _cfg.door_height, top)]
@@ -976,6 +981,11 @@ func _build_parapets() -> void:
 		var top_stair: Vector2i = lo if (up.x < 0 or up.y < 0) else hi
 		var dd: Vector2i = top_stair - top_cell
 		stair_tops["%d,%d,%d,%d" % [top_cell.x, top_cell.y, dd.x, dd.y]] = true
+	# Проёмы в парапете (верх приставной лестницы — цепочка ключей): "колонка,ряд,dx,dy"
+	for e: Array in _cfg.get("parapet_gaps", []):
+		var gc: Vector2i = e[0]
+		var gd: Vector2i = SIDE_DIRS[e[1]]
+		stair_tops["%d,%d,%d,%d" % [gc.x, gc.y, gd.x, gd.y]] = true
 	var ph: float = _cfg.parapet
 	var t := 0.25
 	# Края, где нужен парапет: d -> {клетка -> высота}; потом соседние по линии сливаются
@@ -1050,9 +1060,36 @@ func _build_bridges() -> void:
 		var lo: Vector2i = comp[0]
 		var hi: Vector2i = comp[1]
 		var y: float = ground[lo.y] + _cfg.wall_height
+		# Поперёк щели: если с севера и юга — крыши, доски идут с севера на юг (иначе — с запада на восток)
+		var ns: bool = cell(lo.x, lo.y - 1) in WALLS and cell(lo.x, hi.y + 1) in WALLS and hi.y - lo.y <= hi.x - lo.x
+		if ns:
+			# Отдельные доски с зазорами — видно, что мостки
+			var n := (hi.x - lo.x + 1) * 3
+			for i in n:
+				var px := x0 + lo.x + 0.12 + (hi.x - lo.x + 0.76) * (i + 0.5) / n
+				var a := Vector3(px - 0.13, y - 0.1, z0 + lo.y - 0.3)
+				var b := Vector3(px + 0.13, y + 0.04 + 0.01 * (i % 2), z0 + hi.y + 1.3)
+				_b.box_between(a, b, _mat.wood, 1.0, i == 0)
+			continue
 		var a := Vector3(x0 + lo.x - 0.3, y - 0.1, z0 + lo.y + 0.15)
 		var b := Vector3(x0 + hi.x + 1.3, y + 0.04, z0 + hi.y + 0.85)
 		_b.box_between(a, b, _mat.wood, 1.0, true)
+
+
+## Дыры в крыше (цепочка ключей, cfg.roof_holes): перекрытия нет, видна комната внизу; поперёк лежат обломки балок
+## перекрытия. Провалиться нельзя — невидимая плита на уровне крыши (сквозь балки видно, что внизу).
+func _build_roof_holes() -> void:
+	for cl: Vector2i in _cfg.get("roof_holes", []):
+		var top := ground[cl.y] + _house_height(cl.x, cl.y)
+		var cx := x0 + cl.x + 0.5
+		var cz := z0 + cl.y + 0.5
+		_b.collision_box(Transform3D(Basis(), Vector3(cx, top - 0.05, cz)), Vector3(1.0, 0.1, 1.0))
+		for i in 3:
+			var off := -0.32 + 0.32 * i
+			var tilt: float = [0.0, -0.18, 0.06][i]
+			var bx := Basis(Vector3.RIGHT, tilt)
+			_b.add_mesh(PsxMesh.box(Vector3(0.16, 0.14, 1.3 - 0.25 * (i % 2)), 1.0, 1.0),
+				Transform3D(bx, Vector3(cx + off, top - 0.1 - 0.12 * (i % 2), cz)), _mat.wood)
 
 
 ## Завал (символ *): рухнувшая кладка в рост человека и выше, во всю ширину прохода, из неё торчат балки.

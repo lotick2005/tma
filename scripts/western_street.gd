@@ -28,6 +28,12 @@ const LAMP_STONE := Vector3(0.46, 0.32, 0.38)
 @export var darkness: LightingPreset
 @export var day: LightingPreset
 
+## Цепочка ключей заставы (уровень 1).
+## Щель у скалы: где завал (набор gap_barricade) и где огонь за ним.
+var _gap_at := Vector3.INF
+var _gap_fire := Vector3.INF
+var _gap_block := AABB()
+var _keys: KeyChain
 var _b: LevelBuilder
 var _quarter: QuarterBuilder
 var _glows := Glows.new()
@@ -104,6 +110,8 @@ func _ready() -> void:
 	q.shop = D.SHOP
 	q.crown = D.WILSON_ARCH.crown
 	q.styles = D.HOUSE_STYLES
+	q.roof_holes = D.KEY_CHAIN.roof_holes
+	q.parapet_gaps = D.KEY_CHAIN.parapet_gaps
 	_quarter = QuarterBuilder.new(_b, _m, q, D.QUARTER_MAP, D.TERRACES,
 		WorldCoords.point(D.QUARTER.x, D.QUARTER.y), _plaza_y, _wall_top)
 	_quarter.build()
@@ -204,6 +212,22 @@ func _build_props() -> void:
 		if D.CORPSES[i][3] < D.INTRO.aftermath_from_row:
 			_place_corpse(i)
 	_build_dead_cellar()
+	# Завал в щели между стеной у ворот и скалой (землетрясение): телега на боку, балки, щиты, рогатки
+	if _gap_at != Vector3.INF:
+		_placer.place_set("gap_barricade", _gap_at, 0.0)
+		var body := StaticBody3D.new()
+		body.name = "GapBlock"
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = _gap_block.size
+		cs.shape = box
+		body.add_child(cs)
+		add_child(body)
+		body.global_position = _gap_block.get_center()
+	# Цепочка ключей заставы: ключи, лестница, решётка с замками, дверь на засове (scripts/key_chain.gd)
+	_keys = KeyChain.new()
+	add_child(_keys)
+	_keys.build(self, _placer)
 	_b.local = false
 	_build_aftermath(props, split)
 	CorpsePlacer.free_models()
@@ -246,6 +270,11 @@ func _place_corpse(i: int) -> void:
 	spec.at = cell_point(e[2], e[3]) + Vector3(float(nums[1]) if nums.size() > 1 else 0.0, 0.0,
 		float(nums[2]) if nums.size() > 2 else 0.0)
 	spec.head = NAN if nums.is_empty() or nums[0] == null else deg_to_rad(float(nums[0]))
+	if opts.get("roof", false):
+		# Тело на крыше (цепочка ключей): опора — верх крыши, а не мостовая
+		var top: float = _placer.world.floor_at(spec.at, 14.0, 4.0)
+		if not is_nan(top):
+			spec.at.y = top
 	if opts.has("side"):
 		var d: Vector2i = QuarterProps.SIDES[opts.side]
 		spec.side = Vector3(d.x, 0.0, d.y)
@@ -535,6 +564,13 @@ func _start_stealth() -> void:
 		var sn := _spawn_saint(e[0], cell_point(e[1], e[2]) + off, deg_to_rad(e[3]), pts, st)
 		if e[4] == "kneel":
 			sn.pray_anim = "pray_kneel"
+		elif e[4] == "kneel_guard":
+			# Над ключом на рынке (цепочка ключей): слышит даже присед рядом
+			var kg: Dictionary = D.KEY_SAINT
+			sn.pray_anim = "pray_kneel"
+			sn.hearing = kg.hearing
+			sn.sight_close = kg.sight_close
+			sn.lamp_sight = kg.lamp_sight
 		elif e[4] in ["watch", "kneel_watch"]:
 			var w: Dictionary = D.WATCH_SAINT
 			sn.pray_anim = "pray_kneel" if e[4] == "kneel_watch" else w.anim
@@ -544,6 +580,7 @@ func _start_stealth() -> void:
 			sn.hold_ground = w.hold_ground
 			sn.object_hearing = w.object_hearing
 	_place_first_saint()
+	_keys.start(_player, _phys)
 	for e in D.CHECKPOINTS:
 		var area := Area3D.new()
 		area.name = "Checkpoint_" + e[0]
@@ -693,6 +730,8 @@ func _on_caught(saint: Saint) -> void:
 func _respawn() -> void:
 	_pending_checkpoint = []
 	_restore_snapshot()
+	if _keys:
+		_keys.on_respawn()
 	_player.teleport(GameState.checkpoint_position + Vector3.UP * 0.05, GameState.checkpoint_yaw)
 	for sn in _saints:
 		if sn != _first_saint:
@@ -836,6 +875,9 @@ func _setup_audio() -> void:
 	for e in D.SOUND_SOURCES:
 		var pos := _quarter.cell_center(e[1], e[2]) + Vector3.UP * float(e[3])
 		_add_sound(e[0], pos, e[4])
+	# Огонь за завалом в щели у скалы (тропа на север) — тихий треск во тьме
+	if _gap_fire != Vector3.INF:
+		_add_sound("fire_crackle_far", _gap_fire, "dark")
 	# Треск огня у каждой жаровни (реестр: fire) — во тьме
 	for f: Dictionary in _placer.fires:
 		if f.sound != "":
@@ -1000,6 +1042,8 @@ func _make_materials() -> void:
 	# Дерево: балки потолка и кедр стои — тёмные доски, леса и мостки — старые доски
 	_m.ceiling = _photo("dark_wooden_planks", Color(0.38, 0.27, 0.17))
 	_m.wood = _photo("old_wood_floor", Color(0.5, 0.36, 0.22))
+	# Скала Антонии: голый рваный известняк (низ скалы, откос у тропы)
+	_m.rock = _photo("rock_face_03", Color(0.66, 0.62, 0.54))
 	_m.door = PsxMaterial.make(ProcTextures.photo_door("old_wood_floor", Color(0.46, 0.32, 0.19), Color(0.36, 0.26, 0.17), 2))
 	_m.cedar = _photo("dark_wooden_planks", Color(0.42, 0.27, 0.16))
 	_m.column = _photo("white_stucco_02", Color(0.93, 0.91, 0.86))
@@ -1287,9 +1331,25 @@ func _build_antonia() -> void:
 	_skyline_boxes.append(AABB(Vector3(x0, sy - 2.0, z_n), Vector3(x1 - x0, rock_top + a.low_wall - sy + 2.0, z_s - z_n)))
 	_skyline_boxes.append(AABB(Vector3(x0 + a.inset, rock_top, z_n + a.inset),
 		Vector3(x1 - x0 - a.inset * 2.0, a.building, z_s - z_n - a.inset * 2.0)))
-	# Скала, облицованная гладкими плитами
+	# Скала: коробка — коллизия и невидимые с уровня грани (север, восток); западная и южная грани — неровный меш
+	# (рваный известняк внизу, остатки облицовки сверху — scripts/antonia_rock.gd)
 	_b.box_between(Vector3(x0, sy - 2.0, z_s), Vector3(x1, rock_top, z_n), _m.slab, 4.0, true,
-		PsxMesh.FACE_BOTTOM | PsxMesh.FACE_TOP | PsxMesh.FACE_EAST | PsxMesh.FACE_NORTH, 2.0)
+		PsxMesh.FACE_BOTTOM | PsxMesh.FACE_TOP | PsxMesh.FACE_WEST | PsxMesh.FACE_SOUTH, 2.0)
+	var g0: Dictionary = D.ANTONIA_GATE
+	var zg0 := WorldCoords.gz(g0.y)
+	var rk := AntoniaRock.new(int(a.rock_seed))
+	# Западная грань — с юга на север; у стены с воротами — щель (вровень), вдоль тропы — почти вровень
+	var u_wall := z_s - zg0
+	var ht0: float = g0.thickness * 0.5
+	var u_trail_end: float = u_wall + ht0 + float(g0.trail) + 1.0
+	rk.face(Vector3(x0, sy - 2.0, z_s), Vector3.FORWARD, Vector3.LEFT, z_s - z_n, sy - 2.0, sy, rock_top,
+		[[u_wall - ht0 - 1.2, u_wall + ht0 + 0.5, 0.05], [u_wall + ht0 + 0.5, u_trail_end, 0.3]])
+	# Южная грань — с востока на запад (видна над крышами квартала)
+	rk.face(Vector3(x1, sy - 2.0, z_s), Vector3.LEFT, Vector3.BACK, x1 - x0, sy - 2.0, sy, rock_top)
+	var rm: Array = rk.commit()
+	_b.mesh_with_trimesh(rm[0], Transform3D(), _m.rock, false)
+	if rm[1]:
+		_b.add_mesh(rm[1], Transform3D(), _m.slab)
 	# Низкая стенка по краю скалы
 	var lw: float = a.low_wall
 	_b.box_between(Vector3(x0, rock_top, z_s - 0.4), Vector3(x1, rock_top + lw, z_s), _m.ashlar, 4.0, false, PsxMesh.FACE_BOTTOM)
@@ -1326,11 +1386,23 @@ func _build_antonia() -> void:
 	var pier := 2.5
 	var gw: float = g.span + pier * 2.0
 	var gate := PsxMesh.arch_block(gw, g.height, g.thickness, g.span, g.spring, 4.0, _b.cell)
-	_skyline_boxes.append(AABB(Vector3(WorldCoords.gx(g.x_west), gy, zg - ht), Vector3(x0 - WorldCoords.gx(g.x_west), g.height, ht * 2.0)))
+	# Стена оторвана от скалы землетрясением: восточный конец — за gap м до скалы, последние broken м обломаны ниже
+	var wall_end: float = x0 - float(g.gap)
+	var broken_x: float = wall_end - float(g.broken)
+	_skyline_boxes.append(AABB(Vector3(WorldCoords.gx(g.x_west), gy, zg - ht), Vector3(broken_x - WorldCoords.gx(g.x_west), g.height, ht * 2.0)))
+	_skyline_boxes.append(AABB(Vector3(broken_x, gy, zg - ht), Vector3(wall_end - broken_x, g.broken_height, ht * 2.0)))
 	_b.mesh_with_trimesh(gate, Transform3D(Basis(), Vector3(gx, gy, zg)), _m.ashlar)
 	_b.box_between(Vector3(WorldCoords.gx(g.x_west), gy, zg + ht), Vector3(gx - gw * 0.5, gy + g.height, zg - ht), _m.ashlar, 4.0, true)
-	_b.box_between(Vector3(gx + gw * 0.5, gy, zg + ht), Vector3(x0, gy + g.height, zg - ht), _m.ashlar, 4.0, true)
-	_merlons(Vector3(WorldCoords.gx(g.x_west), 0.0, zg + ht - 0.3), Vector3(x0, 0.0, zg + ht - 0.3), gy + g.height)
+	_b.box_between(Vector3(gx + gw * 0.5, gy, zg + ht), Vector3(broken_x, gy + g.height, zg - ht), _m.ashlar, 4.0, true)
+	_b.box_between(Vector3(broken_x, gy, zg + ht), Vector3(wall_end, gy + float(g.broken_height), zg - ht), _m.ashlar, 4.0, true)
+	# Обломанный край: уступами вниз, торчащие блоки
+	for i in 4:
+		var bx := broken_x + 0.1 + i * 0.32
+		var top_y := gy + float(g.broken_height) + (2.6 - i * 0.8)
+		_b.box_between(Vector3(bx, gy + float(g.broken_height) - 0.2, zg + ht - 0.2 - 0.15 * (i % 2)),
+			Vector3(bx + 0.45, top_y, zg - ht + 0.25 + 0.2 * (i % 2)), _m.ashlar, 2.0, false)
+	_merlons(Vector3(WorldCoords.gx(g.x_west), 0.0, zg + ht - 0.3), Vector3(broken_x, 0.0, zg + ht - 0.3), gy + g.height)
+	_build_gap_trail(g, x0, zg, gy, ht, wall_end)
 	# Створки — сразу за проёмом, закрыты
 	var door_h: float = g.spring + g.span * 0.5 + 0.3
 	var leaf: float = g.span * 0.5 + 0.25
@@ -1350,6 +1422,38 @@ func _build_antonia() -> void:
 	area.position = Vector3(gx, gy + 1.5, zg + ht + g.trigger_depth * 0.5)
 	area.body_entered.connect(_on_exit_body_entered)
 	add_child(area)
+
+
+## Щель между стеной и скалой (землетрясение) и тропа из неё на север вдоль подножия скалы — путь уровня 2.
+## Тропа: ступени в камне, слегка вверх; с запада — каменистый откос. Щель завалена (набор gap_barricade ставит
+## расстановщик, _build_props), за завалом — отсвет огня и тихий треск (огонь там, куда ведёт тропа).
+func _build_gap_trail(g: Dictionary, rock_x: float, zg: float, gy: float, ht: float, wall_end: float) -> void:
+	var w: float = g.trail_width
+	var length: float = g.trail
+	var steps := maxi(int(length / float(g.steps)), 1)
+	var rise: float = g.trail_rise
+	var z0 := zg - ht
+	for i in steps:
+		var za := z0 - length * i / steps
+		var zb := z0 - length * (i + 1) / steps
+		var y := gy + 0.2 + rise * (i + 1) / steps
+		_b.box_between(Vector3(rock_x - w - 0.2, gy - 1.0, za + 0.02), Vector3(rock_x + 0.4, y, zb), _m.paving_dark, 2.0, true)
+	# Откос с запада: каменистый, выше тропы (тропа видна только из щели)
+	var bank := AntoniaRock.new(int(D.ANTONIA.rock_seed) + 5)
+	bank.face(Vector3(rock_x - w, gy - 1.0, z0 - length - 1.0), Vector3.BACK, Vector3.RIGHT, length + 1.0, gy - 1.0,
+		gy + 0.4, gy + rise + 3.2, [], 1.0)
+	var bm: Array = bank.commit()
+	_b.mesh_with_trimesh(bm[0], Transform3D(), _m.rock, false)
+	# Невидимая стена в щели — завал в рост, не пройти (видимое — набор gap_barricade); ставится после предметов
+	# (_build_props), иначе расстановщик принял бы её за стену и не поставил завал
+	var gap_w := rock_x - wall_end
+	_gap_block = AABB(Vector3(wall_end - 0.2, gy, zg - ht), Vector3(gap_w + 0.4, 3.0, ht * 2.0))
+	_gap_at = Vector3(wall_end + gap_w * 0.5, gy + 0.2, zg + ht - 0.6)
+	# За завалом — отсвет огня над тропой и тихий треск
+	var fire := Vector3(rock_x - w * 0.5, gy + rise * 0.5 + 1.2, z0 - length * 0.55)
+	_gap_fire = fire
+	_glows.add(fire, 1.6, Glows.Kind.NEAR, Glows.FIRE, 0.9)
+	_glows.add(fire + Vector3(0.0, 1.5, 2.0), 4.0, Glows.Kind.FAR, Color(0.9, 0.42, 0.15), 0.55)
 
 
 ## Маяк — сигнальный огонь на башне Антонии: железная корзина с огнём и большое мерцающее пятно,
@@ -1433,4 +1537,4 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	add_child(end)
 	var g: Dictionary = D.ANTONIA_GATE
 	var zg := WorldCoords.gz(g.y)
-	end.run(self, _player, _gate_point, _gate_point + g.sound_offset, _saints, _skyline_boxes)
+	end.run(self, _player, _gate_point, _gate_point + g.sound_offset, _saints, _skyline_boxes, _gap_at)

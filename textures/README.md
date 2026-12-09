@@ -45,7 +45,8 @@
 | `wood` — леса, мостки, лотки; `door` — двери (+ процедурные полосы) | `old_wood_floor` | 3 / 1 |
 | `gate` — ворота (+ бронзовые полосы) | `dark_wooden_planks` | 2,25 |
 | `ashlar` (рустовка), `paving_main`, `gutter`, `lintel` — процедурные + зерно | `sandstone_blocks_04` | 4 / 2 |
-| `slab` (гладкие плиты скалы Антонии) — процедурные + зерно | `rock_face_03` | 4 |
+| `rock` — голая скала Антонии (неровный меш `AntoniaRock`, нижние ~2/3; уровень 1: три ключа заставы) | `rock_face_03` | 4 |
+| `slab` (остатки гладкой облицовки скалы Антонии, верхняя треть) — процедурные + зерно | `rock_face_03` | 4 |
 | `paving` (мостовая площади, подступенки) — процедурные + зерно | `rock_wall_03` | 4 |
 
 Атлас предметов (`PropLibrary._atlas`, 64×64 на плитку — кусок фото в родном разрешении, ≈0,5–1,5 м): WOOD — `old_wood_floor`, WOOD_DARK — `dark_wooden_planks` (доски повёрнуты вдоль V), LINEN — `jogging_melange`, SHROUD — полосы + зерно `jogging_melange`, CLOTH_RED и CLOTH_OCHRE — `hessian_380` с каймой, CLOTH_BLUE — полосы + зерно `hessian_380`, STRAW и SACK — `hessian_230`, STONE — `sandstone_blocks_04`. Остальные плитки (глина, кровь, металл, зелень…) — процедурные.

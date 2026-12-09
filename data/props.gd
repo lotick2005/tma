@@ -79,6 +79,10 @@ const PROPS := {
 		"on": ["floor", "table", "shelf"]},
 	"storage_jar": {"stable": true, "collide": Vector3(0.42, 0.64, 0.42), "model": "prop_storage_jar", "mm": true, "scale": 0.06,
 		"upright_only": true},
+	# Кувшин-хранилище с физикой (кладовая торговца горшками, цепочка ключей): тот же, но бьётся; с охряным крестом на
+	# боку (jar_marked: модель + знак) — внутри ключ 2
+	"jar_storage": {"stable": true, "collide": Vector3.ZERO, "model": "prop_storage_jar", "phys": true},
+	"jar_marked": {"stable": true, "collide": Vector3.ZERO, "phys": true, "rest": false},
 	"stone_vessel": {"collide": Vector3.ZERO},
 	"basket": {"collide": Vector3.ZERO, "model": "prop_basket", "scale": 0.08},
 	"sack": {"stable": true, "collide": Vector3(0.4, 0.57, 0.32), "model": "prop_sack", "phys": true, "scale": 0.06},
@@ -136,6 +140,10 @@ const PROPS := {
 		"upright_only": true},
 	# Двухколёсная ручная повозка с мешками, корзиной и кувшинами (2,2 × 1,2 м, выс. 0,94): рынок и у ворот Антонии
 	"cart": {"collide": Vector3(2.2, 0.94, 1.2), "model": "prop_cart", "stable": true, "upright_only": true},
+	# Телега на боку (завал в щели у скалы Антонии — CLAUDE.md §3): та же модель, повёрнута на бок (меш — PropLibrary)
+	"cart_side": {"collide": Vector3(2.2, 1.2, 0.94), "model": "prop_cart", "stable": true, "upright_only": true, "rot": "fixed"},
+	# Плита облицовки скалы Антонии, выбитая землетрясением: лежит у подножия (крупная — с коллизией)
+	"cladding_slab": {"collide": Vector3(1.5, 0.32, 0.95), "stable": true, "upright_only": true},
 	# Мёртвый осёл на боку с вьючным седлом и корзинами (1,6 × 0,8 м): у повозки у ворот — «бежали и бросили»
 	"donkey_dead": {"collide": Vector3(1.55, 0.6, 0.78), "model": "prop_donkey_dead", "stable": true, "upright_only": true},
 	# Во тьме — брошено в панике (полировка демо 11: стойки и столы стоят, товар рассыпан рядом): мешок повален, ковёр
@@ -258,6 +266,13 @@ const PROPS := {
 	"bowl_food": {"collide": Vector3.ZERO, "model": "prop_bowl", "mm": true, "low": true, "also": [["bowl_stew", Vector3.ZERO, 0.0]]},
 	"bowl_stew": {"collide": Vector3.ZERO, "contents": true, "mm": true},
 	"ladder_fallen": {"collide": Vector3.ZERO, "low": true},
+	# Цепочка ключей (scripts/key_chain.gd): лестница во дворе торговца — лежит (ladder_carry, её берут и несут на плече),
+	# поставленная у обвала — прислонена к стене (ladder_leaning: низ в 1,2 м от стены, верх — над краем крыши)
+	"ladder_carry": {"collide": Vector3.ZERO, "low": true, "rot": "fixed"},
+	"ladder_leaning": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall", "rest": false},
+	# Бронзовый ключ от замка заставы (у мёртвого стражника, в кувшине, на крыше) и навесной замок на решётке
+	"key": {"collide": Vector3.ZERO, "low": true},
+	"padlock": {"collide": Vector3.ZERO, "on": ["over"], "rot": "fixed", "rest": false},
 	# Зелень в щелях и на крышах
 	"grass_tuft": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	"bush_small": {"collide": Vector3.ZERO},
@@ -370,6 +385,11 @@ const SETS := {
 		["shield_leaning", -4.5, 1.6, null, {"on": "prop"}], ["shield", -3.2, 6.7, 15.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
 		["spear_broken", -1.6, 6.2, 30.0], ["spear_broken", 3.6, 6.6, 110.0], ["helmet", -1.2, 7.4, 40.0], ["helmet", 4.4, 5.6, 200.0],
 		["cloak", 2.5, 6.9, 20.0]],
+	# Завал в щели между стеной у ворот Антонии и скалой (землетрясение): телега на боку вдоль щели, перед ней рогатки,
+	# щиты стеной у телеги, обломок копья у рогаток. Точка — южное устье щели, −Z — на север.
+	"gap_barricade": [["cart_side", 0.0, -0.3, 90.0, {"no_shift": true, "scale": 0.8}], ["stakes", 0.0, 1.8, 90.0, {"no_shift": true}],
+		["shield_leaning", -0.3, 0.6, null, {"on": "prop"}], ["shield_leaning", 0.3, 0.65, null, {"on": "prop"}],
+		["spear_broken", -0.6, 2.7, 20.0]],
 	# Жаровни у ворот: по две с каждой стороны створок, одна опрокинута
 	"gate_braziers": [["brazier", -2.9, 1.5, 0.0], ["brazier", -3.3, 2.7, 0.0], ["brazier", 2.9, 1.5, 0.0], ["brazier_overturned", 3.4, 2.8, 120.0]],
 	# Рогатки поперёк подхода от N4 (точка — середина подхода): две стоят по краям, две опрокинуты и сдвинуты в проход

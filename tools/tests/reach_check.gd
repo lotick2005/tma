@@ -12,6 +12,10 @@ extends SceneTree
 ##    (по самому широкому пути: путь идёт через узкое, только если иначе не пройти);
 ##  • дошёл ли герой до каждой записки (горизонталь ≤ NOTE_REACH), каждого открытого дома, дна подвала, триггера
 ##    у ворот Антонии.
+## Цепочка ключей (уровень 1, KEY_CHAIN): заливки по шагам — 1) всё закрыто: ключ 1, кувшин с ключом 2, лестница
+## и место для неё достижимы, крыши, ключ 3 и ворота Антонии — нет (без ключей до площади нельзя); 2) лестница
+## поставлена (подъём — второе место старта заливки: верх лестницы): ключ 3 на крыше, низ наружной лестницы и дверь
+## на засове снаружи достижимы; 3) засов и решётка открыты — всё остальное (записки, дома, подвал, ворота) и узкие места.
 ## Запуск: <godot> --headless --path . -s tools/tests/reach_check.gd
 
 const D := preload("res://data/level_1_western_street.gd")
@@ -83,20 +87,27 @@ func _run() -> void:
 	_shape_n = _capsule(NARROW * 0.5)
 	_collect_prop_shapes(_lvl)
 	var t0 := Time.get_ticks_msec()
+	var bad := 0
+	var starts: Array = [start]
+	var kc: Node = _lvl.get("_keys")
+	if kc:
+		var r := await _chain(kc, start)
+		bad += int(r[0])
+		starts = r[1]
 	# 1) без предметов
 	_set_props(false, phys)
 	await _frames(2)
-	var geo := _flood(start, _shape_r, "g")
+	_floor_cache.clear()
+	var geo := _flood(starts, _shape_r, "g")
 	_set_props(true, phys)
 	await _frames(2)
 	# 2) с предметами
 	_floor_cache.clear()
-	var full := _flood(start, _shape_r, "f")
+	var full := _flood(starts, _shape_r, "f")
 	# 3) широкая капсула
-	var wide := _flood(start, _shape_n, "n")
+	var wide := _flood(starts, _shape_n, "n")
 	print("Заливка: без предметов %d узлов, с предметами %d, шириной %.1f м — %d (%d мс)" % [geo.size(), full.size(),
 		NARROW, wide.size(), Time.get_ticks_msec() - t0])
-	var bad := 0
 	bad += _unreachable(geo, full)
 	bad += _targets(full, wide, start)
 	print("ДОСТИЖИМОСТЬ: нарушений %d" % bad)
@@ -159,19 +170,20 @@ func _fits(x: float, y: float, z: float, shape: CapsuleShape3D) -> bool:
 	return _space.intersect_shape(q, 1).is_empty()
 
 
-## {Vector3i(ix, iz, y×20) : y}
-func _flood(start: Vector3, shape: CapsuleShape3D, tag: String) -> Dictionary:
-	var ix0 := roundi((start.x - _ox) / GRID)
-	var iz0 := roundi((start.z - _oz) / GRID)
-	var y0 := _floor(ix0, iz0, start.y + 0.2)
+## {Vector3i(ix, iz, y×20) : y}. starts — откуда (место пробуждения; верх поставленной лестницы).
+func _flood(starts: Array, shape: CapsuleShape3D, tag: String) -> Dictionary:
 	var seen := {}
 	var open := []
-	if is_nan(y0):
-		push_error("нет пола под местом пробуждения")
-		return seen
-	var k0 := Vector3i(ix0, iz0, roundi(y0 * 20.0))
-	seen[k0] = y0
-	open.append(k0)
+	for start: Vector3 in starts:
+		var ix0 := roundi((start.x - _ox) / GRID)
+		var iz0 := roundi((start.z - _oz) / GRID)
+		var y0 := _floor(ix0, iz0, start.y + 0.2)
+		if is_nan(y0):
+			push_error("нет пола под точкой старта заливки %s" % start)
+			continue
+		var k0 := Vector3i(ix0, iz0, roundi(y0 * 20.0))
+		seen[k0] = y0
+		open.append(k0)
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	while not open.is_empty():
 		var k: Vector3i = open.pop_back()
@@ -197,6 +209,76 @@ func _flood(start: Vector3, shape: CapsuleShape3D, tag: String) -> Dictionary:
 			seen[nk] = ny
 			open.append(nk)
 	return seen
+
+
+# ─── Цепочка ключей ──────────────────────────────────────────────────────────
+
+## Достижим ли герой до точки (горизонталь ≤ reach, высота ±1,2 м).
+func _at(nodes: Dictionary, p: Vector3, reach: float) -> bool:
+	_by_xz = {}
+	return _nearest(nodes, p, reach) != Vector3i.MAX
+
+
+func _expect(nodes: Dictionary, what: String, p: Vector3, reach: float, want: bool) -> int:
+	var ok := _at(nodes, p, reach) == want
+	print("  %s %s%s" % ["ок:" if ok else "НАРУШЕНИЕ:", what, "" if want else " — недостижимо, как и должно"])
+	return 0 if ok else 1
+
+
+## Шаги цепочки: [нарушений, точки старта для итоговой заливки].
+func _chain(kc: Node, start: Vector3) -> Array:
+	var bad := 0
+	var gs := root.get_node("/root/GameState")
+	var kd: Dictionary = D.KEY_CHAIN
+	var exit_p := Vector3.INF
+	var exit: Node3D = _lvl.get_node_or_null("LevelExit")
+	if exit:
+		exit_p = exit.global_position - Vector3.UP * 1.5
+	var k0: Node3D = kc.get("_key_nodes")[0]
+	var k2: Node3D = kc.get("_key_nodes")[2]
+	var jar_p := Vector3.INF
+	for b in _lvl.get("_phys").get("bodies"):
+		if b.get("kind") == "jar_marked":
+			jar_p = b.global_position
+	var lad: Node3D = kc.get("_ladder_node")
+	var lad_mid := lad.global_position + lad.global_basis * Vector3(0, 0, -1.9)
+	print("── Цепочка 1: всё закрыто")
+	var a := _flood([start], _shape_r, "c1")
+	bad += _expect(a, "ключ 1 у тела на рынке", k0.global_position, 1.5, true)
+	bad += _expect(a, "кувшин с ключом 2 в кладовой", jar_p, 1.5, true)
+	bad += _expect(a, "лестница во дворе", lad_mid, 1.5, true)
+	var pp: Vector3 = kc.place_point()
+	bad += _expect(a, "место для лестницы у обвала", pp, 1.2, true)
+	bad += _expect(a, "ключ 3 на крыше", k2.global_position, 1.5, false)
+	if exit_p != Vector3.INF:
+		bad += _expect(a, "ворота Антонии (за решёткой)", exit_p, 1.0, false)
+	print("── Цепочка 2: лестница поставлена")
+	gs.ladder_state = "placed"
+	lad.queue_free()
+	kc.call("_place_leaning")
+	await _frames(2)
+	var li: Dictionary = kc.ladder_info()
+	var top_p: Vector3 = li.foot - li.n * 0.6
+	top_p.y = li.top
+	bad += _expect(a, "низ лестницы", li.foot + li.n * 1.6, 0.8, true)
+	var b2 := _flood([start, top_p], _shape_r, "c2")
+	bad += _expect(b2, "ключ 3 на крыше (по крышам от лестницы)", k2.global_position, 1.5, true)
+	var ds: Dictionary = kd.descent
+	bad += _expect(b2, "низ наружной лестницы (спуск с крыш)", _q.cell_center(ds.cell.x, ds.cell.y), 1.0, true)
+	var dc: Vector2i = kd.bolt.cell
+	var sd: Vector2i = QB.SIDE_DIRS[kd.bolt.open_from]
+	bad += _expect(b2, "дверь на засове снаружи", _q.cell_center(dc.x + sd.x, dc.y + sd.y), 0.8, true)
+	if exit_p != Vector3.INF:
+		bad += _expect(b2, "ворота Антонии (за решёткой)", exit_p, 1.0, false)
+	print("── Цепочка 3: засов и решётка открыты")
+	gs.bolt_open = true
+	kc.call("_open_door", true)
+	gs.gate_open = true
+	kc.call("_open_gate", true)
+	await _frames(3)
+	_floor_cache.clear()
+	_by_xz = {}
+	return [bad, [start, top_p]]
 
 
 # ─── Недостижимые куски ──────────────────────────────────────────────────────

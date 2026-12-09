@@ -7,6 +7,9 @@ extends Node3D
 
 const S := preload("res://data/stealth.gd")
 
+## Предмет разбился (вид, где): кувшин с ключом (scripts/key_chain.gd).
+signal prop_broken(kind: String, at: Vector3)
+
 var bodies: Array[PhysProp] = []
 var _timer := 0.0
 

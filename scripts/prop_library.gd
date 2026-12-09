@@ -2584,6 +2584,153 @@ static func _make_ladder_fallen() -> Mesh:
 	return b.commit()
 
 
+## Цепочка ключей: лестница во дворе торговца — лежит на земле вдоль −Z, 3,8 м (её несут на плече).
+static func _make_ladder_carry() -> Mesh:
+	var b := PB.new()
+	for x in [-0.21, 0.21]:
+		b.box(Vector3(x, 0.035, -1.9), Vector3(0.06, 0.07, 3.8), Tile.WOOD)
+	for i in 11:
+		b.box(Vector3(0, 0.05, -0.15 - i * 0.35), Vector3(0.42, 0.035, 0.04), Tile.WOOD_DARK)
+	return b.commit()
+
+
+## Поставленная лестница (у обвала): задняя сторона к стене (z = 0), низ — в 1,2 м от стены (−Z), верх — на 0,3 м
+## выше края крыши (3,6 м), чтобы было за что взяться.
+static func _make_ladder_leaning() -> Mesh:
+	var b := PB.new()
+	var foot := Vector3(0.0, 0.0, -1.2)
+	var top := Vector3(0.0, 3.92, -0.06)
+	var along := top - foot
+	var rail := Basis.looking_at(along.normalized(), Vector3.UP)
+	for x in [-0.21, 0.21]:
+		b.box((foot + top) * 0.5 + Vector3(x, 0, 0), Vector3(0.06, 0.07, along.length()), Tile.WOOD, rail)
+	var n := 11
+	for i in n:
+		var p := foot + along * (0.08 + 0.86 * i / float(n - 1))
+		b.box(p + Vector3(0, 0, 0.02), Vector3(0.42, 0.04, 0.035), Tile.WOOD_DARK)
+	return b.commit()
+
+
+## Бронзовый ключ от замка заставы: кольцо, стержень, бородка; лежит плашмя, ~13 см.
+static func _make_key() -> Mesh:
+	var b := PB.new()
+	for i in 6:
+		var a := TAU * i / 6.0
+		var c := Vector3(cos(a), 0, sin(a)) * 0.022 + Vector3(0, 0.006, 0.045)
+		b.box(c, Vector3(0.012, 0.01, 0.026), Tile.COIN, Basis(Vector3.UP, -a))
+	b.box(Vector3(0, 0.006, -0.01), Vector3(0.011, 0.011, 0.085), Tile.COIN)
+	b.box(Vector3(0.014, 0.006, -0.045), Vector3(0.02, 0.01, 0.012), Tile.COIN)
+	b.box(Vector3(0.012, 0.006, -0.028), Vector3(0.016, 0.01, 0.01), Tile.COIN)
+	return b.commit()
+
+
+## Навесной замок на цепи решётки: железный корпус и дужка (низ корпуса — в точке предмета).
+static func _make_padlock() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, 0.04, 0), Vector3(0.08, 0.08, 0.035), Tile.IRON)
+	for x in [-0.028, 0.028]:
+		b.box(Vector3(x, 0.1, 0), Vector3(0.012, 0.05, 0.012), Tile.IRON)
+	b.box(Vector3(0, 0.126, 0), Vector3(0.068, 0.012, 0.012), Tile.IRON)
+	b.box(Vector3(0, 0.035, -0.019), Vector3(0.012, 0.022, 0.004), Tile.SOOT)
+	return b.commit()
+
+
+## Кувшин-хранилище с охряным крестом на боку (кладовая, цепочка ключей): модель storage_jar (как стоит на полу) +
+## поверхность со знаком (атлас, CLOTH_RED) — крест спереди и сзади, по выпуклости бока.
+static func _make_jar_marked() -> Mesh:
+	var src := mesh("storage_jar") as ArrayMesh
+	var out := ArrayMesh.new()
+	var arr := src.surface_get_arrays(0)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.surface_set_material(0, base_material("storage_jar"))
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ab := src.get_aabb()
+	var b := PB.new()
+	var hc := ab.position.y + ab.size.y * 0.55
+	var arm := 0.11
+	var wdt := 0.022
+	for side: float in [-1.0, 1.0]:
+		# Вертикальная перекладина — несколько кусков по высоте (бок выпуклый), горизонтальная — по дуге
+		for k in 4:
+			var y0 := hc - arm + 2.0 * arm * k / 4.0
+			var y1 := hc - arm + 2.0 * arm * (k + 1) / 4.0
+			var r0 := _side_radius(verts, y0) + 0.004
+			var r1 := _side_radius(verts, y1) + 0.004
+			b.quad(Vector3(-wdt, y1, r1 * side), Vector3(wdt, y1, r1 * side), Vector3(wdt, y0, r0 * side), Vector3(-wdt, y0, r0 * side),
+				Tile.CLOTH_RED, true)
+		var rc := _side_radius(verts, hc) + 0.005
+		for k in 4:
+			var a0 := (-arm + 2.0 * arm * k / 4.0) / rc
+			var a1 := (-arm + 2.0 * arm * (k + 1) / 4.0) / rc
+			var p0 := Vector3(sin(a0) * rc, 0, cos(a0) * rc * side)
+			var p1 := Vector3(sin(a1) * rc, 0, cos(a1) * rc * side)
+			b.quad(p0 + Vector3.UP * (hc + wdt), p1 + Vector3.UP * (hc + wdt), p1 + Vector3.UP * (hc - wdt), p0 + Vector3.UP * (hc - wdt),
+				Tile.CLOTH_RED, true)
+	var mark: ArrayMesh = b.commit()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mark.surface_get_arrays(0))
+	out.surface_set_material(1, material())
+	return out
+
+
+## Телега на боку: модель телеги (как стоит), повёрнутая на 90° вокруг длины — колёса сбоку, кузов стоит стенкой.
+static func _make_cart_side() -> Mesh:
+	var m := _transformed(mesh("cart"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5)))
+	# Лежит на ободе колеса и ребре кузова — у них разная высота на пару сантиметров: низ подравнять, чтобы лёг ровно
+	var low := INF
+	for si in m.get_surface_count():
+		for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			low = minf(low, v.y)
+	var out := ArrayMesh.new()
+	for si in m.get_surface_count():
+		var arr: Array = m.surface_get_arrays(si)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			if vs[i].y < low + 0.035:
+				vs[i].y = low
+		arr[Mesh.ARRAY_VERTEX] = vs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if m.surface_get_material(si):
+			out.surface_set_material(si, m.surface_get_material(si))
+	return out
+
+
+## Копия меша, все поверхности повёрнуты xf (нормали — вместе с ним); материалы поверхностей сохраняются.
+static func _transformed(src: Mesh, xf: Transform3D) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var arr: Array = src.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i] = xf * v[i]
+		arr[Mesh.ARRAY_VERTEX] = v
+		if arr[Mesh.ARRAY_NORMAL] != null:
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for i in n.size():
+				n[i] = (xf.basis * n[i]).normalized()
+			arr[Mesh.ARRAY_NORMAL] = n
+		arr[Mesh.ARRAY_TANGENT] = null
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if src.surface_get_material(si):
+			out.surface_set_material(si, src.surface_get_material(si))
+	return out
+
+
+## Плита облицовки скалы, упавшая к подножию: гладкий тёсаный блок.
+static func _make_cladding_slab() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0.0, 0.15, 0.0), Vector3(1.45, 0.3, 0.9), Tile.STONE)
+	return b.commit()
+
+
+## Радиус бока меша на высоте h: самая дальняя от оси вершина рядом по высоте.
+static func _side_radius(verts: PackedVector3Array, h: float) -> float:
+	var r := 0.0
+	for v in verts:
+		if absf(v.y - h) < 0.035:
+			r = maxf(r, Vector2(v.x, v.z).length())
+	return r
+
+
 # ─── Зелень ──────────────────────────────────────────────────────────────────
 
 ## Пучок сухой травы в щели у стены или между плит.
