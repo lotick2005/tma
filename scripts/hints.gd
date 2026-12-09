@@ -42,10 +42,10 @@ func _ready() -> void:
 	layer = 6
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_label = Label.new()
-	_label.add_theme_font_size_override("font_size", 10)
+	_label.add_theme_font_size_override("font_size", UIFonts.TEXT)
 	_label.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_label.add_theme_constant_override("outline_size", 3)
+	_label.add_theme_constant_override("outline_size", 2)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.position = Vector2(0.0, 214.0)
 	_label.size = Vector2(320.0, 16.0)

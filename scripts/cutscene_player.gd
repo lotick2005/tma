@@ -81,7 +81,7 @@ signal skipped
 
 const BAR_HEIGHT := 30
 const SKIP_HOLD := 1.0
-const SUBTITLE_SIZE := 11
+const SUBTITLE_SIZE := UIFonts.TEXT
 
 var playing := false
 var skipping := false
@@ -797,7 +797,7 @@ func _build_ui() -> void:
 	_subtitle.add_theme_font_size_override("font_size", SUBTITLE_SIZE)
 	_subtitle.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78))
 	_subtitle.add_theme_color_override("font_outline_color", Color.BLACK)
-	_subtitle.add_theme_constant_override("outline_size", 3)
+	_subtitle.add_theme_constant_override("outline_size", 2)
 	_ui.add_child(_subtitle)
 
 	# Индикатор пропуска: «Держи E — пропустить» и полоска, которая заполняется
@@ -811,7 +811,7 @@ func _build_ui() -> void:
 	_ui.add_child(_skip_box)
 	var skip_label := Label.new()
 	skip_label.text = "E — пропустить"
-	skip_label.add_theme_font_size_override("font_size", 9)
+	skip_label.add_theme_font_size_override("font_size", UIFonts.TEXT)
 	skip_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.65))
 	_skip_box.add_child(skip_label)
 	var back := ColorRect.new()
@@ -832,9 +832,9 @@ func _build_ui() -> void:
 	_title.offset_top = 70
 	_title.offset_bottom = 92
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 14)
+	_title.add_theme_font_size_override("font_size", UIFonts.HEAD)
 	_title.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
-	_title.add_theme_constant_override("outline_size", 4)
+	_title.add_theme_constant_override("outline_size", 2)
 	_title.modulate.a = 0.0
 	_ui.add_child(_title)

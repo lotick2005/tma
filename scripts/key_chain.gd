@@ -62,10 +62,10 @@ func build(lvl: Node3D, placer: PropPlacer) -> void:
 	_layer.layer = 6
 	add_child(_layer)
 	_prompt = Label.new()
-	_prompt.add_theme_font_size_override("font_size", 10)
+	_prompt.add_theme_font_size_override("font_size", UIFonts.TEXT)
 	_prompt.add_theme_color_override("font_color", Color(0.85, 0.8, 0.7))
 	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_prompt.add_theme_constant_override("outline_size", 3)
+	_prompt.add_theme_constant_override("outline_size", 2)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt.position = Vector2(0.0, 198.0)
 	_prompt.size = Vector2(320.0, 16.0)

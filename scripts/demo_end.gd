@@ -465,9 +465,12 @@ func _build_screen() -> void:
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(_black)
-	_title = _line("ТЬМА ПО ВСЕЙ ЗЕМЛЕ", 96.0, 16, Color(0.85, 0.8, 0.7))
-	_sub = _line("Конец демо", 122.0, 10, Color(0.6, 0.56, 0.5))
-	_again = _line("Начать заново (ПКМ)", 196.0, 10, Color(1.0, 0.8, 0.5))
+	_title = _line("ТЬМА ПО ВСЕЙ ЗЕМЛЕ", 92.0, UIFonts.TITLE_SIZE, UIFonts.BONE)
+	# Название — Prata, цвет кости на чёрном (остальное — общий пиксельный шрифт)
+	_title.add_theme_font_override("font", UIFonts.TITLE_FONT)
+	_title.size.y = 32.0
+	_sub = _line("Конец демо", 128.0, UIFonts.TEXT, Color(0.6, 0.56, 0.5))
+	_again = _line("Начать заново (ПКМ)", 196.0, UIFonts.TEXT, Color(1.0, 0.8, 0.5))
 	# Пока идёт конец, экран «Кликни, чтобы продолжить» не нужен (ПКМ работает и без захваченного курсора)
 	for cts in get_tree().get_nodes_in_group("click_to_start"):
 		cts.blocked = true

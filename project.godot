@@ -37,6 +37,10 @@ window/size/window_height_override=960
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 
+[gui]
+
+theme/custom="res://fonts/ui_theme.tres"
+
 [importer_defaults]
 
 texture={
