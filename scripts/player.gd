@@ -95,6 +95,8 @@ var lean := 0.0
 ## и приседа.
 var carrying := false
 var carry_speed := 0.6
+## Только шагом (полировка демо 12: балки сгоревшего дома) — бег не включается
+var walk_only := false
 ## Приставные лестницы: [{foot (точка у стены, низ), n (от стены наружу), top (верх стены — край крыши, Y)}].
 var ladders: Array = []
 ## Скорость подъёма по лестнице, м/с.
@@ -174,7 +176,7 @@ func _physics_process(delta: float) -> void:
 
 	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var has_input := input.length_squared() > 0.01
-	var wants_run := has_input and Input.is_action_pressed("run") and not carrying
+	var wants_run := has_input and Input.is_action_pressed("run") and not carrying and not walk_only
 	if wants_run and _crouched:
 		_set_crouched(false)
 	var running := wants_run and not _crouched and not _exhausted

@@ -25,6 +25,13 @@ const LEAF_T := 0.08
 const LOCK_HEIGHTS := [0.95, 1.12, 1.29]
 
 var _lvl: Node3D
+## Блик на ключах (полировка демо 12, ставит уровень со стелсом).
+var glints: PickGlints:
+	set(v):
+		glints = v
+		for n in _key_nodes:
+			if n != null and glints:
+				glints.add(n)
 var _placer: PropPlacer
 var _player: Player
 var _phys: PhysProps
@@ -32,6 +39,7 @@ var _key_nodes: Array = [null, null, null]
 var _ladder_node: MeshInstance3D
 var _carry_mesh: MeshInstance3D
 var _carry_t := 0.0
+var _ladder_spawned := false
 var _gate_z := 0.0
 var _gate_x := Vector2.ZERO
 var _gate_y := 0.0
@@ -43,6 +51,9 @@ var _door_bar: MeshInstance3D
 var _door_center := Vector3.ZERO
 var _door_out := Vector3.LEFT
 var _prompt: Label
+var _msg := ""
+var _msg_t := 0.0
+var _shake_t := 0.0
 var _layer: CanvasLayer
 
 
@@ -106,6 +117,8 @@ func _spawn_key(i: int) -> void:
 	if e.get("roof", false):
 		opts.on = "roof"
 	_key_nodes[i] = _placer.place_node("key", at, 0.4 + i * 1.3, self, opts)
+	if glints and _key_nodes[i]:
+		glints.add(_key_nodes[i])
 
 
 ## Кувшин разбился: если это кувшин с ключом — ключ остаётся среди черепков.
@@ -115,6 +128,8 @@ func _on_prop_broken(kind: String, at: Vector3) -> void:
 		if e.get("jar", "") == kind and not GameState.keys_taken[i] and _key_nodes[i] == null:
 			_key_nodes[i] = _placer.place_node("key", at + Vector3(0.12, 0.0, 0.08), randf() * TAU, self,
 				{"no_shift": true, "solo": true, "tag": "ключ из кувшина"})
+			if glints and _key_nodes[i]:
+				glints.add(_key_nodes[i])
 
 
 func _take_key(i: int) -> void:
@@ -139,8 +154,13 @@ func _spawn_ladder() -> void:
 		_place_leaning()
 		return
 	var off: Vector2 = l.get("offset", Vector2.ZERO)
+	# solo: после смерти место во дворе ещё «занято» самой лестницей в журнале расстановщика (полировка демо 12 —
+	# раньше лестница, которую несли, пропадала: второй раз расстановщик её не ставил)
 	_ladder_node = _placer.place_node("ladder_carry", _cell(l.cell) + Vector3(off.x, 0.0, off.y), deg_to_rad(float(l.yaw)), self,
-		{"no_shift": true, "tag": "лестница во дворе"})
+		{"no_shift": true, "solo": _ladder_spawned, "tag": "лестница во дворе"})
+	if _ladder_node == null:
+		push_warning("KeyChain: лестница во дворе не встала")
+	_ladder_spawned = true
 
 
 func _place_leaning() -> void:
@@ -447,6 +467,10 @@ func _target() -> Array:
 		if Vector2(p.x - _player.global_position.x, p.z - _player.global_position.z).length() < LADDER_REACH \
 				and _sees(eye, look, p, 3.0, 40.0):
 			return ["ladder", 0, "ПКМ — взять"]
+	# Кувшин с крестом (полировка демо 12): ПКМ — качнулся, внутри звякнуло, «Запечатан.» — значит, разбить
+	var jar := _marked_jar()
+	if jar and _sees(eye, look, jar.global_position + Vector3.UP * 0.4, REACH + 0.3, 30.0):
+		return ["jar", 0, ""]
 	if gate_closed():
 		var gc := Vector3((_gate_x.x + _gate_x.y) * 0.5, _gate_y + 1.1, _gate_z)
 		if _player.global_position.z > _gate_z and _sees(eye, look, gc, GATE_REACH + 0.6, 40.0) \
@@ -483,14 +507,72 @@ func interact() -> bool:
 			_use_gate()
 		"door":
 			_use_door()
+		"jar":
+			_shake_jar()
 	return true
+
+
+## Кувшин с ключом (KEY_CHAIN.keys — "jar"), пока цел и ключ не взят.
+func _marked_jar() -> PhysProp:
+	if _phys == null:
+		return null
+	for i in 3:
+		var e: Dictionary = D.KEY_CHAIN.keys[i]
+		if not e.has("jar") or GameState.keys_taken[i] or _key_nodes[i] != null:
+			continue
+		for p in _phys.bodies:
+			if is_instance_valid(p) and p.kind == e.jar:
+				return p
+	return null
+
+
+## ПКМ по кувшину с крестом: он качается (pot_wobble), внутри звякает металл (ключ), подсказка «Запечатан.»
+## Остальные кувшины на ПКМ не звенят (до них этот код не доходит).
+func _shake_jar() -> void:
+	var jar := _marked_jar()
+	if jar == null or _shake_t > 0.0:
+		return
+	_shake_t = 0.9
+	var at := jar.global_position + Vector3.UP * 0.35
+	AudioManager.play_3d("pot_wobble", at, {"db": -8.0})
+	NoiseSystem.make_noise(at, 1.5, "impact", self)
+	get_tree().create_timer(0.12).timeout.connect(func() -> void:
+		AudioManager.play_3d("bolt_clank", at, {"db": -16.0, "pitch": 1.9}))
+	get_tree().create_timer(0.34).timeout.connect(func() -> void:
+		AudioManager.play_3d("bolt_clank", at, {"db": -20.0, "pitch": 2.2}))
+	# Качнуть видимый меш (тело не трогаем: кувшин не должен упасть от руки)
+	var mi: Node3D = null
+	for c in jar.get_children():
+		if c is MeshInstance3D and not c is BlobShadow:
+			mi = c
+	if mi:
+		var base := mi.rotation
+		var tw := create_tween()
+		for a: float in [0.09, -0.07, 0.045, -0.025, 0.0]:
+			tw.tween_property(mi, "rotation", base + Vector3(a, 0.0, a * 0.4), 0.13).set_trans(Tween.TRANS_SINE)
+	_message("Запечатан.", 2.2)
+
+
+func _message(text: String, sec: float) -> void:
+	_msg = text
+	_msg_t = sec
 
 
 func _process(delta: float) -> void:
 	_update_carry(delta)
 	var hidden := get_tree().paused or Awaken.busy or _player == null or _player.locked or Cutscenes.playing
 	var t := [] if hidden else _target()
-	_prompt.text = "" if t.is_empty() else String(t[2])
+	_shake_t -= delta
+	_msg_t -= delta
+	_prompt.text = _msg if _msg_t > 0.0 and not hidden else ("" if t.is_empty() else String(t[2]))
+	# Балки сгоревшего дома: выше земли на 2,5 м и внутри дома — только шагом
+	if _player:
+		var br: Array = D.KEY_CHAIN.burnt.rect
+		var pp := _player.global_position
+		var a := _cell(Vector2i(br[0], br[1]))
+		var b := _cell(Vector2i(br[2], br[3]))
+		_player.walk_only = pp.x > a.x - 0.6 and pp.x < b.x + 0.6 and pp.z > a.z - 0.6 and pp.z < b.z + 0.6 \
+				and pp.y > a.y + 2.5
 	# Спуск с крыш: внизу у наружной лестницы — чекпойнт
 	var ds: Dictionary = D.KEY_CHAIN.descent
 	var dp := _cell(ds.cell)

@@ -155,9 +155,10 @@ func _process(delta: float) -> void:
 func _build_scroll(node: Node3D) -> ShaderMaterial:
 	var sheet := PsxMaterial.make(_writing_texture(Color(0.80, 0.70, 0.50), Color(0.20, 0.12, 0.07), 11), Color.WHITE)
 	sheet.set_shader_parameter("self_illum_color", Color(1.0, 0.85, 0.6))
+	_no_flicker(sheet)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(0.17, 0.2)
-	_mesh(node, plane, sheet, Vector3(0.0, 0.012, 0.0))
+	_mesh(node, plane, sheet, Vector3(0.0, 0.016, 0.0))
 	var roll_mat := PsxMaterial.make(null, Color(0.66, 0.55, 0.36))
 	for r: Array in [[-0.115, 0.024], [0.11, 0.016]]:
 		var cyl := CylinderMesh.new()
@@ -175,6 +176,7 @@ func _build_scroll(node: Node3D) -> ShaderMaterial:
 func _build_tablet(node: Node3D) -> ShaderMaterial:
 	var wax := PsxMaterial.make(_writing_texture(Color(0.20, 0.15, 0.09), Color(0.62, 0.52, 0.34), 7), Color.WHITE)
 	wax.set_shader_parameter("self_illum_color", Color(1.0, 0.8, 0.55))
+	_no_flicker(wax)
 	var wood := PsxMaterial.make(null, Color(0.45, 0.30, 0.17))
 	for side: float in [-0.105, 0.105]:
 		var frame := BoxMesh.new()
@@ -182,7 +184,7 @@ func _build_tablet(node: Node3D) -> ShaderMaterial:
 		_mesh(node, frame, wood, Vector3(side, 0.008, 0.0))
 		var face := PlaneMesh.new()
 		face.size = Vector2(0.16, 0.12)
-		_mesh(node, face, wax, Vector3(side, 0.0165, 0.0))
+		_mesh(node, face, wax, Vector3(side, 0.02, 0.0))
 	return wax
 
 
@@ -190,13 +192,21 @@ func _build_tablet(node: Node3D) -> ShaderMaterial:
 func _build_shard(node: Node3D) -> ShaderMaterial:
 	var clay := PsxMaterial.make(_writing_texture(Color(0.62, 0.36, 0.22), Color(0.12, 0.07, 0.05), 5), Color.WHITE)
 	clay.set_shader_parameter("self_illum_color", Color(1.0, 0.8, 0.55))
+	_no_flicker(clay)
 	var body := BoxMesh.new()
 	body.size = Vector3(0.2, 0.014, 0.15)
 	_mesh(node, body, PsxMaterial.make(null, Color(0.55, 0.31, 0.19)), Vector3(0.0, 0.007, 0.0))
 	var face := PlaneMesh.new()
 	face.size = Vector2(0.18, 0.13)
-	_mesh(node, face, clay, Vector3(0.0, 0.0145, 0.0))
+	_mesh(node, face, clay, Vector3(0.0, 0.018, 0.0))
 	return clay
+
+
+## Полировка демо 12: лицо записки мерцало с рамкой и полом (зазор 0,5 мм, а вершины дрожат по пикселям экрана, как на
+## PS1, — глубина на скате плывёт). Лицо выше рамки на 4 мм и чуть сдвинуто по глубине к камере (как кровь на полу).
+static func _no_flicker(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("depth_pull_base", 0.012)
+	m.set_shader_parameter("depth_pull_k", 0.005)
 
 
 func _mesh(node: Node3D, mesh: Mesh, mat: Material, at: Vector3) -> MeshInstance3D:

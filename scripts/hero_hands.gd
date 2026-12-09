@@ -141,6 +141,14 @@ func _physics_process(delta: float) -> void:
 		var at := lerpf(S.BUMP_HEIGHT_WALK, S.BUMP_HEIGHT_RUN, run_k)
 		k *= float(p.info.get("bump", 1.0))
 		p.bump(dir * k * pow(v.length(), S.BUMP_SPEED_POWER) * pow(p.mass, S.BUMP_MASS_POWER), at)
+		# Черепок под ногой хрустит — святые слышат, как шаг (полировка демо 12)
+		if p.kind == "shard_piece":
+			var cr: float = S.SHARD_CRUNCH.walk
+			if _player.move_mode == Player.MoveMode.CROUCH:
+				cr = S.SHARD_CRUNCH.crouch
+			elif _player.move_mode == Player.MoveMode.RUN:
+				cr = S.SHARD_CRUNCH.run
+			NoiseSystem.make_noise(p.global_position, cr, "step", _player)
 	_touching = now
 
 

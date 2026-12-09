@@ -2,7 +2,8 @@ extends SceneTree
 ## Уровень 1: три ключа заставы — прохождение цепочки скриптом (CLAUDE.md §3, scripts/key_chain.gd).
 ## Запуск: <godot> --headless --path . --fixed-fps 60 -s tools/tests/key_chain_check.gd
 ## Шаги: решётка заперта и не пускает → ключ 1 у тела на рынке → кувшин с крестом разбит камнем, ключ 2 из черепков →
-## лестница: взять, нести (скорость, без бега), поставить у обвала → подъём по лестнице на крышу → ключ 3 на крыше →
+## лестница: взять, нести (скорость, без бега), поставить у обвала → подъём по лестнице → по балкам сгоревшего дома
+## (полировка демо 12, только шагом) к мосткам → ключ 3 на крыше →
 ## засов изнутри не открыть, снаружи — открыть и пройти → три замка, решётка открыта, пройти → смерть: ключи,
 ## замки, лестница и засов на месте → конец демо у ворот Антонии.
 ## Итог — строка «ЦЕПОЧКА: ошибок N» (должно быть 0).
@@ -106,6 +107,7 @@ func _run() -> void:
 	if jar:
 		var from: Vector3 = jar.global_position + Vector3(2.5, 1.2, 0.3)
 		await _put(from + Vector3(0.6, -1.2, 0.0), jar.global_position)
+		print("    тел с физикой: %d" % phys.bodies.size())
 		var st = phys.spawn("stone_throw", from, 0.0, false)
 		var to: Vector3 = jar.global_position + Vector3.UP * 0.35 - from
 		st.launch(to.normalized() * 9.0 + Vector3.UP * 0.6, Vector3.ZERO)
@@ -161,7 +163,9 @@ func _run() -> void:
 		var foot: Vector3 = li.foot
 		var n: Vector3 = li.n
 		await _put(foot + n * 1.7, foot + Vector3.UP * 2.0)
-		await _hold("move_forward", 6.0)
+		# Наверху — балка сгоревшего дома (3 м): не дольше, чем нужно, чтобы залезть и шагнуть на неё
+		await _hold("move_forward", 3.4)
+		await _frames(20)
 		var top: float = li.top
 		_check(absf(_pl.global_position.y - top) < 0.25 and _pl.is_on_floor(), "на крыше (y %.2f, крыша %.2f)" % [_pl.global_position.y, top])
 		# Шаг назад с края — спуск, без ввода — висит
@@ -175,6 +179,32 @@ func _run() -> void:
 		await _hold("move_back", 4.0)
 		print("    спуск: d %.2f y %.2f пол %s" % [(_pl.global_position - foot).dot(n), _pl.global_position.y, _pl.is_on_floor()])
 		_check(_pl.global_position.y < foot.y + 0.3, "спустился (%.2f)" % _pl.global_position.y)
+		# Полировка демо 12: сгоревший дом — снова наверх и по балкам (на север, на запад, на север) к мосткам
+		await _put(foot + n * 1.7, foot + Vector3.UP * 2.0)
+		await _hold("move_forward", 3.4)
+		var o: Vector3 = _cell(0, 0) - Vector3(0.5, 0.0, 0.5)
+		var on_beams := true
+		var walk_seen := true
+		for wp: Vector2 in [Vector2(20.5, 91.5), Vector2(16.5, 91.5), Vector2(16.5, 87.5), Vector2(16.5, 86.0)]:
+			var tp := Vector3(o.x + wp.x, 0.0, o.z + wp.y)
+			for k in 240:
+				var dd := Vector3(tp.x - _pl.global_position.x, 0.0, tp.z - _pl.global_position.z)
+				if dd.length() < 0.15:
+					break
+				var ang: Vector2 = _pl.look_at_angles(Vector3(tp.x, _pl.global_position.y + 1.4, tp.z))
+				_pl.set_look(ang.x, -0.2)
+				Input.action_press("move_forward")
+				Input.action_press("run")
+				await _frames(2)
+				if wp.y > 87.0 and not _pl.walk_only:
+					walk_seen = false
+			Input.action_release("move_forward")
+			Input.action_release("run")
+			if _pl.global_position.y < top - 0.3:
+				on_beams = false
+			print("    балки %s: %s" % [wp, _pl.global_position])
+		_check(on_beams, "по балкам сгоревшего дома дошёл до мостков (y %.2f, верх %.2f)" % [_pl.global_position.y, top])
+		_check(walk_seen, "на балках — только шагом")
 
 	print("── 6. Ключ 3 — на крыше")
 	var k2: Node3D = _kc._key_nodes[2]

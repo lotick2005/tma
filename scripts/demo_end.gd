@@ -3,7 +3,8 @@ extends Node
 ## Конец демо у запертых ворот Антонии (этап 5б, CLAUDE.md §3 «Демо»; полировка демо 5 — чтобы было понятно):
 ##  1. управление отнимается, герой смотрит на створки и дёргает их GATE_TUGS раза: створка гремит (gate_rattle), засов
 ##     лязгает в скобе (bolt_clank), камера вздрагивает — заперто;
-##  2. пауза PAUSE_TIME с, камера по-прежнему не своя: голова поворачивается к щели между стеной и скалой (завал,
+##  2. пауза PAUSE_TIME с, камера по-прежнему не своя (всё из глаз героя, без отъезда — полировка демо 12): герой
+##     отшатывается на шаг, голова поворачивается к щели между стеной и скалой (завал,
 ##     отсвет за ним, тропа на север — GAP_LOOK доля TURN_TIME), потом медленно поднимается к краю скалы над ней; фон тьмы
 ##     приглушается на AMBIENCE_DUCK дБ, а из-за скалы ясно слышно (без окклюзии, громче фона): обряд (ritual_far),
 ##     напевы святых, треск огня (fire_crackle_far), удары молотка по одному (hammer_far, паузы HAMMER_PAUSE), крик
@@ -20,7 +21,7 @@ const HAMMER_PAUSE := Vector2(1.5, 2.6)
 ## паузы (доделка «три ключа»: 4,5 с, начинает, когда голова уже поднялась к краю), потом стоит CROSS_HOLD с — и чернота.
 const PAUSE_TIME := 10.6
 const TURN_TIME := 4.6
-const CROSS_TIME := 4.5
+const CROSS_TIME := 4.6
 const CROSS_HOLD := 2.0
 ## Пауза между ударом молотка и криком, с (была 0,35 — крик сразу за ударом; теперь — тишина, потом крик).
 const SCREAM_DELAY := 1.1
@@ -33,17 +34,21 @@ const AMBIENCE_DUCK := -10.0
 const ROCK_DB := 6.0
 ## Крест: ширина перекладины, высота, толщина, м; насколько выходит над краем скалы в конце, м (перекладина — на 0,74
 ## высоты: над краем); дальше края на, м. Чёрный силуэт без деталей.
-const CROSS_SIZE := Vector3(3.6, 8.0, 0.3)
-const CROSS_RISE := 5.5
+const CROSS_SIZE := Vector3(1.9, 4.4, 0.22)
+const CROSS_RISE := 3.2
 const CROSS_BEHIND := 3.5
 ## Над краем крест виден не меньше чем под этим углом, градусы (размер растёт с расстоянием до края).
 const CROSS_MIN_ANGLE := 9.0
-## Крест на скале: к северу от стены ворот, м; предел наклона расчёта и масштаба
-const CROSS_NORTH := 7.0
+## Крест на скале: к северу от стены ворот, м (полировка демо 12: скала 10,4 м ниже стены ворот 12 м — из-за стены край
+## скалы к северу не виден, поэтому крест — на краю скалы рядом со щелью, чуть южнее стены: минус — к югу); предел
+## наклона расчёта и масштаба
+const CROSS_NORTH := -2.0
 const CROSS_MAX_PITCH := 79.0
-const CROSS_MAX_K := 3.6
+const CROSS_MAX_K := 1.0
 ## Крест на скале виден над краем не меньше чем под этим углом, °
 const CROSS_ROCK_ANGLE := 18.0
+## Высота низкой стенки по краю скалы, м (data: ANTONIA.low_wall) — коробка скалы в _boxes выше верха скалы на неё
+const D_LOW_WALL := 1.2
 ## Куда смотреть над щелью: от середины щели, м (−Z — на север, вдоль тропы; +X — край скалы над тропой).
 const TRAIL_LOOK := Vector3(1.0, 0.0, 0.3)
 ## Отсвет — дальше края на, м; в сторону звука — не дальше EDGE_YAW градусов
@@ -56,11 +61,10 @@ const EDGE_YAW := 35.0
 const GAP_LOOK := 0.45
 const GAP_HOLD := 1.2
 ## Отшатнулся от ворот на, м, за, с (в начале паузы).
-const STEP_BACK := 7.0
-## Куда пятится герой, когда щель известна: от щели, м (−X — запад, +Z — юг); не дальше STEP_BACK_MAX м
-const STEP_BACK_SPOT := Vector3(-16.0, 0.0, 8.5)
-const STEP_BACK_MAX := 11.0
-const STEP_BACK_TIME := 3.0
+const STEP_BACK := 3.0
+## Полировка демо 12 — без отъезда камеры: отшатнулся от створок на STEP_BACK м за STEP_BACK_TIME с (из проёма ворот
+## на площадь), дальше только голова (камера в глазах).
+const STEP_BACK_TIME := 2.0
 ## Отсвет огня за скалой: размер, м (ширина, высота), цвет и сила в конце.
 const GLOW_SIZE := Vector2(22.0, 13.0)
 const GLOW_COLOR := Color(1.0, 0.45, 0.16)
@@ -134,15 +138,8 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	var away := Vector3(_player.global_position.x - _gate.x, 0.0, _player.global_position.z - _gate.z)
 	away = away.normalized() if away.length() > 0.1 else Vector3.BACK
 	var back := STEP_BACK
-	if _gap != Vector3.INF:
-		# Пятится в глубину площади, на юго-запад от щели: край скалы над щелью — над стеной ворот и в стороне от башни
-		var spot := _gap + STEP_BACK_SPOT
-		var to_spot := Vector3(spot.x - _player.global_position.x, 0.0, spot.z - _player.global_position.z)
-		if to_spot.length() > 0.5:
-			away = to_spot.normalized()
-			back = minf(to_spot.length(), STEP_BACK_MAX)
 	_build_silhouette(_player.eye_camera().global_position + away * back)
-	_step_back(away, back, STEP_BACK_TIME * back / STEP_BACK)
+	_step_back(away, back, STEP_BACK_TIME)
 	_look_gap_then_edge()
 	var tw := create_tween()
 	tw.tween_method(func(a: float) -> void: _set_glow(a), 0.0, GLOW_ALPHA, 3.0)
@@ -279,11 +276,18 @@ func _build_rock_cross(eye: Vector3) -> void:
 	var e := atan2(edge_y - eye.y, d)
 	var rise_m := d * tan(minf(e + deg_to_rad(CROSS_ROCK_ANGLE), deg_to_rad(CROSS_MAX_PITCH))) - (edge_y - eye.y)
 	var k := clampf(rise_m / CROSS_RISE, 1.0, CROSS_MAX_K)
-	var black := StandardMaterial3D.new()
-	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	black.albedo_color = Color(0.015, 0.012, 0.012)
-	# Рисуется после отсвета (тот — поверх всего, без глубины), но с глубиной: край скалы его закрывает
-	black.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Полировка демо 12: за крестом теперь стена крепости (скала ниже), а её глубину psx-шейдер тянет к камере — крест
+	# с проверкой глубины пропадал. Крест рисуется поверх всего, без тумана, а ниже края скалы (линия взгляда через
+	# край — clip_y на месте креста) обрезается: он по-прежнему выходит из-за края.
+	var d_edge := d * 0.9
+	if flat.x > 0.01:
+		d_edge = clampf((rock.position.x - eye.x) / flat.x, 0.5, d)
+	# Край — верх скалы без низкой стенки по краю (стенка тонкая, у самой кромки)
+	var rim_y := edge_y - float(D_LOW_WALL)
+	var clip_y := rim_y + (rim_y - eye.y) * (d - d_edge) / maxf(d_edge, 0.5)
+	var black := ShaderMaterial.new()
+	black.shader = _cross_shader()
+	black.set_shader_parameter("clip_y", clip_y)
 	black.render_priority = 1
 	_cross = Node3D.new()
 	_cross.name = "CrossSilhouette"
@@ -318,12 +322,29 @@ func _build_rock_cross(eye: Vector3) -> void:
 	mat.albedo_color = Color(GLOW_COLOR, 0.0)
 	_glow = MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(maxf(cs.x * 2.6, 8.0), CROSS_RISE * k * 3.0)
+	# Полировка демо 12: отсвет шире и ниже — у самой кромки скалы, чтобы край читался силуэтом, а крест вставал из-за него
+	quad.size = Vector2(maxf(cs.x * 4.5, 11.0), CROSS_RISE * k * 4.5)
 	_glow.mesh = quad
 	_glow.material_override = mat
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_level.add_child(_glow)
-	_glow.global_position = base + flat * 1.5 + Vector3.UP * CROSS_RISE * k * 0.6
+	_glow.global_position = Vector3(base.x, clip_y + CROSS_RISE * k * 0.3, base.z) + flat * 1.5
+
+
+## Чёрный силуэт креста: без света и тумана, поверх всего, ниже clip_y (край скалы) не рисуется.
+func _cross_shader() -> Shader:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, depth_test_disabled, fog_disabled, cull_disabled;
+uniform float clip_y = 0.0;
+varying float wy;
+void vertex() { wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void fragment() {
+	if (wy < clip_y) { discard; }
+	ALBEDO = vec3(0.015, 0.012, 0.012);
+}
+"""
+	return sh
 
 
 ## Отшатнулся от ворот: несколько медленных шагов назад (от створок), со звуком шагов.
@@ -361,8 +382,14 @@ func _delay(t: float, f: Callable) -> void:
 	f.call()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if _can_restart and event.is_action_pressed("interact"):
+## В _input, а не в _unhandled_input (полировка демо 12): клик мыши раньше доходит до GUI — любой Control под курсором
+## (панель паузы, подсказки) его съедал, и «Начать заново (ПКМ)» не срабатывало.
+func _input(event: InputEvent) -> void:
+	if not _can_restart:
+		return
+	var rmb := event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT
+	if rmb or event.is_action_pressed("interact"):
 		_can_restart = false
 		get_viewport().set_input_as_handled()
 		_restart()

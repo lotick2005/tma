@@ -78,6 +78,10 @@ var _skyline_boxes: Array[AABB] = []
 var _stealth := false
 ## Записки (этап 5б): в мире и экран чтения / журнал.
 var _notes: Notes
+var _glints: PickGlints
+var _lure_jug: PhysProp
+var _lure_mark: MeshInstance3D
+var _lure_t := 0.0
 var _notes_ui: NotesUI
 ## Подсказки управления (этап 5б).
 var _hints: Hints
@@ -115,6 +119,10 @@ func _ready() -> void:
 	q.styles = D.HOUSE_STYLES
 	q.roof_holes = D.KEY_CHAIN.roof_holes
 	q.parapet_gaps = D.KEY_CHAIN.parapet_gaps
+	q.burnt = D.KEY_CHAIN.burnt.rect
+	q.burnt_beams = D.KEY_CHAIN.burnt.beams
+	q.burnt_landings = D.KEY_CHAIN.burnt.landings
+	q.burnt_beam_width = D.KEY_CHAIN.burnt.beam_width
 	_quarter = QuarterBuilder.new(_b, _m, q, D.QUARTER_MAP, D.TERRACES,
 		WorldCoords.point(D.QUARTER.x, D.QUARTER.y), _plaza_y, _wall_top)
 	_quarter.build()
@@ -395,11 +403,12 @@ func _build_dead_cellar() -> void:
 
 
 ## В подвале с мёртвыми и на лестнице к нему — тёмный гул поверх фона тьмы (плавно).
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _quarter == null or _player == null:
 		return
 	if _stealth:
 		_check_first_saint()
+		_update_lure(delta)
 		_check_peek_hint()
 		if not _pending_checkpoint.is_empty() and not _control_busy():
 			var c := _pending_checkpoint
@@ -425,7 +434,7 @@ func _process(_delta: float) -> void:
 func _cellar_watcher(inside: bool) -> void:
 	var w: Dictionary = D.DEAD_CELLAR.watcher
 	var fs: Saint = _first_saint
-	if fs == null or not _first_scene:
+	if fs == null or not _first_scene or not w.get("on", true):
 		return
 	if inside and _cellar_watch == 0:
 		if fs.state != Saint.State.WANDER and fs.state != Saint.State.PRAY:
@@ -547,6 +556,12 @@ func _start_stealth() -> void:
 	add_child(_phys)
 	for e: Array in _phys_spawns:
 		_phys.spawn(e[0], e[1], e[2], true, "prop_placer")
+	# Полировка демо 12: блик на том, что можно взять и кинуть (и на ключах заставы — KeyChain)
+	_glints = PickGlints.new()
+	_glints.name = "PickGlints"
+	add_child(_glints)
+	_glint_pickables()
+	_keys.glints = _glints
 	_notes = Notes.new()
 	_notes.name = "Notes"
 	add_child(_notes)
@@ -633,7 +648,9 @@ func _place_first_saint() -> void:
 	if _first_scene:
 		# Катсцена уже была: очнулся — святой бродит, начиная с переулка
 		var l: Vector2i = fs.leaves_to[0]
-		_first_saint.setup(cell_point(l.x, l.y), deg_to_rad(90.0), pts, Saint.State.WANDER)
+		_first_saint.setup(cell_point(l.x, l.y), deg_to_rad(0.0), pts, Saint.State.WANDER)
+		# Очнулся: святой сначала уходит на север (от площади и чекпойнта), а не идёт прямо на героя
+		_first_saint._patrol_i = mini(2, pts.size() - 1)
 	else:
 		_first_saint.setup(at, deg_to_rad(fs.yaw), pts, Saint.State.PRAY)
 		_first_saint.strike_target = _victim_head()
@@ -705,6 +722,16 @@ func _restore_snapshot() -> void:
 		var p := _phys.spawn(it[0], (it[1] as Transform3D).origin, 0.0)
 		if p:
 			p.global_transform = it[1]
+	_glint_pickables()
+
+
+## Блик (PickGlints) на всём, что можно взять в руку и кинуть: малые кувшины, камни, черепки.
+func _glint_pickables() -> void:
+	if _glints == null:
+		return
+	for p in _phys.bodies:
+		if is_instance_valid(p) and p.pick_limit() > 0:
+			_glints.add(p)
 
 
 ## Короткая белая вспышка: «сохранено» (чекпойнт записан).
@@ -743,19 +770,114 @@ func _respawn() -> void:
 	_place_first_saint()
 
 
-## Первый святой: подошёл к переулку (ближе trigger_radius и святой виден) — катсцена.
+## Первый святой: герой ближе trigger_radius к устью переулка и видит его (в поле зрения, не за стеной) — катсцена.
+## Полировка демо 12: раньше нужно было видеть самого святого — а его видно только вплотную у переулка.
 func _check_first_saint() -> void:
 	if _first_scene or _first_saint == null or Cutscenes.playing or Awaken.busy or _player.locked:
 		return
 	var fs: Dictionary = D.FIRST_SAINT
-	var d := _player.global_position.distance_to(_first_saint.global_position)
-	if d > float(fs.trigger_radius):
+	var mouth := _first_mouth()
+	var eye := _player.eye_camera().global_position
+	var to := mouth + Vector3.UP * 1.0 - eye
+	if Vector2(to.x, to.z).length() > float(fs.trigger_radius):
 		return
-	var q := PhysicsRayQueryParameters3D.create(_player.eye_camera().global_position, _first_saint.head_point(), 1)
+	var look := -_player.eye_camera().global_basis.z
+	if rad_to_deg(Vector2(look.x, look.z).angle_to(Vector2(to.x, to.z))) > float(fs.trigger_angle):
+		return
+	var q := PhysicsRayQueryParameters3D.create(eye, mouth + Vector3.UP * 1.0, 1, [_player.get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		return
 	_first_scene = true
 	_play_first_saint()
+
+
+## Обучение броску после первого святого (один раз за игру, FIRST_SAINT.lure_jug / lure_mark): малый кувшин рядом с
+## героем светится сильнее обычного; взял его — на дороге севернее переулка слабая метка «сюда». Кинул (или прошло
+## LURE_MAX с) — метка гаснет, кувшин — обычный блик, больше не повторяется (GameState.story_flags.lure_done).
+const LURE_MAX := 40.0
+
+
+func _start_lure() -> void:
+	if GameState.story_flags.get("lure_done", false) or _phys == null or _glints == null:
+		return
+	var lj: Array = D.FIRST_SAINT.lure_jug
+	var at := cell_point(lj[0].x, lj[0].y) + Vector3(lj[1], 0.0, lj[2])
+	var best: PhysProp = null
+	for p in _phys.bodies:
+		if is_instance_valid(p) and p.kind == "jug_small" and p.global_position.distance_to(at) < 1.6:
+			best = p
+	if best == null:
+		push_warning("Первый святой: нет малого кувшина у FIRST_SAINT.lure_jug")
+		GameState.story_flags.lure_done = true
+		return
+	_lure_jug = best
+	_lure_t = 0.0
+	_glints.add(best, true)
+
+
+func _update_lure(delta: float) -> void:
+	if _lure_jug == null and _lure_mark == null:
+		return
+	var hands := _player.hands()
+	var holding := hands != null and hands.held_kind == "jug_small"
+	if _lure_mark == null:
+		if not is_instance_valid(_lure_jug):
+			_lure_jug = null
+			if holding:
+				_show_lure_mark()
+			else:
+				GameState.story_flags.lure_done = true
+		return
+	_lure_t += delta
+	var m := _lure_mark.material_override as StandardMaterial3D
+	var a := 0.22 + 0.12 * sin(_lure_t * 3.2)
+	m.albedo_color.a = a
+	if not holding or _lure_t > LURE_MAX:
+		_lure_mark.queue_free()
+		_lure_mark = null
+		_lure_jug = null
+		GameState.story_flags.lure_done = true
+
+
+## Метка «сюда»: бледное тёплое кольцо со стрелкой-точкой на мостовой (своя текстура 32×32, без освещения, сквозь
+## туман видна). Это подсказка, а не предмет — не через реестр.
+func _show_lure_mark() -> void:
+	var mc: Vector2i = D.FIRST_SAINT.lure_mark
+	var at := cell_point(mc.x, mc.y)
+	at.y = _placer.rest_height(at, 1.2) + 0.03
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 32:
+			var d := Vector2(x - 15.5, y - 15.5).length()
+			var ring := 1.0 - clampf(absf(d - 12.0) / 1.6, 0.0, 1.0)
+			var dot := 1.0 - clampf((d - 2.5) / 1.2, 0.0, 1.0)
+			img.set_pixel(x, y, Color(1.0, 0.85, 0.6, maxf(ring, dot)))
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.albedo_color = Color(1.0, 0.85, 0.6, 0.3)
+	mat.no_depth_test = false
+	mat.render_priority = 1
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.2, 1.2)
+	_lure_mark = MeshInstance3D.new()
+	_lure_mark.name = "LureMark"
+	_lure_mark.set_meta("placed_by", "hint")
+	_lure_mark.mesh = q
+	_lure_mark.material_override = mat
+	_lure_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_lure_mark)
+	_lure_mark.global_position = at
+	_lure_t = 0.0
+
+
+## Устье переулка первого святого (у главной дороги).
+func _first_mouth() -> Vector3:
+	var fs: Dictionary = D.FIRST_SAINT
+	var off: Vector2 = fs.mouth_offset
+	return cell_point(fs.mouth.x, fs.mouth.y) + Vector3(off.x, 0.0, off.y)
 
 
 func _play_first_saint() -> void:
@@ -776,6 +898,7 @@ func _play_first_saint() -> void:
 	# После первого святого нужны присед и светильник (подсказки — один раз)
 	_hints.request("crouch")
 	_hints.request("lamp")
+	_start_lure()
 
 
 ## Шаг катсцены: бьёт ровно, без пауз.
@@ -1046,6 +1169,10 @@ func _make_materials() -> void:
 	# Дерево: балки потолка и кедр стои — тёмные доски, леса и мостки — старые доски
 	_m.ceiling = _photo("dark_wooden_planks", Color(0.38, 0.27, 0.17))
 	_m.wood = _photo("old_wood_floor", Color(0.5, 0.36, 0.22))
+	# Сгоревший дом (полировка демо 12): закопчённая штукатурка, зола на полу, обугленное дерево балок
+	_m.burnt = _photo("rough_plaster_03", Color(0.34, 0.3, 0.27))
+	_m.burnt_floor = _photo("dirt_floor", Color(0.3, 0.27, 0.24))
+	_m.charred = _photo("old_wood_floor", Color(0.24, 0.19, 0.15))
 	# Скала Антонии: голый рваный известняк (низ скалы, откос у тропы)
 	_m.rock = _photo("rock_face_03", Color(0.66, 0.62, 0.54))
 	_m.door = PsxMaterial.make(ProcTextures.photo_door("old_wood_floor", Color(0.46, 0.32, 0.19), Color(0.36, 0.26, 0.17), 2))
