@@ -32,6 +32,9 @@ const LAMP_STONE := Vector3(0.46, 0.32, 0.38)
 ## Щель у скалы: где завал (набор gap_barricade) и где огонь за ним.
 var _gap_at := Vector3.INF
 var _gap_fire := Vector3.INF
+## Скала Антонии: верх, м, и прямоугольник по земле (x, z, ширина, глубина) — для отсвета по краю и тёплых пятен
+var _rock_top := 0.0
+var _rock_rect := Rect2()
 var _gap_block := AABB()
 var _keys: KeyChain
 var _b: LevelBuilder
@@ -131,6 +134,7 @@ func _ready() -> void:
 	# Огоньки «после тьмы» (светильники на площади и у её переулков) греют те же плиты: их строитель свет не
 	# запекает (полировка демо 8 — раньше у этих светильников не было тёплого пятна)
 	_b.warm_spots = _glows.light_spots() + _after_glows.light_spots()
+	_b.warm_spots.append_array(_rock_warm_spots(_b.warm_spots))
 	_b.commit()
 	print("Запечённый свет: %d мс" % _b.bake_ms)
 	_glows.commit(_geometry)
@@ -1328,6 +1332,8 @@ func _build_antonia() -> void:
 	var z_n := WorldCoords.gz(a.y_to)
 	var sy := _ground_y(z_s)
 	var rock_top: float = sy + a.rock
+	_rock_top = rock_top
+	_rock_rect = Rect2(x0, z_n, x1 - x0, z_s - z_n)
 	_skyline_boxes.append(AABB(Vector3(x0, sy - 2.0, z_n), Vector3(x1 - x0, rock_top + a.low_wall - sy + 2.0, z_s - z_n)))
 	_skyline_boxes.append(AABB(Vector3(x0 + a.inset, rock_top, z_n + a.inset),
 		Vector3(x1 - x0 - a.inset * 2.0, a.building, z_s - z_n - a.inset * 2.0)))
@@ -1427,6 +1433,12 @@ func _build_antonia() -> void:
 ## Щель между стеной и скалой (землетрясение) и тропа из неё на север вдоль подножия скалы — путь уровня 2.
 ## Тропа: ступени в камне, слегка вверх; с запада — каменистый откос. Щель завалена (набор gap_barricade ставит
 ## расстановщик, _build_props), за завалом — отсвет огня и тихий треск (огонь там, куда ведёт тропа).
+## Отсвет огня лагеря по краю скалы над щелью: сколько пятен, радиус, м, сила.
+const ROCK_EDGE_GLOWS := 6
+const ROCK_EDGE_GLOW_R := 6.0
+const ROCK_EDGE_GLOW_I := 0.45
+
+
 func _build_gap_trail(g: Dictionary, rock_x: float, zg: float, gy: float, ht: float, wall_end: float) -> void:
 	var w: float = g.trail_width
 	var length: float = g.trail
@@ -1454,6 +1466,29 @@ func _build_gap_trail(g: Dictionary, rock_x: float, zg: float, gy: float, ht: fl
 	_gap_fire = fire
 	_glows.add(fire, 1.6, Glows.Kind.NEAR, Glows.FIRE, 0.9)
 	_glows.add(fire + Vector3(0.0, 1.5, 2.0), 4.0, Glows.Kind.FAR, Color(0.9, 0.42, 0.15), 0.55)
+	# Отсвет огня лагеря по верхнему краю скалы над щелью и тропой: слабые тёплые пятна в полосе между краем и стеной здания, низом ниже
+	# края — рваный силуэт скалы читается на чёрном небе (тепла в запечённый свет не дают)
+	for i in ROCK_EDGE_GLOWS:
+		var t := float(i) / (ROCK_EDGE_GLOWS - 1)
+		var at := Vector3(rock_x + 0.9 + 0.4 * sin(i * 2.1), _rock_top + 0.4 + 0.8 * sin(i * 1.3), z0 + 2.0 - (length + 6.0) * t)
+		_glows.add(at, ROCK_EDGE_GLOW_R * (0.8 + 0.4 * absf(sin(i * 0.7))), Glows.Kind.FAR, Color(0.85, 0.38, 0.14),
+			ROCK_EDGE_GLOW_I, false)
+
+
+## Жаровни площади у ворот Антонии греют подножие скалы дальше, чем мостовую: те же пятна жаровен (WARM_FAR) не
+## дальше WARM_ROCK м от скалы — ещё раз, с радиусом WARM_ROCK и только для материала скалы (без OmniLight).
+func _rock_warm_spots(spots: Array) -> Array:
+	var out := []
+	for sp: Array in spots:
+		if sp.size() > 3 or not is_equal_approx(float(sp[1]), VertexLight.WARM_FAR):
+			continue
+		var p: Vector3 = sp[0]
+		if p.y > _rock_top - 6.0:
+			continue
+		var q := Vector2(clampf(p.x, _rock_rect.position.x, _rock_rect.end.x), clampf(p.z, _rock_rect.position.y, _rock_rect.end.y))
+		if q.distance_to(Vector2(p.x, p.z)) < VertexLight.WARM_ROCK * 0.9:
+			out.append([p, VertexLight.WARM_ROCK, float(sp[2]) * VertexLight.WARM_ROCK_K, _m.rock])
+	return out
 
 
 ## Маяк — сигнальный огонь на башне Антонии: железная корзина с огнём и большое мерцающее пятно,

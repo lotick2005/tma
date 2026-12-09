@@ -77,11 +77,11 @@ func _run() -> void:
 	var gc := Vector3((_kc._gate_x.x + _kc._gate_x.y) * 0.5, _kc._gate_y + 1.1, gz)
 
 	print("── 1. Застава заперта")
-	await _put(_cell(12, 44), gc)
+	await _put(_cell(gate.from + 1, gate.row + 1), gc)
 	var t: Array = _kc._target()
 	_check(not t.is_empty() and t[2] == "Заперто. Три замка.", "подсказка у решётки: %s" % [t])
 	_kc.interact()
-	await _put(_cell(12, 44), gc + Vector3.DOWN * 0.6)
+	await _put(_cell(gate.from + 1, gate.row + 1), gc + Vector3.DOWN * 0.6)
 	await _hold("move_forward", 2.0)
 	_check(_pl.global_position.z > gz, "сквозь решётку не пройти (z %.2f, решётка %.2f)" % [_pl.global_position.z, gz])
 
@@ -206,7 +206,7 @@ func _run() -> void:
 	_check(_pl.global_position.x > dc.x + 0.8, "через дверь в дом (x %.2f, дверь %.2f)" % [_pl.global_position.x, dc.x])
 
 	print("── 8. Три замка")
-	await _put(_cell(12, 44), gc)
+	await _put(_cell(gate.from + 1, gate.row + 1), gc)
 	for i in 3:
 		_kc.interact()
 		await _frames(20)
@@ -215,7 +215,7 @@ func _run() -> void:
 			_check(not t.is_empty() and t[2] == "Осталось замков: %d" % (2 - i), "подсказка: %s" % [t])
 	await _frames(150)
 	_check(_gs.gate_open and _gs.locks_open == 3, "решётка открыта")
-	await _put(_cell(12, 44), _cell(12, 38))
+	await _put(_cell(gate.from + 1, gate.row + 1), _cell(gate.from + 1, gate.row - 5))
 	await _hold("move_forward", 3.0)
 	_check(_pl.global_position.z < gz - 1.0, "прошёл решётку (z %.2f)" % _pl.global_position.z)
 

@@ -212,7 +212,7 @@ func commit() -> void:
 			# Общие вершины сливаются (их в ~2,5 раза меньше: и запекать быстрее, и видеокарте легче)
 			st.index()
 			var arrays := st.commit_to_arrays()
-			arrays[Mesh.ARRAY_COLOR] = light.colors(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], info[3])
+			arrays[Mesh.ARRAY_COLOR] = light.colors(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], info[3], info[0])
 			var am := ArrayMesh.new()
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mi.mesh = am

@@ -31,6 +31,9 @@ const AO_FULL := 0.4
 ## Радиус тёплого пятна: огонёк в нише и жаровня, м.
 const WARM_NEAR := 2.5
 const WARM_FAR := 5.0
+## Жаровни площади у ворот Антонии на подножии скалы: радиус, м, и доля силы (только материал скалы).
+const WARM_ROCK := 10.0
+const WARM_ROCK_K := 0.7
 ## Огоньки в одной клетке MERGE м сливаются в одно пятно, сила — сумма (не больше MERGE_MAX).
 const MERGE := 1.0
 const MERGE_MAX := 1.6
@@ -75,7 +78,8 @@ func build(bounds: AABB, boxes: Array, faces: PackedVector3Array, warm_spots: Ar
 	var merged := {}
 	for sp: Array in warm_spots:
 		var p: Vector3 = sp[0]
-		var key := Vector3i((p / MERGE).floor())
+		var only: Variant = sp[3] if sp.size() > 3 else null
+		var key := [Vector3i((p / MERGE).floor()), only]
 		if merged.has(key):
 			var m: Array = merged[key]
 			m[3] += 1
@@ -83,9 +87,9 @@ func build(bounds: AABB, boxes: Array, faces: PackedVector3Array, warm_spots: Ar
 			m[1] = maxf(m[1], sp[1])
 			m[2] = minf(MERGE_MAX, m[2] + sp[2])
 		else:
-			merged[key] = [p, sp[1], sp[2], 1]
+			merged[key] = [p, sp[1], sp[2], 1, only]
 	for m: Array in merged.values():
-		_warm_spots.append([m[0], m[1], m[2]])
+		_warm_spots.append([m[0], m[1], m[2], m[4]])
 	if _dirs18.is_empty():
 		for x in [-1, 0, 1]:
 			for y in [-1, 0, 1]:
@@ -96,8 +100,9 @@ func build(bounds: AABB, boxes: Array, faces: PackedVector3Array, warm_spots: Ar
 	ok = true
 
 
-## Цвета вершин меша (в координатах меша, origin — где меш стоит в мире).
-func colors(verts: PackedVector3Array, normals: PackedVector3Array, origin: Vector3) -> PackedColorArray:
+## Цвета вершин меша (в координатах меша, origin — где меш стоит в мире). mat — материал куска: пятно с 4-м
+## элементом (материал) светит только кускам этого материала (жаровни площади — на скалу Антонии дальше, чем на мостовую).
+func colors(verts: PackedVector3Array, normals: PackedVector3Array, origin: Vector3, mat: Material = null) -> PackedColorArray:
 	var out := PackedColorArray()
 	out.resize(verts.size())
 	if verts.is_empty():
@@ -111,6 +116,8 @@ func colors(verts: PackedVector3Array, normals: PackedVector3Array, origin: Vect
 	var box := AABB(lo + origin, hi - lo)
 	var spots: Array = []
 	for s: Array in _warm_spots:
+		if s[3] != null and s[3] != mat:
+			continue
 		var r: float = s[1]
 		if box.grow(r).has_point(s[0]):
 			spots.append(s)

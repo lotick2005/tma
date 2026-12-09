@@ -74,15 +74,16 @@ func _keys() -> void:
 	await _qa.shot_from(_roof(16.0, 87.6) + up, _roof(14.6, 84.0) + Vector3.UP * 0.3, "Крыши: стражник с ключом, рука свисает", true)
 	await _qa.shot_from(_roof(15.5, 83.0) + up, _roof(17.5, 76.0) + Vector3.UP * 0.5, "Крыши: к наружной лестнице вниз", true)
 	await _qa.shot_from(_c(14.5, 91.5) + up, _c(14.5, 88.5) + Vector3.UP * 1.1, "Дверь на засове (с юга, изнутри — не открыть)", true)
-	await _qa.shot_from(_c(12.0, 47.5) + up, _c(12.0, 43.0) + Vector3.UP * 1.2, "Застава: решётка закрыта, три замка", true)
+	await _qa.shot_from(_c(22.5, 16.5) + up, _c(22.5, 12.0) + Vector3.UP * 1.2, "Застава: решётка закрыта, три замка", true)
 	root.get_node("/root/GameState").gate_open = true
 	kc.call("_open_gate", true)
-	await _qa.shot_from(_c(12.0, 47.5) + up, _c(12.0, 41.0) + Vector3.UP * 1.2, "Застава: решётка открыта", true)
+	await _qa.shot_from(_c(22.5, 16.5) + up, _c(22.5, 9.0) + Vector3.UP * 1.2, "Застава: решётка открыта", true)
 
 
 func _rock() -> void:
 	var up := Vector3.UP * 1.6
-	await _qa.shot_from(_c(16.5, 12.5) + up, _c(34.0, -8.0) + Vector3.UP * 9.0, "Скала Антонии с площади (тьма, светильник)", true)
+	await _qa.shot_from(_c(11.0, 10.0) + up, _c(30.5, -6.0) + Vector3.UP * 17.0, "Скала Антонии с площади (тьма, светильник): отсвет по краю", true)
+	await _qa.shot_from(_c(20.0, 6.0) + up, _c(30.5, -1.0) + Vector3.UP * 2.5, "Подножие скалы: тёплые пятна от жаровен площади", true)
 	await _qa.shot_from(_c(24.0, 7.0) + up, _c(30.0, -3.0) + Vector3.UP * 3.5, "Скала и обломанный конец стены у ворот", true)
 	await _qa.shot_from(_c(27.6, 1.8) + up, _c(29.1, -3.0) + Vector3.UP * 1.0, "Щель между стеной и скалой: завал", true)
 	await _qa.shot_from(_c(28.8, 1.2) + up, _c(29.4, -6.0) + Vector3.UP * 1.4, "Щель вплотную: отсвет за завалом", true)
@@ -121,7 +122,7 @@ func _end() -> void:
 		await physics_frame
 	_lvl.call("_on_exit_body_entered", player)
 	var n := 100
-	var times := [6.5, 8.0, 9.5, 11.5, 13.0]
+	var times := [9.0, 12.5, 15.8, 17.2]
 	for t: float in times:
 		await create_timer(t - (0.0 if n == 100 else float(times[n - 101]))).timeout
 		await RenderingServer.frame_post_draw

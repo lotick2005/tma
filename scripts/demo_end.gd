@@ -16,11 +16,12 @@ extends Node
 ## Рывков створки.
 const GATE_TUGS := 3
 const HAMMER_PAUSE := Vector2(1.5, 2.6)
-## Пауза после рывков (поворот к скале, звуки, крест), с; поворот головы, с; крест поднимается последние CROSS_TIME с.
-## Полировка демо 6: на 1,8 с дольше (было 7 / 4 / 2) — крест поднимается медленнее, до него дольше тишина.
-const PAUSE_TIME := 8.8
+## Пауза после рывков (поворот к скале, звуки, крест), с; поворот головы, с; крест поднимается последние CROSS_TIME с
+## паузы (доделка «три ключа»: 4,5 с, начинает, когда голова уже поднялась к краю), потом стоит CROSS_HOLD с — и чернота.
+const PAUSE_TIME := 10.6
 const TURN_TIME := 4.6
-const CROSS_TIME := 3.2
+const CROSS_TIME := 4.5
+const CROSS_HOLD := 2.0
 ## Пауза между ударом молотка и криком, с (была 0,35 — крик сразу за ударом; теперь — тишина, потом крик).
 const SCREAM_DELAY := 1.1
 ## Сколько раз скрипит балка, пока поднимается крест (wood_strain).
@@ -30,27 +31,42 @@ const SCREAM_AFTER := 2
 ## Насколько тише фон тьмы на время паузы, дБ; добавка к звукам из-за скалы, дБ (к реестру).
 const AMBIENCE_DUCK := -10.0
 const ROCK_DB := 6.0
-## Крест: высота, ширина перекладины, толщина, м; насколько выходит над краем скалы в конце, м; дальше края на, м.
-const CROSS_SIZE := Vector3(1.9, 3.4, 0.22)
-const CROSS_RISE := 2.6
+## Крест: ширина перекладины, высота, толщина, м; насколько выходит над краем скалы в конце, м (перекладина — на 0,74
+## высоты: над краем); дальше края на, м. Чёрный силуэт без деталей.
+const CROSS_SIZE := Vector3(3.6, 8.0, 0.3)
+const CROSS_RISE := 5.5
 const CROSS_BEHIND := 3.5
-## Насколько крест выходит над краем в конце, градусы (размер креста растёт с расстоянием).
-const CROSS_ANGLE := 14.0
-## Отсвет — дальше края на, м; голова смотрит ниже края на, градусы; в сторону звука — не дальше EDGE_YAW градусов
+## Над краем крест виден не меньше чем под этим углом, градусы (размер растёт с расстоянием до края).
+const CROSS_MIN_ANGLE := 9.0
+## Крест на скале: к северу от стены ворот, м; предел наклона расчёта и масштаба
+const CROSS_NORTH := 7.0
+const CROSS_MAX_PITCH := 79.0
+const CROSS_MAX_K := 3.6
+## Крест на скале виден над краем не меньше чем под этим углом, °
+const CROSS_ROCK_ANGLE := 18.0
+## Куда смотреть над щелью: от середины щели, м (−Z — на север, вдоль тропы; +X — край скалы над тропой).
+const TRAIL_LOOK := Vector3(1.0, 0.0, 0.3)
+## Отсвет — дальше края на, м; в сторону звука — не дальше EDGE_YAW градусов
 ## от перпендикуляра к стене (дальше край стены виден слишком круто вверх).
 const GLOW_BEHIND := 9.0
-const VIEW_BELOW := 14.0
+## Куда смотрит голова в конце: доля CROSS_RISE над краем скалы (над краем — крест на фоне отсвета).
+const VIEW_CROSS := 0.4
 const EDGE_YAW := 35.0
 ## Сколько от поворота головы — сначала на щель с завалом (доля TURN_TIME), сколько секунд смотрит туда.
 const GAP_LOOK := 0.45
 const GAP_HOLD := 1.2
 ## Отшатнулся от ворот на, м, за, с (в начале паузы).
-const STEP_BACK := 4.5
+const STEP_BACK := 7.0
+## Куда пятится герой, когда щель известна: от щели, м (−X — запад, +Z — юг); не дальше STEP_BACK_MAX м
+const STEP_BACK_SPOT := Vector3(-16.0, 0.0, 8.5)
+const STEP_BACK_MAX := 11.0
 const STEP_BACK_TIME := 3.0
 ## Отсвет огня за скалой: размер, м (ширина, высота), цвет и сила в конце.
-const GLOW_SIZE := Vector2(16.0, 9.0)
+const GLOW_SIZE := Vector2(22.0, 13.0)
 const GLOW_COLOR := Color(1.0, 0.45, 0.16)
 const GLOW_ALPHA := 0.55
+## Отсвет больше видимой над краем части креста во столько раз (крест — силуэт на его фоне).
+const GLOW_OVER_CROSS := 1.8
 
 var _level: Node3D
 var _player: Player
@@ -117,8 +133,16 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	# Отшатнулся на несколько шагов; куда смотреть — от того места, где остановится
 	var away := Vector3(_player.global_position.x - _gate.x, 0.0, _player.global_position.z - _gate.z)
 	away = away.normalized() if away.length() > 0.1 else Vector3.BACK
-	_build_silhouette(_player.eye_camera().global_position + away * STEP_BACK)
-	_step_back(away, STEP_BACK, STEP_BACK_TIME)
+	var back := STEP_BACK
+	if _gap != Vector3.INF:
+		# Пятится в глубину площади, на юго-запад от щели: край скалы над щелью — над стеной ворот и в стороне от башни
+		var spot := _gap + STEP_BACK_SPOT
+		var to_spot := Vector3(spot.x - _player.global_position.x, 0.0, spot.z - _player.global_position.z)
+		if to_spot.length() > 0.5:
+			away = to_spot.normalized()
+			back = minf(to_spot.length(), STEP_BACK_MAX)
+	_build_silhouette(_player.eye_camera().global_position + away * back)
+	_step_back(away, back, STEP_BACK_TIME * back / STEP_BACK)
 	_look_gap_then_edge()
 	var tw := create_tween()
 	tw.tween_method(func(a: float) -> void: _set_glow(a), 0.0, GLOW_ALPHA, 3.0)
@@ -131,7 +155,7 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 			AudioManager.play_3d("wood_strain", _behind + Vector3.UP * 2.0, {"db": ROCK_DB, "occlude": false}))
 	var ct := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	ct.tween_property(_cross, "global_position", _cross_to, CROSS_TIME)
-	await _wait(CROSS_TIME)
+	await _wait(CROSS_TIME + CROSS_HOLD)
 	_blackout()
 
 
@@ -153,8 +177,16 @@ func _hammer_loop() -> void:
 ## перпендикуляра к стене: луч из глаз поднимается, пока не уйдёт мимо всех коробок. Там отсвет огня и (спрятанный за
 ## краем) крест; крест — такого размера, чтобы над краем был виден под углом CROSS_ANGLE.
 func _build_silhouette(eye: Vector3) -> void:
+	if _gap != Vector3.INF and _boxes.size() >= 2:
+		_build_rock_cross(eye)
+		return
 	var to := Vector3(_behind.x - eye.x, 0.0, _behind.z - eye.z).normalized()
 	var yaw := clampf(atan2(-to.x, -to.z), -deg_to_rad(EDGE_YAW), deg_to_rad(EDGE_YAW))
+	if _gap != Vector3.INF:
+		# Над щелью: над обломанным концом стены, вдоль тропы на север (скала справа) — край там низкий, крест
+		# встаёт над тропой, а не над башней в 50 м над головой
+		var over := _gap + TRAIL_LOOK - eye
+		yaw = atan2(-over.x, -over.z)
 	var flat := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var edge_pitch := deg_to_rad(40.0)
 	var r_wall := 20.0
@@ -176,11 +208,14 @@ func _build_silhouette(eye: Vector3) -> void:
 	var d := r_wall + CROSS_BEHIND
 	# Край неровный (зубцы, башни): основание креста — чуть выше найденного края
 	var sky_y := eye.y + tan(edge_pitch + deg_to_rad(1.5)) * d
-	# Размер креста — по расстоянию: над краем он виден под углом CROSS_ANGLE
-	var los := d / cos(edge_pitch)
-	var k := maxf(1.0, los * tan(deg_to_rad(CROSS_ANGLE)) / CROSS_RISE)
-	# Смотрит ниже края: край стены — в верхней части кадра
-	_view_point = eye + flat * r_wall + Vector3.UP * (tan(edge_pitch - deg_to_rad(VIEW_BELOW)) * r_wall)
+	# Край — силуэт крепости (скала, здание, башни) в десятках метров: на таком расстоянии крест в CROSS_RISE м над краем
+	# виден не меньше чем под углом CROSS_MIN_ANGLE (иначе — чёрточка у края), т. е. как 5–6 м вблизи
+	# Сколько метров над краем дают угол CROSS_MIN_ANGLE при взгляде снизу вверх (вертикаль сжимается с наклоном)
+	var e := edge_pitch + deg_to_rad(1.5)
+	var rise_m := d * (tan(minf(e + deg_to_rad(CROSS_MIN_ANGLE), deg_to_rad(84.0))) - tan(e))
+	var k := maxf(1.0, rise_m / CROSS_RISE)
+	# Голова смотрит на середину того, что выйдет над краем: край — ниже середины кадра, встающий крест — выше
+	_view_point = eye + flat * d + Vector3.UP * (sky_y - eye.y + CROSS_RISE * k * VIEW_CROSS)
 	# Крест: тёмный, без света и тумана — плоский силуэт
 	var black := StandardMaterial3D.new()
 	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -214,13 +249,81 @@ func _build_silhouette(eye: Vector3) -> void:
 	_glow = MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	var gk := (d + GLOW_BEHIND) / cos(edge_pitch) / 25.0
-	quad.size = GLOW_SIZE * maxf(1.0, gk)
+	var gd := d + GLOW_BEHIND
+	# Крест — чёрный на чёрном небе: отсвет за ним (на том же луче из глаз, дальше) больше видимой над краем части
+	var cross_mid := _cross_to + Vector3.UP * (CROSS_SIZE.y * k - CROSS_RISE * k * 0.5)
+	var far := gd / maxf(d, 0.1)
+	quad.size = (GLOW_SIZE * maxf(1.0, gk)).max(Vector2(cs.x, CROSS_RISE * k) * far * GLOW_OVER_CROSS)
 	_glow.mesh = quad
 	_glow.material_override = mat
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_level.add_child(_glow)
-	var gd := d + GLOW_BEHIND
-	_glow.global_position = eye + flat * gd + Vector3.UP * (tan(edge_pitch) * gd + quad.size.y * 0.1)
+	_glow.global_position = eye + (cross_mid - eye) * far
+
+
+## Крест на краю скалы над щелью (CLAUDE.md §3, конец демо): на верху скалы у западного края, в полосе между краем и
+## стеной здания, в CROSS_NORTH м к северу от стены ворот. Снизу его закрывает сам край скалы; поднимаясь, он выходит
+## над краем на CROSS_RISE м (не меньше CROSS_MIN_ANGLE по углу — иначе вырастает весь), перекладина — над краем.
+## Позади — отсвет огня (мягкое пятно поверх всего): чёрный силуэт на тёплом пятне.
+func _build_rock_cross(eye: Vector3) -> void:
+	var rock: AABB = _boxes[0]
+	var house_x: float = _boxes[1].position.x
+	var edge_y := rock.end.y
+	var base := Vector3(rock.position.x + (house_x - rock.position.x) * 0.45, edge_y, _gap.z - CROSS_NORTH)
+	var to := base - eye
+	var flat := Vector3(to.x, 0.0, to.z)
+	var d := flat.length()
+	flat /= maxf(d, 0.01)
+	var yaw := atan2(-flat.x, -flat.z)
+	# Видимый угол над краем: CROSS_RISE м на таком расстоянии — не меньше CROSS_MIN_ANGLE, иначе крест крупнее
+	var e := atan2(edge_y - eye.y, d)
+	var rise_m := d * tan(minf(e + deg_to_rad(CROSS_ROCK_ANGLE), deg_to_rad(CROSS_MAX_PITCH))) - (edge_y - eye.y)
+	var k := clampf(rise_m / CROSS_RISE, 1.0, CROSS_MAX_K)
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color(0.015, 0.012, 0.012)
+	# Рисуется после отсвета (тот — поверх всего, без глубины), но с глубиной: край скалы его закрывает
+	black.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	black.render_priority = 1
+	_cross = Node3D.new()
+	_cross.name = "CrossSilhouette"
+	_level.add_child(_cross)
+	var cs := CROSS_SIZE * k
+	for part: Array in [[Vector3(cs.z, cs.y, cs.z), Vector3(0.0, cs.y * 0.5, 0.0)],
+			[Vector3(cs.x, cs.z, cs.z), Vector3(0.0, cs.y * 0.74, 0.0)]]:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = part[0]
+		mi.mesh = box
+		mi.material_override = black
+		mi.position = part[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_cross.add_child(mi)
+	# Верх — на CROSS_RISE·k над краем; внизу целиком спрятан за краем
+	_cross_to = base + Vector3.UP * (CROSS_RISE - CROSS_SIZE.y) * k
+	_cross_from = base - Vector3.UP * (CROSS_SIZE.y * k + 0.5)
+	_cross.global_transform = Transform3D(Basis(Vector3.UP, yaw), _cross_from)
+	_cross.visible = false
+	# Голова — на середину того, что выйдет над краем, чуть выше: край в нижней части кадра
+	_view_point = base + Vector3.UP * CROSS_RISE * k * VIEW_CROSS
+	# Отсвет огня за крестом: мягкое пятно лицом к герою, поверх всего (без глубины — стена здания и башня рядом его не
+	# режут), края в ноль; крест рисуется поверх
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.no_depth_test = true
+	mat.albedo_texture = _glow_texture()
+	mat.albedo_color = Color(GLOW_COLOR, 0.0)
+	_glow = MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(maxf(cs.x * 2.6, 8.0), CROSS_RISE * k * 3.0)
+	_glow.mesh = quad
+	_glow.material_override = mat
+	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_level.add_child(_glow)
+	_glow.global_position = base + flat * 1.5 + Vector3.UP * CROSS_RISE * k * 0.6
 
 
 ## Отшатнулся от ворот: несколько медленных шагов назад (от створок), со звуком шагов.

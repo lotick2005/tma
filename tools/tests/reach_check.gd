@@ -268,6 +268,10 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	var dc: Vector2i = kd.bolt.cell
 	var sd: Vector2i = QB.SIDE_DIRS[kd.bolt.open_from]
 	bad += _expect(b2, "дверь на засове снаружи", _q.cell_center(dc.x + sd.x, dc.y + sd.y), 0.8, true)
+	# Молельня и пост «стража у гроба» — до решётки (решётка у самого входа на площадь у ворот Антонии)
+	for e: Array in _lvl.get("_note_spots"):
+		if e[0] in ["l1_prayer_room", "l1_tomb_guard"]:
+			bad += _expect(b2, "записка %s (до решётки)" % e[0], e[1], NOTE_REACH, true)
 	if exit_p != Vector3.INF:
 		bad += _expect(b2, "ворота Антонии (за решёткой)", exit_p, 1.0, false)
 	print("── Цепочка 3: засов и решётка открыты")
