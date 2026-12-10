@@ -17,6 +17,7 @@ func _run() -> void:
 	var day := OS.get_cmdline_user_args().has("--day")
 	root.get_node("/root/GameState").intro_done = not day
 	var lvl: Node3D = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
+	lvl.set("use_menu", false)  # сразу вступление, без главного меню
 	root.add_child(lvl)
 	# Днём — проверить, как стоят лотки до паники: вступление не запускать
 	if day and lvl.has_node("Intro"):

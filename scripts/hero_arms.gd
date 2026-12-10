@@ -58,6 +58,8 @@ signal lamp_changed(out: bool)
 @export var fingers_yaw := 0.0
 ## Сгиб пальцев («варежка» — указательный палец модели), град: кончики подогнуты к глине снизу.
 @export var finger_curl := 12.0
+## Свободная кисть (светильник убран, в левой пусто): пальцы чуть согнуты, град.
+@export var free_curl := 14.0
 ## На бегу левый локоть сгибается сильнее, град, а кисть выше и впереди, чем в анимации, м (в осях тела):
 ## рука работает, как у бегущего, и на махе вперёд заходит в кадр снизу слева.
 @export var left_run_flex := 30.0
@@ -301,7 +303,6 @@ func _apply(delta: float) -> void:
 		var held := to_skel * lamp_xf * hand_from_lamp
 		var pole := body_basis * Vector3(0.8, -1.0, 0.35)
 		_solve_arm("Right", held, pole, false, raise)
-		_curl("Right", finger_curl * raise)
 		var fa := skel.get_bone_global_pose(_bones["RightHand"]).origin - skel.get_bone_global_pose(_bones["RightLowerArm"]).origin
 		var fa_p := _player.global_basis.inverse() * (skel.global_basis * fa)
 		fa_p.y = 0.0
@@ -364,10 +365,13 @@ func _apply(delta: float) -> void:
 		_hold_level_w = hold_w
 		if hold_w > 0.001:
 			_solve_arm("Left", Transform3D(hand_b, hp), body_basis * Vector3(-0.8, -1.0, 0.35), false, hold_w)
-		_curl("Left", (left_curl_neck if _hold_grip == "neck" else left_curl_palm) * _hold)
 	else:
 		_hold_ready = false
 		_hold_level_w = 0.0
+
+	# Пальцы — своя поза, не из анимации (в ходьбе и беге не шевелятся): правая — у светильника, левая — у предмета
+	_curl("Right", lerpf(free_curl, finger_curl, raise))
+	_curl("Left", lerpf(free_curl, left_curl_neck if _hold_grip == "neck" else left_curl_palm, _hold))
 
 	# Бросок: кости руки — из анимации (кадр ведёт HeroHands)
 	if throw_w > 0.001:
@@ -491,12 +495,15 @@ func _flex(side: String, deg: float) -> void:
 	skel.set_bone_pose_rotation(_bones[side + "LowerArm"], (ua.basis.orthonormalized().inverse() * fa_new).get_rotation_quaternion())
 
 
-## Указательный палец («варежка» — вся кисть одним блоком) сгибается к ладони вокруг своей +X.
+## Указательный палец («варежка» — вся кисть одним блоком) сгибается к ладони вокруг своей +X. Поза — от позы покоя
+## модели, а не от кадра анимации: в мокапе ходьбы и бега пальцы шевелятся, а кисть со светильником или предметом
+## должна держать хват (раньше сгиб добавлялся к кадру анимации — пальцы дёргались и заходили в глину).
 func _curl(side: String, deg: float) -> void:
 	var skel := _body.skeleton
 	for b in ["IndexProximal", "IndexIntermediate", "IndexDistal"]:
 		var i: int = _bones[side + b]
-		skel.set_bone_pose_rotation(i, skel.get_bone_pose_rotation(i) * Quaternion(Vector3.RIGHT, deg_to_rad(deg / 3.0)))
+		var rest := skel.get_bone_rest(i).basis.get_rotation_quaternion()
+		skel.set_bone_pose_rotation(i, rest * Quaternion(Vector3.RIGHT, deg_to_rad(deg / 3.0)))
 
 
 ## Повороты костей руки из анимации поверх текущей позы (с весом). side — "Left", "Right" или "Both".

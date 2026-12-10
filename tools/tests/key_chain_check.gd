@@ -4,8 +4,10 @@ extends SceneTree
 ## Шаги: решётка заперта и не пускает → ключ 1 у тела на рынке → кувшин с крестом разбит камнем, ключ 2 из черепков →
 ## лестница: взять, нести (скорость, без бега), поставить у обвала → подъём по лестнице → по балкам сгоревшего дома
 ## (полировка демо 12, только шагом) к мосткам → ключ 3 на крыше →
-## засов изнутри не открыть, снаружи — открыть и пройти → три замка, решётка открыта, пройти → смерть: ключи,
-## замки, лестница и засов на месте → конец демо у ворот Антонии.
+## засов изнутри не открыть, снаружи — открыть и пройти → три замка, решётка открыта, пройти → смерть: замки,
+## лестница и засов на месте → конец демо у ворот Антонии.
+## Ключи в кармане при смерти теряются (этап «меню демо»): смерть с ключом 1 → он снова у тела; смерть с ключами 1–2 →
+## оба на местах, кувшин с крестом снова цел; один замок снят и смерть → замок цел (снят), ключи 2–3 снова на местах.
 ## Итог — строка «ЦЕПОЧКА: ошибок N» (должно быть 0).
 
 const D := preload("res://data/level_1_western_street.gd")
@@ -57,6 +59,51 @@ func _hold(action: String, sec: float, run := false) -> void:
 	await _frames(2)
 
 
+## Поймали (святой): ждать, пока герой очнётся у чекпойнта.
+func _die() -> void:
+	var aw = root.get_node("/root/Awaken")
+	for sn in _lvl.saints():
+		sn.process_mode = Node.PROCESS_MODE_INHERIT
+	aw.caught_by_saint(_lvl.saints()[0], _pl)
+	await _frames(60)
+	while aw.busy or _pl.locked:
+		await physics_frame
+	for sn in _lvl.saints():
+		sn.process_mode = Node.PROCESS_MODE_DISABLED
+	await _frames(5)
+
+
+func _jar():
+	for p in _lvl.get_node("PhysProps").bodies:
+		if is_instance_valid(p) and p.kind == "jar_marked":
+			return p
+	return null
+
+
+## Разбить кувшин с крестом камнем.
+func _break_jar() -> void:
+	var phys = _lvl.get_node("PhysProps")
+	var jar = _jar()
+	if jar == null:
+		return
+	var from: Vector3 = jar.global_position + Vector3(2.5, 1.2, 0.3)
+	await _put(from + Vector3(0.6, -1.2, 0.0), jar.global_position)
+	var st = phys.spawn("stone_throw", from, 0.0, false)
+	print("    тел с физикой: %d" % phys.bodies.size())
+	var to: Vector3 = jar.global_position + Vector3.UP * 0.35 - from
+	st.launch(to.normalized() * 9.0 + Vector3.UP * 0.6, Vector3.ZERO)
+	for k in 9:
+		await _frames(10)
+
+
+func _take(i: int) -> void:
+	var k: Node3D = _kc._key_nodes[i]
+	if k:
+		await _put(k.global_position + Vector3(1.2, 0.0, 0.0), k.global_position)
+		_kc.interact()
+		await _frames(30)
+
+
 func _run() -> void:
 	await process_frame
 	_gs = root.get_node("/root/GameState")
@@ -96,6 +143,12 @@ func _run() -> void:
 		_kc.interact()
 		await _frames(30)
 	_check(_gs.keys == 1 and _gs.current_checkpoint == "key1", "ключей 1, чекпойнт key1 (%d, %s)" % [_gs.keys, _gs.current_checkpoint])
+	print("── 2б. Смерть с ключом 1 в кармане")
+	await _die()
+	_check(_gs.keys == 0 and not _gs.keys_taken[0] and _kc._key_nodes[0] != null, "ключ 1 снова у тела, ключей 0 (%d)" % _gs.keys)
+	_check(_gs.current_checkpoint == "key1", "очнулся у чекпойнта key1 (%s)" % _gs.current_checkpoint)
+	await _take(0)
+	_check(_gs.keys == 1, "ключ 1 снова взят (%d)" % _gs.keys)
 
 	print("── 3. Ключ 2 — кувшин с крестом в кладовой")
 	var phys = _lvl.get_node("PhysProps")
@@ -123,6 +176,15 @@ func _run() -> void:
 		_kc.interact()
 		await _frames(30)
 	_check(_gs.keys == 2 and _gs.current_checkpoint == "key2", "ключей 2, чекпойнт key2 (%d, %s)" % [_gs.keys, _gs.current_checkpoint])
+	print("── 3б. Смерть с ключами 1 и 2 в кармане")
+	await _die()
+	_check(_gs.keys == 0 and _kc._key_nodes[0] != null and _kc._key_nodes[1] == null, "ключ 1 у тела, ключ 2 не лежит (%d)" % _gs.keys)
+	_check(_jar() != null, "кувшин с крестом снова цел на месте")
+	await _take(0)
+	await _break_jar()
+	_check(_jar() == null and _kc._key_nodes[1] != null, "кувшин снова разбит, ключ 2 в черепках")
+	await _take(1)
+	_check(_gs.keys == 2, "оба ключа снова взяты (%d)" % _gs.keys)
 
 	print("── 4. Лестница: взять, нести, поставить")
 	var ln: Node3D = _kc._ladder_node
@@ -235,30 +297,39 @@ func _run() -> void:
 	await _hold("move_forward", 2.5)
 	_check(_pl.global_position.x > dc.x + 0.8, "через дверь в дом (x %.2f, дверь %.2f)" % [_pl.global_position.x, dc.x])
 
-	print("── 8. Три замка")
+	print("── 8. Три замка (сначала один — и смерть)")
 	await _put(_cell(gate.from + 1, gate.row + 1), gc)
-	for i in 3:
+	_kc.interact()
+	await _frames(20)
+	_check(_gs.locks_open == 1, "снят один замок")
+	await _die()
+	_check(_gs.locks_open == 1 and _gs.keys == 1, "замок остался снят, ключей 1 из 3 (%d)" % _gs.keys)
+	_check(_kc._key_nodes[2] != null and _jar() != null and _kc._key_nodes[0] == null,
+		"ключ 3 снова на крыше, кувшин с крестом снова цел, ключ 1 (в замке) не вернулся")
+	_kc._take_key(2)
+	var jar2 = _jar()
+	var jp: Vector3 = jar2.global_position
+	_lvl.get_node("PhysProps").forget(jar2)
+	jar2.queue_free()
+	_kc._on_prop_broken("jar_marked", jp)
+	await _frames(2)
+	_kc._take_key(1)
+	_check(_gs.keys == 3, "ключи 2 и 3 снова взяты (%d)" % _gs.keys)
+	await _put(_cell(gate.from + 1, gate.row + 1), gc)
+	for i in 2:
 		_kc.interact()
 		await _frames(20)
-		if i < 2:
+		if i < 1:
 			t = _kc._target()
-			_check(not t.is_empty() and t[2] == "Осталось замков: %d" % (2 - i), "подсказка: %s" % [t])
+			_check(not t.is_empty() and t[2] == "Осталось замков: %d" % (1 - i), "подсказка: %s" % [t])
 	await _frames(150)
 	_check(_gs.gate_open and _gs.locks_open == 3, "решётка открыта")
 	await _put(_cell(gate.from + 1, gate.row + 1), _cell(gate.from + 1, gate.row - 5))
 	await _hold("move_forward", 3.0)
 	_check(_pl.global_position.z < gz - 1.0, "прошёл решётку (z %.2f)" % _pl.global_position.z)
 
-	print("── 9. Смерть: всё остаётся")
-	var aw = root.get_node("/root/Awaken")
-	for sn in _lvl.saints():
-		sn.process_mode = Node.PROCESS_MODE_INHERIT
-	aw.caught_by_saint(_lvl.saints()[0], _pl)
-	await _frames(60)
-	while aw.busy or _pl.locked:
-		await physics_frame
-	for sn in _lvl.saints():
-		sn.process_mode = Node.PROCESS_MODE_DISABLED
+	print("── 9. Смерть: сделанное остаётся")
+	await _die()
 	_check(_gs.keys == 3 and _gs.gate_open and _gs.bolt_open and _gs.ladder_state == "placed", "после смерти ключи, решётка, засов, лестница на месте")
 	_check(_kc.ladder_info().size() > 0 and _pl.ladders.size() == 1, "лестница по-прежнему подъём")
 

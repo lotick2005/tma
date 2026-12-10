@@ -31,18 +31,24 @@ var wakes: int = 0
 var god_mode: bool = false
 ## Цепочка ключей заставы (уровень 1, CLAUDE.md §3): сколько ключей найдено (0–3), какие взяты (номер — порядок в
 ## data/level_1_western_street.gd KEY_CHAIN.keys), сколько замков снято, где лестница ("yard" — во дворе торговца,
-## "placed" — поставлена у обвала), открыт ли засов шорткута и решётка. После смерти не теряется (scripts/key_chain.gd).
+## "placed" — поставлена у обвала), открыт ли засов шорткута и решётка (scripts/key_chain.gd).
+## keys — сколько найдено всего (снятые замки + ключи в кармане), keys_order — номера ключей в порядке находки:
+## первые locks_open из них ушли в замки, остальные — в кармане. Ключи в кармане при смерти теряются (возвращаются
+## на места), снятые замки, лестница, засов и решётка — остаются.
 var keys: int = 0
 var keys_taken: Array[bool] = [false, false, false]
+var keys_order: Array[int] = []
 var locks_open: int = 0
 var ladder_state: String = "yard"
 var bolt_open: bool = false
 var gate_open: bool = false
+## Игрок уже кликнул по странице (браузер разрешил звук): после «В главное меню» экран «Кликни» не нужен.
+var clicked_once: bool = false
 ## Подсказки управления, которые уже показаны (Hints, этап 5б): id -> true. Каждая — один раз.
 var hints_shown: Dictionary = {}
 
 
-## «Начать заново» (конец демо): всё как при первом запуске игры. Настройки игрока (Settings) не трогаются.
+## «В главное меню» (конец демо, пауза): всё как при первом запуске игры. Настройки игрока (Settings) не трогаются.
 func reset_run() -> void:
 	current_checkpoint = ""
 	read_notes.clear()
@@ -59,7 +65,21 @@ func reset_run() -> void:
 	hints_shown.clear()
 	keys = 0
 	keys_taken = [false, false, false]
+	keys_order.clear()
 	locks_open = 0
 	ladder_state = "yard"
 	bolt_open = false
 	gate_open = false
+
+
+## «В главное меню» (пауза, конец демо): забег заново, сцена уровня перезагружается и открывается главное меню (уже без
+## «Кликни, чтобы начать»). Идущая катсцена прерывается сразу, звук — с начала.
+func to_main_menu() -> void:
+	Cutscenes.abort()
+	reset_run()
+	AudioManager.stop_one_shots()
+	for layer_id in ["cellar", "menu"]:
+		AudioManager.clear_layer(layer_id, 0.2)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
+	get_tree().paused = false
+	get_tree().reload_current_scene()

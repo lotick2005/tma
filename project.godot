@@ -216,6 +216,10 @@ psx_blob_strength={
 "type": "float",
 "value": 1.0
 }
+psx_gamma={
+"type": "float",
+"value": 1.0
+}
 
 [tma]
 
