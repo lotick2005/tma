@@ -27,6 +27,8 @@ const FALL_HIT := {"fall_flat": 0.9, "fall_back": 0.8, "hit_fall": 1.3, "hit_col
 enum State { FREE, CUTSCENE, DONE }
 
 var state := State.FREE
+## Ждёт «Начать» в главном меню (MainMenu): катсцена не начинается, люди и дневные лотки спрятаны (set_shown).
+var waiting := false
 
 var _level: Node3D
 var _d: Dictionary
@@ -170,19 +172,33 @@ func _add_day_prop(e: Array) -> void:
 		"upright": PropLibrary.info(kind).get("upright_only", false)}
 
 
+## Пока открыто главное меню — толпа, вестник, дневной рынок и лотки спрятаны (там тьма и следы после неё).
+func set_shown(on: bool) -> void:
+	_crowd.visible = on
+	_day_market.visible = on
+	for n: String in _day_props:
+		(_day_props[n].root as Node3D).visible = on
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _debug_keys and event.is_action_pressed("debug_4"):
 		skip()
 
 
-## Первый же кадр игры (после клика дерево снимается с паузы) — катсцена.
+## Первый кадр после «Начать» (или после клика, если меню нет) — катсцена.
 func _process(_delta: float) -> void:
-	if state == State.FREE:
+	if state == State.FREE and not waiting:
 		_start()
 
 
-## Пропустить вступление целиком (клавиша 4): если катсцены ещё нет — запустить и сразу пропустить.
+## Пропустить вступление целиком (клавиша 4): если катсцены ещё нет — запустить и сразу пропустить. Из главного
+## меню — сразу, без затемнения (уровень сам переключится из меню во вступление).
 func skip() -> void:
+	if waiting:
+		var menu: MainMenu = _level.get("_menu")
+		if menu == null or menu.is_starting():
+			return
+		menu.start(true)
 	if state == State.FREE:
 		_start()
 	if state == State.CUTSCENE:

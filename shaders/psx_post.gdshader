@@ -6,6 +6,8 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float color_bits : hint_range(1.0, 8.0, 1.0) = 5.0;
 // Сила дизеринга: 0 — выкл (видны полосы), 1 — как на PS1.
 uniform float dither_strength : hint_range(0.0, 2.0) = 1.0;
+// Яркость (настройка игрока, Settings.gamma): гамма поверх кадра, 1 — как задумано.
+global uniform float psx_gamma;
 
 const float BAYER[16] = float[16](
 	0.0, 8.0, 2.0, 10.0,
@@ -16,6 +18,7 @@ const float BAYER[16] = float[16](
 
 void fragment() {
 	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
+	c = pow(max(c, vec3(0.0)), vec3(1.0 / max(psx_gamma, 0.1)));
 	float levels = exp2(color_bits) - 1.0;
 	ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 	float threshold = BAYER[p.y * 4 + p.x] / 16.0 - 0.5;

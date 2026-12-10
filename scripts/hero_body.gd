@@ -220,20 +220,8 @@ func _build_meshes() -> void:
 		for b in ["UpperArm", "LowerArm", "Hand", "IndexProximal", "IndexIntermediate", "IndexDistal"]:
 			arm_bones.append(sk.find_bone(side + b))
 		arm_bones.append(sk.find_bone("mixamorig_%sHandIndex4" % side))
-	# Кисть модели («варежка») не рисуется — вместо неё объёмные кисти HeroFingers (полировка демо 12)
-	var hand_bones := []
-	for side in ["Left", "Right"]:
-		for b in ["Hand", "IndexProximal", "IndexIntermediate", "IndexDistal"]:
-			hand_bones.append(sk.find_bone(side + b))
-		hand_bones.append(sk.find_bone("mixamorig_%sHandIndex4" % side))
-	# 0 — тело (с шеей), 1 — руки, 2 — голова, 3 — кисти (не рисуются)
+	# 0 — тело (с шеей), 1 — руки, 2 — голова
 	var classify := func(w: Dictionary) -> int:
-		var hw := 0.0
-		for b in w:
-			if b in hand_bones:
-				hw += w[b]
-		if hw > 0.5:
-			return 3
 		var head := 0.0
 		var arm := 0.0
 		for b in w:
@@ -244,7 +232,7 @@ func _build_meshes() -> void:
 		if head > 0.5:
 			return 2
 		return 1 if arm > 0.5 else 0
-	var parts := CharacterModel.split_mesh(mesh, 4, classify)
+	var parts := CharacterModel.split_mesh(mesh, 3, classify)
 	var body_layer := 1 << (Player.BODY_LAYER - 1)
 
 	# Тень — целый меш (с головой), сам не рисуется; лежит на слое HEAD_LAYER, который камера героя не видит
@@ -264,7 +252,6 @@ func _build_meshes() -> void:
 	_arms_mat.set_shader_parameter("self_illum_color", _lamp.light_color)
 	_body_mats.append(_arms_mat)
 	_skinned("Arms", parts[1], _arms_mat, 1 << (Player.VIEW_LAYER - 1))
-	HeroFingers.build(sk, mesh, _arms_mat, 1 << (Player.VIEW_LAYER - 1))
 
 	# Голова — только для камеры вне глаз (катсцена, клавиша 6)
 	var head_mat: ShaderMaterial = CharacterModel.material("hero").duplicate()

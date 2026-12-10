@@ -6,8 +6,9 @@ extends Node3D
 ##  2) кладовая торговца горшками — в кувшине с охряным крестом (разбить: PhysProps.prop_broken);
 ##  3) крыша над обвалом — по лестнице из двора торговца (взять ПКМ, нести на плече, поставить у обвала).
 ## Ещё: дверь на засове в доме у обвала (открывается только снаружи, с севера — шорткут назад), чекпойнты после
-## каждого ключа, постановки лестницы и спуска с крыш. Ключи, снятые замки, поставленная лестница и засов — в
-## GameState и после смерти не теряются.
+## каждого ключа, постановки лестницы и спуска с крыш (только место пробуждения). Снятые замки, поставленная лестница
+## и засов — в GameState и после смерти не теряются; ключи в кармане (ещё не в замке) — теряются: пока герой «мёртв»,
+## святые возвращают их мёртвым (ключ 1 и 3 — снова у тел, ключ 2 — в новом кувшине с крестом на том же месте).
 ## Предметы (ключи, лестница, замки) ставит расстановщик (place_node); решётка и створка двери — архитектура.
 
 const D := preload("res://data/level_1_western_street.gd")
@@ -139,6 +140,7 @@ func _take_key(i: int) -> void:
 	_key_nodes[i] = null
 	GameState.keys_taken[i] = true
 	GameState.keys += 1
+	GameState.keys_order.append(i)
 	_checkpoint("key%d" % (i + 1), D.KEY_CHAIN.keys[i].checkpoint)
 
 
@@ -582,14 +584,16 @@ func _process(delta: float) -> void:
 		_checkpoint("descent", ds.checkpoint)
 
 
-## После смерти (уровень _respawn): ключи и снятые замки остаются; лестница на плече — обратно во двор;
-## ключ, выпавший из кувшина, но не взятый, — убрать (кувшин снова цел: снимок предметов с физикой).
+## После смерти (уровень _respawn, после возврата предметов с физикой): снятые замки остаются; ключи в кармане —
+## обратно на места (_return_pocket_keys); лестница на плече — обратно во двор; ключ, выпавший из кувшина, но не
+## взятый, — убрать (кувшин снова цел: снимок предметов с физикой или новый кувшин).
 func on_respawn() -> void:
 	if _carry_mesh:
 		_carry_mesh.queue_free()
 		_carry_mesh = null
 		_player.set_carrying(false)
 		_spawn_ladder()
+	_return_pocket_keys()
 	for i in 3:
 		var e: Dictionary = D.KEY_CHAIN.keys[i]
 		if e.has("jar") and not GameState.keys_taken[i] and _key_nodes[i] != null:
@@ -602,12 +606,41 @@ func on_respawn() -> void:
 				_key_nodes[i] = null
 
 
+## Ключи в кармане (найдены, но не в замке) — снова у мёртвых. Ничего не объясняется.
+func _return_pocket_keys() -> void:
+	var pocket: Array[int] = GameState.keys_order.slice(GameState.locks_open)
+	if pocket.is_empty():
+		return
+	GameState.keys_order = GameState.keys_order.slice(0, GameState.locks_open)
+	for i: int in pocket:
+		GameState.keys_taken[i] = false
+		GameState.keys -= 1
+		var e: Dictionary = D.KEY_CHAIN.keys[i]
+		if e.has("jar"):
+			_respawn_jar(String(e.jar))
+		else:
+			_spawn_key(i)
+
+
+## Кувшин с ключом снова цел на своём месте (если снимок чекпойнта его не вернул): там, где его поставил расстановщик.
+func _respawn_jar(kind: String) -> void:
+	for p in _phys.bodies:
+		if is_instance_valid(p) and p.kind == kind:
+			return
+	for e: Array in _lvl.get("_phys_spawns"):
+		if e[0] == kind:
+			_phys.spawn(e[0], e[1], e[2], true, "prop_placer")
+			return
+	push_warning("KeyChain: нет места кувшина %s" % kind)
+
+
 ## Отладка (панель 0): выдать все три ключа.
 func debug_give_keys() -> void:
 	for i in 3:
 		if not GameState.keys_taken[i]:
 			GameState.keys_taken[i] = true
 			GameState.keys += 1
+			GameState.keys_order.append(i)
 			if _key_nodes[i] != null:
 				(_key_nodes[i] as Node).queue_free()
 				_key_nodes[i] = null

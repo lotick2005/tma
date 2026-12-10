@@ -11,7 +11,7 @@ extends Node
 ##     (scream_pain), стоны (groan_pain); над краем скалы — отсвет огня (glow), на последних CROSS_TIME с на его фоне
 ##     медленно поднимается тёмный силуэт креста, без деталей, балка скрипит под нагрузкой (wood_strain);
 ##  3. чернота и тишина (Master без звука, игра на паузе);
-##  4. название, «Конец демо», через паузу — «Начать заново (ПКМ)»: GameState.reset_run() и уровень заново.
+##  4. название, «Конец демо», через паузу — «В главное меню (ПКМ)»: GameState.to_main_menu() — забег заново, главное меню.
 ## Узел работает и на паузе (PROCESS_MODE_ALWAYS), таймеры — тоже.
 
 ## Рывков створки.
@@ -383,7 +383,7 @@ func _delay(t: float, f: Callable) -> void:
 
 
 ## В _input, а не в _unhandled_input (полировка демо 12): клик мыши раньше доходит до GUI — любой Control под курсором
-## (панель паузы, подсказки) его съедал, и «Начать заново (ПКМ)» не срабатывало.
+## (панель паузы, подсказки) его съедал, и «Начать заново (ПКМ)» (теперь «В главное меню») не срабатывало.
 func _input(event: InputEvent) -> void:
 	if not _can_restart:
 		return
@@ -423,10 +423,7 @@ func _blackout() -> void:
 
 
 func _restart() -> void:
-	GameState.reset_run()
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	GameState.to_main_menu()
 
 
 # ─── Помощники ───────────────────────────────────────────────────────────────
@@ -497,7 +494,7 @@ func _build_screen() -> void:
 	_title.add_theme_font_override("font", UIFonts.TITLE_FONT)
 	_title.size.y = 32.0
 	_sub = _line("Конец демо", 128.0, UIFonts.TEXT, Color(0.6, 0.56, 0.5))
-	_again = _line("Начать заново (ПКМ)", 196.0, UIFonts.TEXT, Color(1.0, 0.8, 0.5))
+	_again = _line("В главное меню (ПКМ)", 196.0, UIFonts.TEXT, Color(1.0, 0.8, 0.5))
 	# Пока идёт конец, экран «Кликни, чтобы продолжить» не нужен (ПКМ работает и без захваченного курсора)
 	for cts in get_tree().get_nodes_in_group("click_to_start"):
 		cts.blocked = true

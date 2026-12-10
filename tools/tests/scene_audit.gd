@@ -25,6 +25,7 @@ func _run() -> void:
 		SceneLog.clear()
 		root.get_node("/root/GameState").intro_done = pass_name.begins_with("после")
 		_lvl = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
+		_lvl.set("use_menu", false)  # сразу вступление, без главного меню
 		root.add_child(_lvl)
 		for i in 5:
 			await process_frame

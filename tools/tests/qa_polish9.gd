@@ -34,6 +34,7 @@ func _run() -> void:
 	var day := args.has("--day")
 	root.get_node("/root/GameState").intro_done = not day
 	_lvl = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
+	_lvl.set("use_menu", false)  # сразу вступление, без главного меню
 	root.add_child(_lvl)
 	if day and _lvl.has_node("Intro"):
 		_lvl.get_node("Intro").process_mode = Node.PROCESS_MODE_DISABLED

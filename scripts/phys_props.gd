@@ -18,7 +18,16 @@ var _timer := 0.0
 ## origin — кто поставил (для аудита tools/tests/scene_audit.gd): prop_placer — место нашёл расстановщик (PHYS_PROPS),
 ## physics — появился в игре (черепки разбитого кувшина).
 func spawn(kind: String, pos: Vector3, yaw := 0.0, sleep := true, origin := "physics") -> PhysProp:
-	if bodies.size() >= S.MAX_BODIES or not S.KINDS.has(kind):
+	if not S.KINDS.has(kind):
+		return null
+	# Тел уже предел: место уступает самый старый черепок (после смертей кувшины с ключом бьют снова и снова)
+	if bodies.size() >= S.MAX_BODIES and kind != "shard_piece":
+		for old in bodies:
+			if is_instance_valid(old) and old.kind == "shard_piece":
+				bodies.erase(old)
+				old.queue_free()
+				break
+	if bodies.size() >= S.MAX_BODIES:
 		return null
 	var p := PhysProp.new()
 	p.setup(kind)

@@ -32,6 +32,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	root.get_node("/root/GameState").intro_done = not day
 	var lvl: Node3D = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
+	lvl.set("use_menu", false)  # сразу вступление, без главного меню
 	root.add_child(lvl)
 	if day and lvl.has_node("Intro"):
 		lvl.get_node("Intro").process_mode = Node.PROCESS_MODE_DISABLED

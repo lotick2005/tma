@@ -85,6 +85,8 @@ const SUBTITLE_SIZE := UIFonts.TEXT
 
 var playing := false
 var skipping := false
+## Номер запуска: abort() его меняет — шаги прерванной катсцены дальше не идут.
+var _gen := 0
 
 var _ctx := {}
 var _tweens: Array[Tween] = []
@@ -143,7 +145,10 @@ func play(steps: Array, ctx := {}) -> void:
 	if _player:
 		_player.set_locked(true)
 	_set_bars(true)
+	var gen := _gen
 	await _run(steps)
+	if gen != _gen:
+		return
 	# Конец: камера в глаза, полосы прочь, управление герою
 	if _detached:
 		await _exec({"camera": "eyes", "time": 0.0 if skipping else 1.0})
@@ -181,6 +186,43 @@ func skip() -> void:
 	skipped.emit()
 
 
+## Прервать катсцену сразу, без доигрывания (выход в главное меню из паузы — сцена уровня перезагружается):
+## твины убиты, полосы и субтитры убраны, оставшиеся шаги не выполняются.
+func abort() -> void:
+	if not playing:
+		return
+	_gen += 1
+	for tw in _tweens:
+		if tw.is_valid():
+			tw.kill()
+	_tweens.clear()
+	_say_id += 1
+	_subtitle.text = ""
+	_skip_box.visible = false
+	for id in _lights.keys():
+		if is_instance_valid(_lights[id]):
+			(_lights[id] as Node).queue_free()
+	_lights.clear()
+	if _bars_tween:
+		_bars_tween.kill()
+	_bar_top.custom_minimum_size.y = 0.0
+	_bar_bottom.custom_minimum_size.y = 0.0
+	_fade.color.a = 0.0
+	if _title:
+		_title.modulate.a = 0.0
+	_shake = 0.0
+	_shake_decay = 0.0
+	_roll = 0.0
+	_shot_id += 1
+	_detached = false
+	_cam = null
+	_lens = null
+	_player = null
+	_ctx = {}
+	playing = false
+	skipping = false
+
+
 func _process(delta: float) -> void:
 	if _detached and _lens and _player:
 		_lens.far = _player.eye_camera().far
@@ -207,11 +249,16 @@ func _process(delta: float) -> void:
 # ─── Шаги ────────────────────────────────────────────────────────────────────
 
 func _run(steps: Array) -> void:
+	var gen := _gen
 	for s in steps:
+		if gen != _gen:
+			return
 		await _exec(s)
 
 
 func _exec(s: Dictionary) -> void:
+	if not playing:
+		return
 	if s.has("parallel"):
 		# Фоновые шаги ("background": true) не ждём: они идут, пока не кончатся остальные
 		var left := [0]
@@ -274,7 +321,8 @@ func _exec_counted(s: Dictionary, left: Array) -> void:
 ## Пауза, которую прерывает пропуск.
 func _sleep(t: float) -> void:
 	var left := t
-	while left > 0.0 and not skipping:
+	var gen := _gen
+	while left > 0.0 and not skipping and gen == _gen:
 		await get_tree().process_frame
 		left -= get_process_delta_time()
 

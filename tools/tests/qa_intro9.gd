@@ -16,6 +16,7 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(640, 480)
 	root.get_node("/root/GameState").intro_done = false
 	var lvl: Node3D = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
+	lvl.set("use_menu", false)  # сразу вступление, без главного меню
 	root.add_child(lvl)
 	await process_frame
 	for c in get_nodes_in_group("click_to_start"):

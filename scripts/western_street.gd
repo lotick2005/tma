@@ -24,6 +24,8 @@ const LAMP_DIST := 3.0
 const LAMP_DIST_MIN := 1.6
 const LAMP_STONE := Vector3(0.46, 0.32, 0.38)
 
+## Новый забег начинается с главного меню (тесты, которые ставят уровень сами, его выключают).
+@export var use_menu := true
 ## Пресеты освещения: «тьма» — вся игра, «день» — вступление (этап 4). Переключатель — в панели (0).
 @export var darkness: LightingPreset
 @export var day: LightingPreset
@@ -37,6 +39,9 @@ var _rock_top := 0.0
 var _rock_rect := Rect2()
 var _gap_block := AABB()
 var _keys: KeyChain
+var _intro: Intro
+## Главное меню, пока оно открыто (иначе null).
+var _menu: MainMenu
 var _b: LevelBuilder
 var _quarter: QuarterBuilder
 var _glows := Glows.new()
@@ -157,17 +162,63 @@ func _ready() -> void:
 	add_child(_hints)
 	_hints.setup(_player)
 	_setup_audio()
-	# Вступление — днём; если оно уже пройдено, уровень сразу во тьме
-	_is_day = not GameState.intro_done
-	_apply_lighting()
+	# Вступление — днём; если оно уже пройдено, уровень сразу во тьме. Новый забег начинается с главного меню
+	# (MainMenu): тот же собранный уровень во тьме с камерой-пролётом, по «Начать» — день и вступление.
+	_is_day = not GameState.intro_done and not use_menu
 	Awaken.respawn_handler = _respawn
 	if GameState.intro_done:
 		show_aftermath()
 	else:
-		var intro := Intro.new()
-		intro.name = "Intro"
-		add_child(intro)
-		intro.setup(self, D.INTRO, _player)
+		_intro = Intro.new()
+		_intro.name = "Intro"
+		add_child(_intro)
+		_intro.setup(self, D.INTRO, _player)
+		if use_menu:
+			_open_menu()
+	_apply_lighting()
+
+
+# ─── Главное меню ────────────────────────────────────────────────────────────
+
+## Меню поверх собранного уровня: тьма, следы после неё, людей и дневных лотков нет, героя нет (камера меню своя).
+func _open_menu() -> void:
+	_intro.waiting = true
+	_intro.set_shown(false)
+	_aftermath.visible = true
+	_player.visible = false
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	_notes_ui.process_mode = Node.PROCESS_MODE_DISABLED
+	_hints.process_mode = Node.PROCESS_MODE_DISABLED
+	_hints.visible = false
+	_menu = MainMenu.new()
+	add_child(_menu)
+	_menu.setup(self)
+	_menu.start_requested.connect(_on_menu_start)
+	var cts := get_node_or_null("ClickToStart")
+	if cts:
+		cts.blocked = true
+		if cts.is_started():
+			_menu.show_ui()
+		else:
+			cts.started.connect(_menu.show_ui)
+
+
+## «Начать» (экран уже чёрный): день, люди на площади, герой — и вступление, без второй сборки уровня.
+func _on_menu_start() -> void:
+	_aftermath.visible = false
+	_intro.set_shown(true)
+	_player.visible = true
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
+	_player.eye_camera().make_current()
+	_notes_ui.process_mode = Node.PROCESS_MODE_INHERIT
+	_hints.process_mode = Node.PROCESS_MODE_INHERIT
+	_hints.visible = true
+	set_day(true, 0.0)
+	var cts := get_node_or_null("ClickToStart")
+	if cts:
+		cts.blocked = false
+	_menu = null
+	_intro.waiting = false
 
 
 # ─── Вступление: что днём и что после тьмы ───────────────────────────────────
