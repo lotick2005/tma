@@ -815,9 +815,10 @@ static func _make_notice_board() -> Mesh:
 	var b := PB.new()
 	for x in [-0.5, 0.5]:
 		b.box(Vector3(x, 0.9, 0.0), Vector3(0.09, 1.8, 0.09), Tile.WOOD_DARK)
+	# Полировка демо 12: побелка и строки мерцали (зазоры 1–4 мм при дрожании вершин) — слои через 1,2 см
 	b.box(Vector3(0.0, 1.3, 0.06), Vector3(1.0, 0.62, 0.04), Tile.WOOD)
-	b.box(Vector3(0.0, 1.3, 0.081), Vector3(0.92, 0.54, 0.004), Tile.SHROUD)
-	_carve_lines(b, Vector3(0.0, 1.3, 0.083), Vector3.BACK, 0.8, 0.44, 6, 41, Tile.BLOOD_BLACK)
+	b.box(Vector3(0.0, 1.3, 0.086), Vector3(0.92, 0.54, 0.012), Tile.SHROUD)
+	_carve_lines(b, Vector3(0.0, 1.3, 0.1), Vector3.BACK, 0.8, 0.44, 6, 41, Tile.BLOOD_BLACK)
 	b.box(Vector3(0.0, 1.64, 0.06), Vector3(1.1, 0.05, 0.12), Tile.WOOD_DARK)
 	return b.commit()
 
@@ -1184,8 +1185,9 @@ static func _make_loom() -> Mesh:
 ## Глиняная печь-табун: купол с отверстием сверху.
 static func _make_oven() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0.38, 0), Vector2(0.4, 0.25), Vector2(0.3, 0.5), Vector2(0.14, 0.6), Vector2(0.1, 0.58), Vector2(0.1, 0.4)],
-		8, Tile.CLAY_DARK)
+	# Полировка демо 12: внутри — дно (зола), иначе сквозь устье было видно наружу
+	b.lathe([Vector2(0.38, 0), Vector2(0.4, 0.25), Vector2(0.3, 0.5), Vector2(0.14, 0.6), Vector2(0.1, 0.58), Vector2(0.1, 0.4),
+		Vector2(0.0, 0.4)], 8, Tile.CLAY_DARK)
 	b.box(Vector3(0, 0.12, -0.39), Vector3(0.22, 0.16, 0.04), Tile.BASALT)
 	return b.commit()
 
@@ -1194,17 +1196,79 @@ static func _make_oven() -> Mesh:
 static func _make_quern() -> Mesh:
 	var b := PB.new()
 	b.lathe([Vector2(0, 0), Vector2(0.25, 0), Vector2(0.25, 0.1), Vector2(0, 0.12)], 8, Tile.BASALT)
-	b.lathe([Vector2(0.04, 0.12), Vector2(0.22, 0.12), Vector2(0.22, 0.2), Vector2(0.05, 0.21)], 8, Tile.BASALT)
+	b.lathe([Vector2(0.04, 0.12), Vector2(0.22, 0.12), Vector2(0.22, 0.2), Vector2(0.05, 0.21), Vector2(0.05, 0.15),
+		Vector2(0.0, 0.15)], 8, Tile.BASALT)
 	b.box(Vector3(0.17, 0.26, 0), Vector3(0.03, 0.12, 0.03), Tile.WOOD)
 	return b.commit()
 
 
-## Устье цистерны: каменный круглый бортик и деревянная крышка.
+## Устье цистерны: каменный круглый бортик (снаружи, сверху и изнутри — до тёмной воды), без крышки.
+## Полировка демо 12: раньше внутренней стенки почти не было (8 см под краем) и сквозь кольцо было видно насквозь —
+## теперь кольцо замкнуто: внешняя стенка, верх, внутренняя стенка до воды, вода — тёмный диск.
 static func _make_cistern() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0.55, 0), Vector2(0.55, 0.45), Vector2(0.4, 0.48), Vector2(0.38, 0.4)], 8, Tile.STONE)
-	b.lathe([Vector2(0, 0.4), Vector2(0.4, 0.4), Vector2(0.4, 0.44), Vector2(0, 0.45)], 8, Tile.WOOD)
+	# Наружу: стенка от земли, верх кольца; внутрь: стенка вниз до воды (профиль идёт вниз — грани смотрят к оси)
+	b.lathe([Vector2(0.55, 0.0), Vector2(0.55, 0.45), Vector2(0.52, 0.48), Vector2(0.4, 0.48), Vector2(0.38, 0.45),
+		Vector2(0.38, 0.06)], 8, Tile.STONE)
+	# Вода внизу (смотрит вверх): тёмная
+	b.lathe([Vector2(0.38, 0.12), Vector2(0.0, 0.12)], 8, Tile.BASALT)
+	# Дно под кольцом (снизу не видно, но кольцо замкнуто)
+	b.lathe([Vector2(0.0, 0.0), Vector2(0.55, 0.0)], 8, Tile.STONE)
 	return b.commit()
+
+
+## Глиняная фигурка человека (полировка демо 12, гончарня): ~13 см, грубая лепка — подставка, одежда до земли, голова;
+## поперёк глаз — чёрная полоса, как повязка у святых. Ничего не объясняется.
+static func _make_figurine_blind() -> Mesh:
+	var b := PB.new()
+	_figurine(b, Vector3.ZERO, 0.0, 1.0, true)
+	return b.commit()
+
+
+## Фигурка на круге — недоделанная: низ вылеплен, верх — ком, головы нет; рядом мазок кровавой глины.
+static func _make_figurine_unfinished() -> Mesh:
+	var b := PB.new()
+	b.lathe([Vector2(0.0, 0.0), Vector2(0.03, 0.0), Vector2(0.032, 0.006), Vector2(0.026, 0.05), Vector2(0.03, 0.07),
+		Vector2(0.02, 0.085), Vector2(0.0, 0.088)], 6, Tile.CLAY)
+	b.box(Vector3(0.012, 0.07, 0.0), Vector3(0.03, 0.022, 0.026), Tile.CLAY_DARK, Basis(Vector3.FORWARD, 0.5))
+	b.box(Vector3(-0.04, 0.003, 0.02), Vector3(0.05, 0.006, 0.03), Tile.BLOOD_DARK, Basis(Vector3.UP, 0.6))
+	return b.commit()
+
+
+## Стеллаж гончара у стены с фигурками (полировка демо 12): два столба спереди, три доски; на досках — по пять фигурок
+## с чёрной полосой на глазах (разный рост и поворот, одна упала на бок). Задняя сторона — на z = 0 (у стены), «лицо» — к −Z.
+static func _make_figurine_shelf() -> Mesh:
+	var b := PB.new()
+	var w := 1.0
+	var d := 0.24
+	for x in [-w * 0.5 + 0.03, w * 0.5 - 0.03]:
+		b.box(Vector3(x, 0.75, -d + 0.03), Vector3(0.05, 1.5, 0.05), Tile.WOOD_DARK)
+		b.box(Vector3(x, 0.75, -0.02), Vector3(0.05, 1.5, 0.04), Tile.WOOD_DARK)
+	var rng := _rng(77)
+	for y: float in [0.45, 0.9, 1.35]:
+		b.box(Vector3(0.0, y - 0.015, -d * 0.5), Vector3(w, 0.03, d), Tile.WOOD)
+		for i in 5:
+			var x := -0.38 + i * 0.19 + rng.randf_range(-0.03, 0.03)
+			var z := -d * 0.5 + rng.randf_range(-0.04, 0.04)
+			var fallen := y > 1.0 and i == 3
+			_figurine(b, Vector3(x, y, z), rng.randf_range(-0.8, 0.8), rng.randf_range(0.85, 1.15), not fallen, fallen)
+	return b.commit()
+
+
+## Одна фигурка в построитель: точка подставки, поворот, масштаб; blind — с чёрной полосой; fallen — лежит на боку.
+static func _figurine(b: PB, at: Vector3, yaw: float, k: float, blind := true, fallen := false) -> void:
+	# Рост ~15 см (меньше в полутьме не читается)
+	k *= 1.4
+	var bs := Basis(Vector3.UP, yaw)
+	var o := at
+	if fallen:
+		bs = bs * Basis(Vector3.BACK, PI * 0.5)
+		o = at + Vector3(0.0, 0.03 * k, 0.0)
+	b.lathe([Vector2(0.0, 0.0), Vector2(0.026 * k, 0.0), Vector2(0.026 * k, 0.008 * k), Vector2(0.022 * k, 0.012 * k),
+		Vector2(0.02 * k, 0.07 * k), Vector2(0.013 * k, 0.088 * k), Vector2(0.0, 0.09 * k)], 6, Tile.CLAY, o, bs)
+	b.box(o + bs * Vector3(0.0, 0.104 * k, 0.0), Vector3(0.024, 0.026, 0.024) * k, Tile.CLAY, bs)
+	if blind:
+		b.box(o + bs * Vector3(0.0, 0.107 * k, -0.002 * k), Vector3(0.028, 0.008, 0.028) * k, Tile.SOOT, bs)
 
 
 # ─── Сон: тюфяки, подушки, ложе ──────────────────────────────────────────────
@@ -2499,11 +2563,10 @@ static func _scratch(b: PB, a: Vector2, c: Vector2, w: float, tile: int) -> void
 
 # ─── Маленькие истории: двор, очаг, игрушки, лестница ────────────────────────
 
-## Цистерна брошена: крышка сброшена, над устьем рама с перерезанной верёвкой; устье — тёмная дыра.
-## Ставится поверх цистерны (cistern).
+## Цистерна брошена: крышка сброшена, над устьем рама с перерезанной верёвкой. Ставится поверх цистерны (cistern):
+## устье открыто, внутри — стенка и тёмная вода (полировка демо 12: раньше устье закрывал плоский чёрный диск).
 static func _make_rope_cut() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0, 0.455), Vector2(0.37, 0.455), Vector2(0, 0.456)], 8, Tile.SOOT)
 	for x in [-0.62, 0.62]:
 		b.box(Vector3(x, 0.8, 0), Vector3(0.08, 1.6, 0.08), Tile.WOOD_DARK)
 	b.box(Vector3(0, 1.6, 0), Vector3(1.4, 0.08, 0.08), Tile.WOOD_DARK)
@@ -2519,7 +2582,8 @@ static func _make_rope_cut() -> Mesh:
 static func _make_bucket() -> Mesh:
 	var b := PB.new()
 	_blob(b, Vector3(-0.25, 0.008, 0.0), 0.45, 0.3, Tile.SOOT, 115, 9)
-	b.lathe([Vector2(0, 0), Vector2(0.13, 0), Vector2(0.16, 0.3), Vector2(0.14, 0.3), Vector2(0.11, 0.03)], 8, Tile.WOOD_DARK,
+	# Полировка демо 12: внутреннее дно (раньше сквозь горловину было видно насквозь)
+	b.lathe([Vector2(0, 0), Vector2(0.13, 0), Vector2(0.16, 0.3), Vector2(0.14, 0.3), Vector2(0.11, 0.03), Vector2(0.0, 0.03)], 8, Tile.WOOD_DARK,
 		Vector3(0.0, 0.15, 0.0), Basis(Vector3.BACK, PI * 0.5 - 0.1))
 	b.box(Vector3(0.28, 0.16, 0), Vector3(0.02, 0.02, 0.32), Tile.IRON)
 	b.box(Vector3(0.6, 0.012, 0.1), Vector3(0.5, 0.02, 0.02), Tile.SACK, Basis(Vector3.UP, 0.3))

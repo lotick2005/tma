@@ -8,6 +8,8 @@ var current_level: String = ""
 var current_checkpoint: String = ""
 ## id прочитанных записок, в порядке прочтения.
 var read_notes: Array[String] = []
+## Надписи в мире, уже прочитанные (оригинал показывается только в первый раз): id -> true.
+var read_signs: Dictionary = {}
 ## Сюжетные флаги: имя флага -> значение.
 var story_flags: Dictionary = {}
 ## Есть ли у героя ключ от калитки южных ворот (уровень 2, Антония).
@@ -44,6 +46,7 @@ var hints_shown: Dictionary = {}
 func reset_run() -> void:
 	current_checkpoint = ""
 	read_notes.clear()
+	read_signs.clear()
 	story_flags.clear()
 	has_key = false
 	lamp_out = false

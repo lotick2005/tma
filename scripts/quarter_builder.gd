@@ -139,6 +139,7 @@ func build() -> void:
 	_build_parapets()
 	_build_bridges()
 	_build_roof_holes()
+	_build_burnt()
 	_build_rubble()
 	_build_shops()
 	_b.local = false
@@ -187,6 +188,9 @@ func _solids_calc(c: int, r: int) -> Variant:
 		"V":
 			return [Vector2(lo, deck_y)]
 		"_", ":":
+			if is_burnt(c, r):
+				# Сгоревший дом (полировка демо 12): перекрытия и крыши нет — сверху только балки (_build_burnt)
+				return [Vector2(lo, g)]
 			if Vector2i(c, r) in _cfg.get("roof_holes", []):
 				# Дыра в крыше (цепочка ключей): перекрытия нет, сверху — балки (_build_roof_holes)
 				return [Vector2(lo, g)]
@@ -295,7 +299,8 @@ func _side_faces(c: int, r: int, d: Vector2i, exposed: Array, k: String, nk: Str
 	var right := Vector3.UP.cross(n)
 	var p_left := Vector3(cx, 0.0, cz) - right * 0.5
 	var p_right := Vector3(cx, 0.0, cz) + right * 0.5
-	var neighbor_in := nk in INDOOR
+	var burnt_side := is_burnt(c + d.x, r + d.y) and nk in ROOMS
+	var neighbor_in := nk in INDOOR and not burnt_side
 	var layer := LevelBuilder.INTERIOR_LAYER if neighbor_in else 1
 	var g := ground[r]
 	for seg: Vector2 in exposed:
@@ -309,7 +314,7 @@ func _side_faces(c: int, r: int, d: Vector2i, exposed: Array, k: String, nk: Str
 		for i in ys.size() - 1:
 			var y0 := ys[i]
 			var y1 := ys[i + 1]
-			var mat_key := _side_material(k, nk, y0 - g, neighbor_in, c, r)
+			var mat_key := "burnt" if burnt_side else _side_material(k, nk, y0 - g, neighbor_in, c, r)
 			_quad_v(mat_key, layer, p_left, p_right, y0, y1, n, right)
 
 
@@ -368,6 +373,9 @@ func _top_face(c: int, r: int, y: float, k: String, index: int, count: int) -> v
 			mat_key = "paving"
 	elif k == "b":
 		mat_key = "wood"
+	if is_burnt(c, r):
+		# Сгоревший дом: пол — зола, верх стен — закопчённый
+		mat_key = "burnt_floor" if k in ROOMS else "burnt"
 	var a := Vector3(x0 + c, y, z0 + r)
 	_quad_h(mat_key, layer, a, Vector3.UP)
 
@@ -994,7 +1002,7 @@ func _build_parapets() -> void:
 		for r in h:
 			for c in w:
 				var top := _roof_top(c, r)
-				if is_nan(top):
+				if is_nan(top) or is_burnt(c, r):
 					continue
 				var nk := cell(c + d.x, r + d.y)
 				if nk == " ":
@@ -1038,6 +1046,8 @@ func _roof_top_calc(c: int, r: int) -> float:
 	if k == "V":
 		return deck_y
 	if k == "r":
+		return NAN
+	if k in ROOMS and is_burnt(c, r):
 		return NAN
 	if k in WALLS or k in ROOMS or k in DOORS or k in "mM\\":
 		return ground[r] + _house_height(c, r)
@@ -1090,6 +1100,82 @@ func _build_roof_holes() -> void:
 			var bx := Basis(Vector3.RIGHT, tilt)
 			_b.add_mesh(PsxMesh.box(Vector3(0.16, 0.14, 1.3 - 0.25 * (i % 2)), 1.0, 1.0),
 				Transform3D(bx, Vector3(cx + off, top - 0.1 - 0.12 * (i % 2), cz)), _mat.wood)
+
+
+## Сгоревший дом (полировка демо 12, cfg.burnt): прямоугольник клеток [кол. от, ряд от, кол. до, ряд до] — огонь от
+## светильников. Крыши и перекрытия нет, стены закопчены изнутри, пол — зола. Поверх, на высоте крыши, — обгоревшие балки
+## (cfg.burnt_beams: [[точка от, точка до] в клетках карты, дробные], ширина burnt_beam_width м): по ним — путь к ключу 3,
+## узко и без перил; оступился — упал вниз, в дом. Верх стен дома (кроме площадок cfg.burnt_landings — верх лестницы
+## и выход на крыши) — обломанная закопчённая кладка: по нему не пройти (невидимая коробка выше роста), только по
+## балкам. Ещё — обломки перекрытия: торчат из стен, лежат на полу и наискось (без коллизии).
+func is_burnt(c: int, r: int) -> bool:
+	var b: Array = _cfg.get("burnt", [])
+	return b.size() == 4 and c >= b[0] and c <= b[2] and r >= b[1] and r <= b[3]
+
+
+func _build_burnt() -> void:
+	var b: Array = _cfg.get("burnt", [])
+	if b.size() != 4:
+		return
+	var landings: Array = _cfg.get("burnt_landings", [])
+	var bw: float = _cfg.get("burnt_beam_width", 0.45)
+	var charred: Material = _mat.charred
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1212
+	var top := -INF
+	for r in range(b[1], b[3] + 1):
+		for c in range(b[0], b[2] + 1):
+			var k := cell(c, r)
+			if not (k in WALLS or k in DOORS):
+				continue
+			var t := _roof_top(c, r)
+			if is_nan(t):
+				continue
+			top = maxf(top, t)
+			if Vector2i(c, r) in landings:
+				continue
+			# Обломанная кладка поверх стены: два-три неровных закопчённых блока; коллизия — выше роста
+			var cc := Vector3(x0 + c + 0.5, t, z0 + r + 0.5)
+			for i in rng.randi_range(2, 3):
+				var sz := Vector3(rng.randf_range(0.45, 0.8), rng.randf_range(0.25, 0.7), rng.randf_range(0.45, 0.8))
+				var p := cc + Vector3(rng.randf_range(-0.22, 0.22), -0.05, rng.randf_range(-0.22, 0.22))
+				_b.box(p, sz, _mat.burnt, 1.0, false, rng.randf() * PI)
+			_b.collision_box(Transform3D(Basis(), cc + Vector3.UP * 0.9), Vector3(1.0, 1.8, 1.0))
+	if top == -INF:
+		return
+	# Балки, по которым идут: верх — вровень с верхом стен
+	for e: Array in _cfg.get("burnt_beams", []):
+		var a: Vector2 = e[0]
+		var z: Vector2 = e[1]
+		var pa := Vector3(x0 + a.x, top, z0 + a.y)
+		var pz := Vector3(x0 + z.x, top, z0 + z.y)
+		var mid := (pa + pz) * 0.5
+		var dir := pz - pa
+		var yaw := atan2(dir.x, dir.z)
+		var length := dir.length()
+		var bs := Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, rng.randf_range(-0.04, 0.04))
+		var xf := Transform3D(bs, mid + Vector3.DOWN * 0.15)
+		_b.add_mesh(PsxMesh.box(Vector3(bw, 0.3, length), 1.0, 1.0), xf, charred)
+		_b.collision_box(Transform3D(Basis(Vector3.UP, yaw), mid + Vector3.DOWN * 0.15), Vector3(bw, 0.3, length))
+	# Обломки перекрытия: огрызки балок торчат из стен на высоте крыши, упавшие — наискось и на полу (без коллизии)
+	var inner := Rect2(x0 + b[0] + 1.0, z0 + b[1] + 1.0, b[2] - b[0] - 1.0, b[3] - b[1] - 1.0)
+	var floor_y := ground[b[3]]
+	for i in 7:
+		var zz := inner.position.y + 0.4 + (inner.size.y - 0.8) * i / 6.0
+		var west := i % 2 == 0
+		var lx := inner.position.x + (0.0 if west else inner.size.x)
+		var ln := rng.randf_range(0.4, 1.1)
+		var p := Vector3(lx + (ln * 0.5 if west else -ln * 0.5), top - 0.35, zz)
+		_b.add_mesh(PsxMesh.box(Vector3(ln, 0.22, 0.2), 1.0, 1.0),
+			Transform3D(Basis(Vector3.FORWARD, rng.randf_range(-0.25, 0.25) * (1.0 if west else -1.0)), p), charred)
+	for i in 4:
+		var p := Vector3(inner.position.x + rng.randf_range(0.6, inner.size.x - 0.6), floor_y,
+			inner.position.y + rng.randf_range(0.6, inner.size.y - 0.6))
+		var tilt := rng.randf_range(0.5, 0.9) if i < 2 else 0.04
+		var ln := rng.randf_range(2.2, 3.2)
+		var bs := Basis(Vector3.UP, rng.randf() * PI) * Basis(Vector3.RIGHT, tilt)
+		_b.add_mesh(PsxMesh.box(Vector3(0.24, 0.2, ln), 1.0, 1.0), Transform3D(bs, p + bs * Vector3(0.0, 0.1, 0.0)
+			+ Vector3.UP * (sin(tilt) * ln * 0.5 if i < 2 else 0.0)), charred)
 
 
 ## Завал (символ *): рухнувшая кладка в рост человека и выше, во всю ширину прохода, из неё торчат балки.

@@ -202,12 +202,18 @@ const PROPS := {
 	# Гончарный круг — модель prop_potters_wheel: каменный маховик, голова с недотянутым горшком, рама, скамья гончара
 	# (к +Z), миска с водой — в модели; рядом ком глины
 	"potters_wheel": {"collide": Vector3(0.76, 0.94, 1.14), "collide_at": Vector3(0.0, 0.0, 0.19), "model": "prop_potters_wheel",
-		"stable": true, "upright_only": true, "also": [["clay_lump", Vector3(-0.6, 0.0, -0.2), 0.6]]},
+		"stable": true, "upright_only": true, "surface": "table", "top": 0.68, "also": [["clay_lump", Vector3(-0.6, 0.0, -0.2), 0.6]]},
 	"clay_lump": {"collide": Vector3.ZERO, "low": true},
 	# Полка гончара у стены — модель prop_pot_shelf (1,32 × 1,30 × 0,44 м): три яруса с горшками, кувшинчиками, мисками
 	"pot_shelf": {"collide": Vector3(1.32, 1.3, 0.44), "collide_at": Vector3(0.0, 0.0, -0.225), "model": "prop_pot_shelf",
 		"model_at": Vector3(0.0, 0.0, -0.246), "on": ["wall"], "rot": "wall", "stable": true, "upright_only": true},
 	"shard_heap": {"collide": Vector3.ZERO, "low": true},
+	# Полировка демо 12, гончарня: глиняные фигурки людей с чёрной полосой на глазах (как повязка у святых) — на стеллаже
+	# у стены (figurine_shelf, фигурки в меше), на полу у круга и на столе; на круге — недоделанная
+	"figurine_blind": {"collide": Vector3.ZERO, "low": true, "stable": true, "scale": 0.12, "on": ["floor", "table"]},
+	"figurine_unfinished": {"collide": Vector3.ZERO, "low": true, "stable": true, "on": ["table"]},
+	"figurine_shelf": {"collide": Vector3(1.0, 1.5, 0.24), "collide_at": Vector3(0.0, 0.0, -0.12), "on": ["wall"], "rot": "wall",
+		"stable": true, "upright_only": true},
 	# Следы землетрясения (Мф 27:51)
 	"crack": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"rubble_block": {"collide": Vector3.ZERO, "mm": true, "low": true},
@@ -332,7 +338,7 @@ const PROPS := {
 	"loom": {"collide": Vector3(1.4, 1.8, 0.5)},
 	"oven": {"collide": Vector3(0.8, 0.6, 0.8)},
 	"quern": {"collide": Vector3.ZERO},
-	"cistern": {"collide": Vector3(1.1, 0.5, 1.1)},
+	"cistern": {"collide": Vector3(1.1, 0.5, 1.1), "stable": true},
 	# Предметы с физикой (этап 5, scripts/phys_prop.gd): один черепок, камень для броска, камень в руке святого
 	"shard_piece": {"collide": Vector3.ZERO, "phys": true, "low": true, "hold": {"grip": "palm", "at": Vector3.ZERO, "yaw": 0.0}},
 	"stone_throw": {"collide": Vector3.ZERO, "phys": true, "low": true, "hold": {"grip": "palm", "at": Vector3.ZERO, "yaw": 0.0}},

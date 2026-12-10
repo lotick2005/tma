@@ -6,7 +6,7 @@ extends CanvasLayer
 ##    Прочитанная попадает в журнал: GameState.read_notes (id в порядке прочтения).
 ##  • Лист — материал записки (свиток, восковая табличка, дощечка, черепок; у надписей — камень, свинец, дерево), фон
 ##    рисует NoteMaterials кодом. Текст лежит внутри формы, цвет букв — по материалу.
-##  • Священная записка — цитата, под ней подпись-источник, пустая строка и приписка (чуть бледнее). Если всё вместе не
+##  • Священная записка — цитата, пустая строка и приписка (чуть бледнее). Ссылки на стих на экране нет (полировка демо 12). Если всё вместе не
 ##    влезает в лист — две страницы: цитата с подписью, потом приписка. Шрифт не уменьшаем (Public Pixel 8 px).
 ##  • При первом прочтении сначала ~ORIG_HOLD с виден текст на языке автора (поле original: иврит справа налево или
 ##    греческий), потом за ORIG_FADE с он растворяется дизерингом и проступает русский. ПКМ в это время — сразу русский.
@@ -22,7 +22,7 @@ const HEAD_COLOR := Color(0.86, 0.79, 0.62)
 ## Материал по умолчанию — по виду записки в мире (если в данных нет поля material).
 const FORM_MATERIAL := {"scroll": "scroll", "tablet": "wood", "shard": "shard", "stone": "stone", "board": "wood"}
 ## Оригинал: сколько виден, с, и за сколько растворяется в перевод, с.
-const ORIG_HOLD := 0.8
+const ORIG_HOLD := 2.0
 const ORIG_FADE := 0.4
 ## Зазор между подписью-источником и припиской («пустая строка»), пикселей.
 const GAP := 8
@@ -66,6 +66,41 @@ func _ready() -> void:
 	add_to_group("notes_ui")
 	_build()
 	_show(Mode.NONE)
+	_prewarm()
+
+
+## Полировка демо 12: при первом открытии записки подлагивало — фоны материалов (Image 320×240 попиксельно) и глифы
+## шрифта считались в этот момент. Теперь всё готовится при загрузке уровня: все фоны, а тексты всех записок и надписей
+## (с оригиналами) один раз раскладываются в невидимых строках, чтобы шрифт заранее растеризовал глифы.
+func _prewarm() -> void:
+	NoteMaterials.prewarm()
+	var all := ""
+	for d: Dictionary in [Notes.T.NOTES, Notes.T.SIGNS]:
+		for id: String in d:
+			var inf: Dictionary = d[id]
+			all += String(inf.get("text", "")) + String(inf.get("addendum", "")) + String(inf.get("original", ""))
+	# Почти прозрачно, но рисуется (совсем прозрачное движок пропускает): шейдер растворения компилируется,
+	# фоны загружаются в видеопамять
+	var probe := Control.new()
+	probe.modulate.a = 0.01
+	probe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for n: String in ["scroll", "wax", "wood", "shard", "stone", "lead"]:
+		var tr := TextureRect.new()
+		tr.texture = NoteMaterials.get_material(n).tex
+		tr.size = Vector2(8, 8)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		probe.add_child(tr)
+	var lab := Label.new()
+	lab.text = all
+	lab.material = _mat_ru
+	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lab.size = Vector2(320, 8)
+	lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	probe.add_child(lab)
+	add_child(probe)
+	# Через пару кадров (успели отрисовать — глифы в атласе шрифта) строка больше не нужна
+	get_tree().create_timer(0.5, true, false, true).timeout.connect(probe.queue_free)
 
 
 ## Кто читает: пока герой «заперт» (катсцена, обморок), журнал не открывается.
@@ -82,9 +117,15 @@ func open_note(id: String) -> void:
 	if Notes.info(id).is_empty() or is_open():
 		return
 	# Надписи в мире (водоём, гиря, доска) — не в журнал (полировка демо 11)
-	var first := not Notes.is_sign(id) and not GameState.read_notes.has(id)
-	if first:
-		GameState.read_notes.append(id)
+	var first := false
+	if Notes.is_sign(id):
+		# Надпись: оригинал — при первом прочтении (полировка демо 12), в журнал не попадает
+		first = not GameState.read_signs.has(id)
+		GameState.read_signs[id] = true
+	else:
+		first = not GameState.read_notes.has(id)
+		if first:
+			GameState.read_notes.append(id)
 	_fill_page(id, first)
 	_sound(id)
 	get_tree().paused = true
@@ -323,7 +364,7 @@ func _fill_list() -> void:
 	var first := clampi(_sel - 4, 0, maxi(ids.size() - 9, 0))
 	for i in range(first, mini(first + 9, ids.size())):
 		var inf := Notes.info(ids[i])
-		var title: String = inf.title if inf.has("title") else (inf.source.trim_prefix("— ") if inf.has("source") else _short(inf.get("text", "")))
+		var title: String = inf.title if inf.has("title") else _short(inf.get("text", ""))
 		var on := i == _sel
 		_list.add_child(_label(("› " if on else "  ") + title, UIFonts.TEXT, SELECT if on else DIM))
 

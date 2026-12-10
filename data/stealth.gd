@@ -19,6 +19,8 @@ const LEAN_RADIUS := 2.0
 ## до обычного за STAND_RISE_TIME с. Святой ближе STAND_RISE_FROM слышит сразу, дальше — с задержкой.
 const STAND_RISE_FROM := 3.0
 const STAND_RISE_TIME := 0.8
+## Наступил на черепок (полировка демо 12): хруст — шумовое событие, как шаг (по режиму движения), м.
+const SHARD_CRUNCH := {"crouch": 1.5, "walk": 4.0, "run": 9.0}
 ## Шум за стеной слышно хуже: радиус × это.
 const WALL_FACTOR := 0.5
 

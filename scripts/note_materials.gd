@@ -10,7 +10,7 @@ extends RefCounted
 ##   shard  — черепок: неровный контур битой глины, буквы углём («Подвал»);
 ##   stone  — известняк с вырезанной рамкой (водоём);
 ##   lead   — свинцовая гиря с бортиком (гиря менялы).
-## Текстуры считаются один раз, при первом открытии (кэш).
+## Текстуры считаются один раз — при загрузке уровня (prewarm из NotesUI, полировка демо 12), дальше из кэша.
 
 const W := 320
 const H := 240
@@ -23,6 +23,12 @@ static func get_material(name: String) -> Dictionary:
 	if not _cache.has(name):
 		_cache[name] = _make(name)
 	return _cache[name]
+
+
+## Посчитать все фоны заранее (при загрузке уровня), чтобы открытие записки не подлагивало.
+static func prewarm() -> void:
+	for n: String in ["scroll", "wax", "wood", "shard", "stone", "lead"]:
+		get_material(n)
 
 
 static func _make(name: String) -> Dictionary:
