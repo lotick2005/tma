@@ -83,7 +83,7 @@ const PROPS := {
 	# боку (jar_marked: модель + знак) — внутри ключ 2
 	"jar_storage": {"stable": true, "collide": Vector3.ZERO, "model": "prop_storage_jar", "phys": true},
 	"jar_marked": {"stable": true, "collide": Vector3.ZERO, "phys": true, "rest": false},
-	"stone_vessel": {"collide": Vector3.ZERO},
+	"stone_vessel": {"model": "prop_stone_vessel", "collide": Vector3.ZERO},
 	"basket": {"collide": Vector3.ZERO, "model": "prop_basket", "scale": 0.08},
 	"sack": {"stable": true, "collide": Vector3(0.4, 0.57, 0.32), "model": "prop_sack", "phys": true, "scale": 0.06},
 	"mat_rolled": {"collide": Vector3.ZERO, "low": true},
@@ -93,7 +93,7 @@ const PROPS := {
 	"rope_coil": {"collide": Vector3.ZERO, "low": true},
 	"laundry": {"collide": Vector3.ZERO, "on": ["over"]},
 	"herbs": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
-	"table": {"collide": Vector3(1.1, 0.72, 0.65), "surface": "table", "top": 0.705},
+	"table": {"model": "prop_table", "collide": Vector3(1.1, 0.72, 0.65), "surface": "table", "top": 0.705},
 	"mattress": {"collide": Vector3.ZERO},
 	"pillow": {"collide": Vector3.ZERO, "low": true},
 	# Деревянное ложе (модель prop_bed): верёвочная сетка, тюфяк, сбитое одеяло — богатый дом и разорённый, не больше 2
@@ -156,7 +156,7 @@ const PROPS := {
 	"bread_ground": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	# Деревянный совок для зерна
 	"scoop": {"collide": Vector3.ZERO, "low": true, "on": ["floor", "table"]},
-	"scales": {"collide": Vector3.ZERO, "on": ["table"]},
+	"scales": {"model": "prop_scales", "collide": Vector3.ZERO, "on": ["table"]},
 	"weights": {"collide": Vector3.ZERO, "on": ["table"]},
 	# Надписи, которые можно прочитать (полировка демо 11): ПКМ — тот же экран, что у записок, но не в журнал и без
 	# подсветки. "sign": [id текста в data/notes/notes.gd SIGNS, точка в координатах предмета — у надписи]
@@ -210,8 +210,8 @@ const PROPS := {
 	"shard_heap": {"collide": Vector3.ZERO, "low": true},
 	# Полировка демо 12, гончарня: глиняные фигурки людей с чёрной полосой на глазах (как повязка у святых) — на стеллаже
 	# у стены (figurine_shelf, фигурки в меше), на полу у круга и на столе; на круге — недоделанная
-	"figurine_blind": {"collide": Vector3.ZERO, "low": true, "stable": true, "scale": 0.12, "on": ["floor", "table"]},
-	"figurine_unfinished": {"collide": Vector3.ZERO, "low": true, "stable": true, "on": ["table"]},
+	"figurine_blind": {"model": "prop_figurine_blind", "collide": Vector3.ZERO, "low": true, "stable": true, "scale": 0.12, "on": ["floor", "table"]},
+	"figurine_unfinished": {"model": "prop_figurine_unfinished", "collide": Vector3.ZERO, "low": true, "stable": true, "on": ["table"]},
 	"figurine_shelf": {"collide": Vector3(1.0, 1.5, 0.24), "collide_at": Vector3(0.0, 0.0, -0.12), "on": ["wall"], "rot": "wall",
 		"stable": true, "upright_only": true},
 	# Следы землетрясения (Мф 27:51)
@@ -336,8 +336,8 @@ const PROPS := {
 	# Интерьер
 	"stool": {"stable": true, "collide": Vector3.ZERO, "model": "prop_stool", "phys": true},
 	"loom": {"collide": Vector3(1.4, 1.8, 0.5)},
-	"oven": {"collide": Vector3(0.8, 0.6, 0.8)},
-	"quern": {"collide": Vector3.ZERO},
+	"oven": {"model": "prop_oven", "collide": Vector3(0.8, 0.6, 0.8)},
+	"quern": {"model": "prop_quern", "collide": Vector3.ZERO},
 	"cistern": {"collide": Vector3(1.1, 0.5, 1.1), "stable": true},
 	# Предметы с физикой (этап 5, scripts/phys_prop.gd): один черепок, камень для броска, камень в руке святого
 	"shard_piece": {"collide": Vector3.ZERO, "phys": true, "low": true, "hold": {"grip": "palm", "at": Vector3.ZERO, "yaw": 0.0}},
@@ -349,7 +349,7 @@ const PROPS := {
 	# внутри кости и череп (череп — модель, отдельным видом). Точка — у стены (задняя сторона ящика к +Z).
 	# Череп лежит на костях: сдвиг, высота и поворот подобраны перебором по видимым мешам (касается костей в 12 точках,
 	# ни во что не входит глубже 9 мм) — при правке меша оссуария или черепа подобрать заново
-	"ossuary": {"collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.06, 0.1542, 0.0), 3.316]]},
+	"ossuary": {"model": "prop_ossuary", "collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.06, 0.1542, 0.0), 3.316]]},
 	"skull": {"collide": Vector3.ZERO, "model": "prop_skull"},
 }
 

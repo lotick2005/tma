@@ -447,6 +447,7 @@
   - **Ключи при смерти** — `GameState.keys_order` (номера ключей в порядке находки; первые `locks_open` — в замках). `KeyChain._return_pocket_keys` (из `on_respawn`): ключи в кармане — `keys_taken` false, `keys` −1; ключ 1 и 3 — снова на месте (`_spawn_key`), ключ 2 — новый `jar_marked` на месте из `_phys_spawns` (`_respawn_jar`), если снимок чекпойнта его не вернул. Чекпойнты хранят только место.
   - **Предел тел с физикой** — `PhysProps.spawn`: при 48 телах новое (не черепок) вытесняет самый старый черепок (кувшин с ключом бьют снова после смертей).
   - **Проверки**: `key_chain_check` — смерть с ключом 1, с ключами 1–2 (кувшин снова цел), один замок снят и смерть; кадры и замеры `tools/tests/qa_menu.gd` (набор `hands` — руки отдельно, крупно на ходу) → `docs/qa/menu/`.
+- [x] Предметы из Blender, партия 2 — восемь процедурных заглушек заменены моделями (сделаны с нуля в Blender через MCP, процедурные текстуры 128×128, закрыты со всех сторон, нормали наружу): `prop_ossuary` (ящик с розетками, кости, сдвинутая крышка; череп — по-прежнему `also`), `prop_figurine_blind`, `prop_figurine_unfinished`, `prop_stone_vessel`, `prop_quern`, `prop_scales`, `prop_table`, `prop_oven`. В `data/props.gd` — поле `"model"`, остальное как было. Исходник — `props_batch2.blend` у автора (`~/tma_models`). Проверки: scene_audit 0, place_check 0 / 0, reach_check 0, key_chain_check 0.
 
 ## Известные проблемы
 
