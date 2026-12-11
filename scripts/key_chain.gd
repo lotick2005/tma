@@ -364,8 +364,7 @@ func _open_gate(instant: bool) -> void:
 			tw.tween_property(_leaves[k], "rotation:y", target, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if not instant:
 		var at := Vector3((_gate_x.x + _gate_x.y) * 0.5, _gate_y + 1.2, _gate_z)
-		AudioManager.play_3d("gate_rattle", at, {"pitch": 0.8})
-		AudioManager.play_3d("wood_strain", at, {"db": -6.0})
+		AudioManager.play_3d("grille_open", at)
 		NoiseSystem.make_noise(at, 10.0, "impact", self)
 
 

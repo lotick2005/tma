@@ -130,12 +130,13 @@ const _WOOD_CLACK := [
 	"res://audio/wood_clack_01.ogg", "res://audio/wood_clack_02.ogg", "res://audio/wood_clack_03.ogg", "res://audio/wood_clack_04.ogg", "res://audio/wood_clack_05.ogg",
 ]
 const _HEARTBEAT := ["res://audio/heartbeat_01.ogg", "res://audio/heartbeat_02.ogg", "res://audio/heartbeat_03.ogg"]
-const _SHARD_BREAK := ["res://audio/shard_break_01.ogg", "res://audio/shard_break_02.ogg", "res://audio/shard_break_03.ogg", "res://audio/shard_break_04.ogg", "res://audio/shard_break_05.ogg", "res://audio/shard_break_06.ogg"]
+const _SHARD_BREAK := ["res://audio/shard_break_01.ogg", "res://audio/shard_break_02.ogg", "res://audio/shard_break_03.ogg", "res://audio/shard_break_04.ogg", "res://audio/shard_break_05.ogg", "res://audio/shard_break_06.ogg", "res://audio/shard_break_07.ogg", "res://audio/shard_break_08.ogg", "res://audio/shard_break_09.ogg"]
 const _STONE_FALL := ["res://audio/stone_fall_01.ogg", "res://audio/rubble_fall_01.ogg", "res://audio/rubble_fall_03.ogg"]
 const _DOOR_CREAK := ["res://audio/door_creak_01.ogg", "res://audio/door_creak_02.ogg", "res://audio/door_creak_03.ogg", "res://audio/door_creak_04.ogg", "res://audio/door_slam_01.ogg"]
 const _SHUFFLE := ["res://audio/shuffle_01.ogg", "res://audio/shuffle_02.ogg", "res://audio/shuffle_03.ogg"]
 const _KEY_PICKUP := ["res://audio/key_pickup_01.ogg", "res://audio/key_pickup_02.ogg"]
 const _BEAM_CREAK := ["res://audio/beam_creak_01.ogg", "res://audio/beam_creak_02.ogg", "res://audio/beam_creak_03.ogg", "res://audio/beam_creak_04.ogg", "res://audio/beam_creak_05.ogg"]
+const _GRILLE_OPEN := ["res://audio/grille_open_01.ogg", "res://audio/grille_open_02.ogg"]
 const _BOOTS_FAR := ["res://audio/boots_stairs_far_01.ogg", "res://audio/boots_stairs_far_02.ogg"]
 
 const SOUNDS := {
@@ -311,6 +312,7 @@ const SOUNDS := {
 	"alarm_distant_thud": {"synth": "distant_thud", "bus": "SFX", "db": -18.0, "variants": 2, "unit": 6.0, "range": 60.0, "pitch": 0.1},
 	"alarm_shuffle": {"file": _SHUFFLE, "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 30.0, "pitch": 0.06},
 	# Пятый набор (декабрь, freesound — audio/CREDITS.md): замок заставы, ключ, лестница на плече, балки сгоревшего дома, угли
+	"grille_open": {"file": _GRILLE_OPEN, "bus": "SFX", "db": -2.0, "unit": 4.0, "range": 45.0, "pitch": 0.03},
 	"padlock_open": {"file": "res://audio/padlock_open_01.ogg", "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 30.0, "pitch": 0.03},
 	"key_pickup": {"file": _KEY_PICKUP, "bus": "SFX", "db": -4.0, "unit": 2.0, "range": 15.0, "pitch": 0.05},
 	"ladder_drag": {"file": "res://audio/ladder_drag_01.ogg", "bus": "SFX", "db": -2.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.08},
