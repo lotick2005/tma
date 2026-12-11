@@ -54,6 +54,7 @@ var _door_out := Vector3.LEFT
 var _prompt: Label
 var _msg := ""
 var _msg_t := 0.0
+var _creak_t := 0.0
 var _shake_t := 0.0
 var _layer: CanvasLayer
 
@@ -135,7 +136,7 @@ func _on_prop_broken(kind: String, at: Vector3) -> void:
 
 func _take_key(i: int) -> void:
 	var n: Node3D = _key_nodes[i]
-	AudioManager.play_3d("bolt_clank", n.global_position, {"db": -18.0, "pitch": 1.5})
+	AudioManager.play_3d("key_pickup", n.global_position)
 	n.queue_free()
 	_key_nodes[i] = null
 	GameState.keys_taken[i] = true
@@ -242,7 +243,7 @@ func _update_carry(delta: float) -> void:
 		if _carry_t <= 0.0:
 			_carry_t = float(D.KEY_CHAIN.carry_every)
 			var at := _player.global_position + fwd * 1.0 + Vector3.UP * 0.2
-			AudioManager.play_3d("wood_drag", at)
+			AudioManager.play_3d("ladder_drag", at)
 			NoiseSystem.make_noise(at, float(D.KEY_CHAIN.carry_noise), "impact", self)
 	else:
 		_carry_t = minf(_carry_t, 0.2)
@@ -343,7 +344,7 @@ func _use_gate() -> void:
 	var n: Node3D = _locks.pop_back() if not _locks.is_empty() else null
 	if n:
 		n.queue_free()
-	AudioManager.play_3d("bolt_clank", at)
+	AudioManager.play_3d("padlock_open", at)
 	if GameState.locks_open >= 3:
 		GameState.gate_open = true
 		_open_gate(false)
@@ -575,6 +576,12 @@ func _process(delta: float) -> void:
 		var b := _cell(Vector2i(br[2], br[3]))
 		_player.walk_only = pp.x > a.x - 0.6 and pp.x < b.x + 0.6 and pp.z > a.z - 0.6 and pp.z < b.z + 0.6 \
 				and pp.y > a.y + 2.5
+		# Балка скрипит под шагом (только звук, святой внизу его не слышит)
+		_creak_t -= delta
+		if _player.walk_only and not hidden and Vector2(_player.velocity.x, _player.velocity.z).length() > 0.3 \
+				and _creak_t <= 0.0:
+			_creak_t = randf_range(1.1, 2.6)
+			AudioManager.play_3d("beam_creak", pp + Vector3.DOWN * 0.1)
 	# Спуск с крыш: внизу у наружной лестницы — чекпойнт
 	var ds: Dictionary = D.KEY_CHAIN.descent
 	var dp := _cell(ds.cell)

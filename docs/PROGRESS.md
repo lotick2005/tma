@@ -449,6 +449,8 @@
   - **Проверки**: `key_chain_check` — смерть с ключом 1, с ключами 1–2 (кувшин снова цел), один замок снят и смерть; кадры и замеры `tools/tests/qa_menu.gd` (набор `hands` — руки отдельно, крупно на ходу) → `docs/qa/menu/`.
 - [x] Предметы из Blender, партия 2 — восемь процедурных заглушек заменены моделями (сделаны с нуля в Blender через MCP, процедурные текстуры 128×128, закрыты со всех сторон, нормали наружу): `prop_ossuary` (ящик с розетками, кости, сдвинутая крышка; череп — по-прежнему `also`), `prop_figurine_blind`, `prop_figurine_unfinished`, `prop_stone_vessel`, `prop_quern`, `prop_scales`, `prop_table`, `prop_oven`. В `data/props.gd` — поле `"model"`, остальное как было. Исходник — `props_batch2.blend` у автора (`~/tma_models`). Проверки: scene_audit 0, place_check 0 / 0, reach_check 0, key_chain_check 0.
 
+- [x] Звуки, пятый набор — заглушки заменены записями (`data/sounds.gd`): heartbeat, dogs, distant_singing, shard_break, alarm_stone_fall / door_creak / shuffle, angel_wings; новые: `alarm_boots` (вес 1 в `FALSE_ALARMS`), `padlock_open` (`KeyChain._use_gate`), `key_pickup` (`_take_key`), `ladder_drag` (лестница на плече), `beam_creak` (`KeyChain._process`: на балках сгоревшего дома, раз в 1,1–2,6 с, шума для святых нет), `embers` (`SOUND_SOURCES`, клетка 17, 90). Лицензии части файлов — «⏳ уточняется» в `audio/CREDITS.md`.
+
 ## Известные проблемы
 
 - Уровень 1, три ключа: крест в конце демо по метрам большой (над краем ~20 м — иначе снизу, из-под стен, он чёрточка); смотрим вверх ~60°. Если в браузере крупно — `CROSS_ROCK_ANGLE`, `CROSS_MAX_K` в `scripts/demo_end.gd`. Отсвет за крестом рисуется поверх всего: краешком заходит на башню справа.
