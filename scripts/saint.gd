@@ -37,7 +37,7 @@ signal state_changed(saint: Saint, state: State)
 @export_range(0.95, 1.05) var height_scale := 1.0
 ## Сколько крови на одежде и руках, 0…1.
 @export_range(0.0, 1.0) var blood := 0.5
-## Напев: saint_chant_01 или saint_chant_02 (у каждого свой).
+## Напев: saint_chant_01, 02 или 03 (у каждого свой).
 @export var chant := "saint_chant_01"
 ## Сколько раз в секунду обновляется поза: 30 и больше — каждый кадр, плавно (так и надо);
 ## меньше — рвано (пробовали: выглядит как лаг). Ползунок — в панели (0).
