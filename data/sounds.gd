@@ -129,6 +129,14 @@ const _PARCHMENT := [
 const _WOOD_CLACK := [
 	"res://audio/wood_clack_01.ogg", "res://audio/wood_clack_02.ogg", "res://audio/wood_clack_03.ogg", "res://audio/wood_clack_04.ogg", "res://audio/wood_clack_05.ogg",
 ]
+const _HEARTBEAT := ["res://audio/heartbeat_01.ogg", "res://audio/heartbeat_02.ogg", "res://audio/heartbeat_03.ogg"]
+const _SHARD_BREAK := ["res://audio/shard_break_01.ogg", "res://audio/shard_break_02.ogg", "res://audio/shard_break_03.ogg", "res://audio/shard_break_04.ogg", "res://audio/shard_break_05.ogg", "res://audio/shard_break_06.ogg"]
+const _STONE_FALL := ["res://audio/stone_fall_01.ogg", "res://audio/rubble_fall_01.ogg", "res://audio/rubble_fall_03.ogg"]
+const _DOOR_CREAK := ["res://audio/door_creak_01.ogg", "res://audio/door_creak_02.ogg", "res://audio/door_creak_03.ogg", "res://audio/door_creak_04.ogg", "res://audio/door_slam_01.ogg"]
+const _SHUFFLE := ["res://audio/shuffle_01.ogg", "res://audio/shuffle_02.ogg", "res://audio/shuffle_03.ogg"]
+const _KEY_PICKUP := ["res://audio/key_pickup_01.ogg", "res://audio/key_pickup_02.ogg"]
+const _BEAM_CREAK := ["res://audio/beam_creak_01.ogg", "res://audio/beam_creak_02.ogg", "res://audio/beam_creak_03.ogg", "res://audio/beam_creak_04.ogg", "res://audio/beam_creak_05.ogg"]
+const _BOOTS_FAR := ["res://audio/boots_stairs_far_01.ogg", "res://audio/boots_stairs_far_02.ogg"]
 
 const SOUNDS := {
 	# ─── Фон (не 3D, слой с плавным фейдом) ───────────────────────────────────────
@@ -151,8 +159,8 @@ const SOUNDS := {
 	# ─── Дневные 3D-источники на площади (вступление, этап 4) ─────────────────────
 	## Птицы утром: 100 с, моно, петля; у каждого источника — свой случайный старт (SoundEmitter.resume).
 	"birds": {"file": "res://audio/birds_morning_mono.ogg", "bus": "Ambience", "db": -6.0, "loop": true, "unit": 6.0, "range": 60.0},
-	"dogs": {"synth": "dogs", "bus": "Ambience", "db": -18.0, "loop": true, "unit": 8.0, "range": 70.0},
-	"distant_singing": {"synth": "distant_singing", "bus": "Ambience", "db": -20.0, "loop": true, "unit": 10.0, "range": 90.0},
+	"dogs": {"file": "res://audio/dogs_far_loop.ogg", "bus": "Ambience", "db": -4.0, "loop": true, "unit": 8.0, "range": 70.0},
+	"distant_singing": {"file": "res://audio/distant_choir_loop.ogg", "bus": "Ambience", "db": -4.0, "loop": true, "unit": 10.0, "range": 90.0},
 
 	# ─── Вступление (этап 4) ──────────────────────────────────────────────────────
 	## Паника (доработка 4в): записи второго набора (audio/CREDITS.md). Обе петли — стерео, поэтому не из точки:
@@ -192,7 +200,7 @@ const SOUNDS := {
 	## Чистый мажорный аккорд, который по мере звучания расстраивается.
 	"angel_chord": {"synth": "angel_chord", "bus": "Angel", "db": -6.0, "unit": 4.0, "range": 60.0},
 	## Крылья: медленные волны шума, как огромный парус на ветру.
-	"angel_wings": {"synth": "angel_wings", "bus": "Angel", "db": -6.0, "loop": true, "unit": 5.0, "range": 50.0},
+	"angel_wings": {"file": "res://audio/angel_wings_loop.ogg", "bus": "Angel", "db": -6.0, "loop": true, "unit": 5.0, "range": 50.0},
 	## Звон в ушах: высокий синус с биением.
 	"tinnitus": {"synth": "tinnitus", "bus": "Angel", "db": -18.0, "loop": true},
 
@@ -251,10 +259,10 @@ const SOUNDS := {
 	"breath_tired": {"file": _BREATH_TIRED, "bus": "SFX", "db": -18.0},
 	"breath_calm": {"file": _BREATH_CALM, "bus": "SFX", "db": -22.0},
 	## Один удар сердца («тук-тук»); частоту задаёт HeroAudio.
-	"heartbeat": {"synth": "heartbeat", "bus": "SFX", "db": -12.0},
+	"heartbeat": {"file": _HEARTBEAT, "bus": "SFX", "db": -4.0},
 
 	# ─── Предметы ─────────────────────────────────────────────────────────────────
-	"shard_break": {"synth": "shard_break", "bus": "SFX", "db": -10.0, "variants": 3, "unit": 3.0, "range": 40.0, "pitch": 0.08},
+	"shard_break": {"file": _SHARD_BREAK, "bus": "SFX", "db": -3.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0, "pitch": 0.08},
 	## Глина бьётся (кувшин, горшок), дерево падает (табурет, лоток) — записи второго набора.
 	"pot_break": {"file": _POT_BREAK, "bus": "SFX", "db": -1.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0,
 		"pitch": 0.06},
@@ -298,10 +306,17 @@ const SOUNDS := {
 		"unit": 8.0, "range": 70.0},
 
 	# ─── Ложные тревоги ───────────────────────────────────────────────────────────
-	"alarm_stone_fall": {"synth": "stone_fall", "bus": "SFX", "db": -6.0, "variants": 3, "unit": 3.0, "range": 40.0, "pitch": 0.1},
-	"alarm_door_creak": {"synth": "door_creak", "bus": "SFX", "db": -5.0, "variants": 3, "unit": 3.0, "range": 40.0, "pitch": 0.08},
+	"alarm_stone_fall": {"file": _STONE_FALL, "bus": "SFX", "db": 2.0, "unit": 3.0, "range": 40.0, "pitch": 0.1},
+	"alarm_door_creak": {"file": _DOOR_CREAK, "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 40.0, "pitch": 0.08},
 	"alarm_distant_thud": {"synth": "distant_thud", "bus": "SFX", "db": -18.0, "variants": 2, "unit": 6.0, "range": 60.0, "pitch": 0.1},
-	"alarm_shuffle": {"synth": "shuffle", "bus": "SFX", "db": -8.0, "variants": 3, "unit": 2.5, "range": 30.0, "pitch": 0.06},
+	"alarm_shuffle": {"file": _SHUFFLE, "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 30.0, "pitch": 0.06},
+	# Пятый набор (декабрь, freesound — audio/CREDITS.md): замок заставы, ключ, лестница на плече, балки сгоревшего дома, угли
+	"padlock_open": {"file": "res://audio/padlock_open_01.ogg", "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 30.0, "pitch": 0.03},
+	"key_pickup": {"file": _KEY_PICKUP, "bus": "SFX", "db": -4.0, "unit": 2.0, "range": 15.0, "pitch": 0.05},
+	"ladder_drag": {"file": "res://audio/ladder_drag_01.ogg", "bus": "SFX", "db": -2.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.08},
+	"beam_creak": {"file": _BEAM_CREAK, "bus": "SFX", "db": 0.0, "db_rand": 2.0, "unit": 2.0, "range": 15.0, "pitch": 0.06},
+	"embers": {"file": "res://audio/embers_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true, "unit": 1.5, "range": 10.0},
+	"alarm_boots": {"file": _BOOTS_FAR, "bus": "SFX", "db": -2.0, "unit": 4.0, "range": 50.0, "pitch": 0.04},
 }
 
 ## «Очнулся» (вступление и Awaken): три звука не разом, а по очереди; отсчёт — от момента, когда чернота уходит.
@@ -338,5 +353,6 @@ const FALSE_ALARMS := {
 		["alarm_distant_thud", "alley", 1.5],
 		["whisper", "alley", 1.0],
 		["alarm_shuffle", "alley", 2.0],
+		["alarm_boots", "alley", 1.0],
 	],
 }

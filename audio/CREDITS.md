@@ -93,3 +93,26 @@
 | `fire_crackle_loop.ogg` | [Fire Crackle and Flames 001](https://freesound.org/s/363093/) | TheWoodlandNomad | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Взято 2–28,5 с, срез ниже 90 Гц и выше 12 кГц, мягкий лимитер (щелчки сжаты, тело треска слышно), бесшовная петля 24 с (перекрёст 2,5 с), моно 32 кГц. Для жаровен (3D) и огня за скалой в конце демо |
 | `bolt_clank_01…04.ogg` | [metal hinge deadbolt latch slide open close door wall tight hallway echo](https://freesound.org/s/407320/) | kyles | ⏳ уточняется (у автора остальные звуки — [CC0](https://creativecommons.org/publicdomain/zero/1.0/)) | 4 удара засова с хвостом эха (~0,75 с), срез ниже 70 Гц, 96 → 44,1 кГц, громкость как у `gate_rattle`. Запертые ворота |
 | `wood_strain_01…05.ogg` | [Stepping on floorboards 2 (wood creak strain)](https://freesound.org/s/851663/) | peteratoner | ⏳ уточняется | Пять самых длинных скрипов (1,6–2,4 с), опущены на 4–6 полутонов (тяжёлая балка), срез ниже 60 Гц и выше 9 кГц, 48 → 44,1 кГц. Крест поднимают (конец демо, распятие на уровне 2) |
+
+### Пятый набор (декабрь 2026)
+
+Все — моно, OGG Vorbis q4; громкость выровнена (`loud120` / LUFS, пик не выше −3 дБFS), у петель — стык с перекрёстным затуханием. Сборка — разовым скриптом (обрезка, фильтры, лимитер). «⏳ уточняется» — лицензию проверить на странице звука до публичного релиза (нужны CC0 или CC BY, не NC).
+
+| Файл | Источник (freesound.org) | Автор | Лицензия | Что изменено |
+|---|---|---|---|---|
+| `heartbeat_01…03.ogg` | [Heartbeat](https://freesound.org/s/535478/) | Moulaythami | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Три одиночных удара (0,6 с), полоса 25–900 Гц |
+| `distant_choir_loop.ogg` | [221029_2225_FR_MaleChoir](https://freesound.org/s/657761/) | kevp888 (Kevin Luce) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 2–44 с, полоса 120–3000 Гц (вдали), петля 38,8 с |
+| `dogs_far_loop.ogg` | [koira haukkuu kaukana yö / dog barking far away in the night](https://freesound.org/s/243059/) | ylearkisto | ⏳ уточняется | 1–59,5 с, полоса 200–3500 Гц, петля 56,7 с |
+| `shard_break_01…06.ogg` | [small ceramics](https://freesound.org/s/661777/) | wax_vibe | ⏳ уточняется | Шесть самых громких стуков глины, лимитер |
+| `stone_fall_01.ogg` | [rock falling on hard ground](https://freesound.org/s/491092/) | delonow | ⏳ уточняется | 0,9–2,4 с, лимитер |
+| `door_creak_01…03.ogg` | [large creaky door](https://freesound.org/s/799523/) | throndronis | ⏳ уточняется | Три скрипа из записи |
+| `door_creak_04.ogg` | [wooden creaking door](https://freesound.org/s/842232/) | sandwichbill | ⏳ уточняется | Целиком, затухание в конце |
+| `door_slam_01.ogg` | [wooden door slamming open](https://freesound.org/s/389811/) | krnash | ⏳ уточняется | 0,4–2,3 с |
+| `shuffle_01…03.ogg` | [shuffle footsteps](https://freesound.org/s/572646/) | sthran | ⏳ уточняется | Три куска по 3–3,5 с, срез ниже 80 Гц |
+| `boots_stairs_far_01…02.ogg` | [120807 footsteps up stone stairs slow boots echo, Aarhus](https://freesound.org/s/616615/) | trp | ⏳ уточняется | Два куска по 9 с, полоса 100–5000 Гц, лимитер |
+| `padlock_open_01.ogg` | [turning the key in a steel padlock](https://freesound.org/s/632480/) + [opening a steel padlock shackle with key turning noise](https://freesound.org/s/632488/) | ani_music | ⏳ уточняется | Поворот ключа, пауза 80 мс, щелчок дужки — склеено, лимитер |
+| `key_pickup_01…02.ogg` | [shaking keys](https://freesound.org/s/868088/) | kinitdev | ⏳ уточняется | Два коротких звяка из записи |
+| `ladder_drag_01.ogg` | [tools step ladder wooden dragged 03](https://freesound.org/s/449367/) | dwoboyle | ⏳ уточняется | Целиком, лимитер |
+| `beam_creak_01…05.ogg` | [wood_creak_03](https://freesound.org/s/177778/) | dheming | ⏳ уточняется | Пять скрипов, срез ниже 80 Гц |
+| `embers_loop.ogg` | [fire crackling loop](https://freesound.org/s/650574/) | soundofsong | ⏳ уточняется | Полоса 300–4000 Гц, тише, петля 4,4 с |
+| `angel_wings_loop.ogg` | [fabric flapping](https://freesound.org/s/701647/) + [flag flapping in the wind, cable knocking on the mast](https://freesound.org/s/434079/) | ienba; felix.blume | ⏳ уточняется | Полотнище ниже на 5 полутонов + флаг (25–60 с) ниже на 7, глуше (до 2 / 1,2 кГц), смешано; петля 12,3 с. Для ангела (этап 6) |
