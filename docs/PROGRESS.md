@@ -451,6 +451,8 @@
 
 - [x] Звуки, пятый набор — заглушки заменены записями (`data/sounds.gd`): heartbeat, dogs, distant_singing, shard_break, alarm_stone_fall / door_creak / shuffle, angel_wings; новые: `alarm_boots` (вес 1 в `FALSE_ALARMS`), `padlock_open` (`KeyChain._use_gate`), `key_pickup` (`_take_key`), `ladder_drag` (лестница на плече), `beam_creak` (`KeyChain._process`: на балках сгоревшего дома, раз в 1,1–2,6 с, шума для святых нет), `embers` (`SOUND_SOURCES`, клетка 17, 90). Лицензии части файлов — «⏳ уточняется» в `audio/CREDITS.md`.
 
+- [x] Люди детальнее — `saint_a` (Blind Prophet), `saint_b` (Blind Oracle), `centurion`, `hero` (Roman Tunic Man), `townsman` (Roman Patrician), `matron`, `merchant`, `old_man` (Ancient Sage), `soldier` (Roman Foot Soldier), `madman` (Weathered Elder) — заново из исходников Meshy: `lowpoly.py … 5000`, `rig_glb.py` от прежнего `townsman.glb`, `TEX=256 export_model.py` (текстура 256 — переменная `TEX`). Рост прежний. У `saint_a` светлые треугольники в повязке закрашены по UV. Тела перезапечены (`bake_corpses.gd`). `townswoman` — старая (нет исходника). Известное: герой теперь ригован не Mixamo, а нашими весами — следить за руками и светильником.
+
 ## Известные проблемы
 
 - Уровень 1, три ключа: крест в конце демо по метрам большой (над краем ~20 м — иначе снизу, из-под стен, он чёрточка); смотрим вверх ~60°. Если в браузере крупно — `CROSS_ROCK_ANGLE`, `CROSS_MAX_K` в `scripts/demo_end.gd`. Отсвет за крестом рисуется поверх всего: краешком заходит на башню справа.
