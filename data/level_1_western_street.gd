@@ -752,7 +752,7 @@ const SAINT_VARIANTS := [
 	["saint_a", 1.03, 1.0, "saint_chant_01"],
 	["saint_a", 0.97, 0.45, "saint_chant_02"],
 	["saint_a", 1.0, 0.25, "saint_chant_02"],
-	["saint_a", 1.05, 0.7, "saint_chant_01"],
+	["saint_a", 1.05, 0.7, "saint_chant_03"],
 ]
 
 ## Святые на уровне (кроме первого — FIRST_SAINT): [вариант, колонка, ряд, поворот (как у PROPS),
