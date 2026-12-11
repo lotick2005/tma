@@ -116,3 +116,6 @@
 | `beam_creak_01…05.ogg` | [wood_creak_03](https://freesound.org/s/177778/) | dheming | ⏳ уточняется | Пять скрипов, срез ниже 80 Гц |
 | `embers_loop.ogg` | [fire crackling loop](https://freesound.org/s/650574/) | soundofsong | ⏳ уточняется | Полоса 300–4000 Гц, тише, петля 4,4 с |
 | `angel_wings_loop.ogg` | [fabric flapping](https://freesound.org/s/701647/) + [flag flapping in the wind, cable knocking on the mast](https://freesound.org/s/434079/) | ienba; felix.blume | ⏳ уточняется | Полотнище ниже на 5 полутонов + флаг (25–60 с) ниже на 7, глуше (до 2 / 1,2 кГц), смешано; петля 12,3 с. Для ангела (этап 6) |
+| `grille_open_01.ogg` | [iron gate and hard stop](https://freesound.org/s/729281/) | fordps3 | ⏳ уточняется | 0–4,6 с, лимитер — решётка заставы открывается |
+| `grille_open_02.ogg` | [squeaky metal gate opening and closing](https://freesound.org/s/593854/) | newlocknew | ⏳ уточняется | 0,55–8,2 с (скрип и удар), срез ниже 100 Гц, лимитер |
+| `shard_break_07…09.ogg` | [porcelain shards](https://freesound.org/s/763616/) | ienba | ⏳ уточняется | Начала трёх падений по 0,85 с, лимитер |
