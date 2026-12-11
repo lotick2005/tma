@@ -8,7 +8,7 @@ g.apply_translation([0,-g.bounds[0][1],0]); g.apply_scale(height/g.extents[1])
 g.visual.material.baseColorTexture.convert('RGB').save(f'{d}/tex.png')
 g.export(f'{d}/in.obj')
 ms=pymeshlab.MeshSet(); ms.load_new_mesh(f'{d}/in.obj'); ms.meshing_merge_close_vertices()
-for t in (8000,4000,target):
+for t in [x for x in (8000,4000) if x>target]+[target]:
     if ms.current_mesh().face_number()>t:
         ms.meshing_decimation_quadric_edge_collapse_with_texture(targetfacenum=t, preserveboundary=False, preservenormal=True, optimalplacement=True, extratcoordw=1.0, qualitythr=0.5)
 try: ms.meshing_re_orient_faces_coherently()

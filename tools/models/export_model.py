@@ -46,12 +46,13 @@ for mat in body.data.materials:
                 src_img = n.image
 assert src_img is not None, 'нет текстуры'
 w, h = src_img.size
-k = w // 128
-assert w == h and w % 128 == 0, src_img.size
+TEX = int(os.environ.get('TEX', '128'))  # люди — 256 (декабрь 2026)
+k = w // TEX
+assert w == h and w % TEX == 0, src_img.size
 px = np.array(src_img.pixels[:], dtype=np.float32).reshape(h, w, 4)
-small = px.reshape(128, k, 128, k, 4).mean(axis=(1, 3))  # BOX: среднее по блокам k x k
+small = px.reshape(TEX, k, TEX, k, 4).mean(axis=(1, 3))  # BOX: среднее по блокам k x k
 small[..., 3] = 1.0
-img = bpy.data.images.new(NAME, 128, 128, alpha=False)
+img = bpy.data.images.new(NAME, TEX, TEX, alpha=False)
 img.pixels[:] = small.ravel()
 img.filepath_raw = os.path.join(WORK, NAME + '.png')
 img.file_format = 'PNG'
