@@ -1,9 +1,7 @@
 class_name PickGlints
 extends Node
-## Полировка демо 12: слабый блик на том, что можно взять, — ключи заставы и то, что кидают рядом со святыми
-## (малые кувшины, камни, черепки, разложенные на уровне). Как у записок (scripts/notes.gd), но тише: видно только
-## со светильником в руке — ближе RANGE м блик мерцает вместе с огнём; без светильника — едва заметный пульс ближе
-## DARK_RANGE м (ключ в темноте всё равно найти можно, если подойти).
+## Ключи дают самостоятельный металлический блик до 5 м. У предметов для броска
+## обычный блик зависит от лампы, без неё остаётся слабый пульс вблизи.
 ## Каждому предмету — своя копия материала (общий атлас светился бы целиком).
 ## Черепки, которые получились из разбитого кувшина, не светятся — только то, что положено на уровне.
 
@@ -22,13 +20,13 @@ const GAIN := 2.2
 const HINT_RANGE := 7.0
 const HINT_MAX := 0.6
 
-## [GeometryInstance3D, ShaderMaterial, сила (1 — обычный, >1 — подсказка)]
+## [GeometryInstance3D, ShaderMaterial, сила (1 — обычный, >1 — подсказка), ключ]
 var _items: Array = []
 var _t := 0.0
 
 
 ## Добавить блик предмету (узел с мешем или PhysProp — тогда его меш). strong — подсказка (виден дальше и ярче).
-func add(node: Node, strong := false) -> void:
+func add(node: Node, strong := false, key := false) -> void:
 	var mi := _mesh_of(node)
 	if mi == null:
 		return
@@ -45,7 +43,7 @@ func add(node: Node, strong := false) -> void:
 	m.set_shader_parameter("self_illum_color", TINT * GAIN)
 	m.set_shader_parameter("self_illum", 0.0)
 	mi.material_override = m
-	_items.append([mi, m, 2.0 if strong else 1.0])
+	_items.append([mi, m, 2.0 if strong else 1.0, key])
 
 
 ## Подсказка кончилась: блик предмета — обычный.
@@ -84,7 +82,11 @@ func _process(delta: float) -> void:
 		var d := cam.global_position.distance_to(mi.global_position)
 		var pulse := 0.5 + 0.5 * sin(_t * TAU / PULSE_PERIOD + i * 2.3)
 		var k := 0.0
-		if it[2] > 1.0:
+		if it[3]:
+			# Блик металла не зависит от освещения текстуры или наличия лампы.
+			var gleam := (0.32 + 0.64 * pow(pulse, 5.0)) * (1.0 - smoothstep(2.4, 5.0, d))
+			(it[1] as ShaderMaterial).set_shader_parameter("key_glint", gleam)
+		elif it[2] > 1.0:
 			k = HINT_MAX * (0.55 + 0.45 * pulse) * (1.0 - smoothstep(HINT_RANGE * 0.6, HINT_RANGE, d))
 		elif lamp and d < RANGE:
 			k = LAMP_MAX * (0.45 + 0.55 * pulse) * flicker * (1.0 - smoothstep(RANGE * 0.5, RANGE, d))

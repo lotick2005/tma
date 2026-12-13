@@ -1,10 +1,7 @@
 class_name CorpsePlacer
 extends RefCounted
-## Тела (CLAUDE.md §6, полировка демо 7): модели горожан и героя в позах гибели — только явно «лежачие» и сидячие
-## кадры из списка разрешённых (data/props.gd POSES), кости не гнутся. Где и как лежит каждое тело, заранее считает
-## физика: tools/models/bake_corpses.gd (запускается вручную) роняет тело в позе с 5–10 см (груду в подвале — по
-## одному с 0,5–0,8 м) на видимую геометрию уровня и предметы, ждёт, пока уляжется, и пишет итог в data/corpse_bake.gd.
-## В игре тело только ставится: поза запекается в статичный меш, трансформ — из запекания (загрузка не растёт).
+## Для каждой модели собираем статичный меш на родном скелете. Запекание ищет
+## ровный участок с опорой под корпусом, головой, кистями и стопами.
 ## История тела (лужа, брызги, волочение, предмет рядом) — по итоговой позе, в самом конце расстановки (place_stories).
 ## Отчёт — lines; точки опоры — debug_points (панель 0 → «Точки опоры тел»).
 
@@ -45,7 +42,6 @@ var _bake_ok := false
 
 static var _models := {}
 static var _poses := {}
-static var _settle_cache := {}
 
 
 func _init(prop_placer: PropPlacer) -> void:
@@ -61,13 +57,20 @@ func _init(prop_placer: PropPlacer) -> void:
 		_bake_ok = not _bake.is_empty()
 
 
-## Отдельная сцена меню. Та же уложенная поза с минимумом y = 0, без записи в запекание уровня.
-static func place_resting(p: PropPlacer, at: Vector3, pose: String) -> void:
-	var pm := pose_mesh("townsman", pose)
+static func stained(src: ShaderMaterial) -> ShaderMaterial:
+	var mat := src.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("bloodied", true)
+	return mat
+
+
+## Склеп стоит на ровном полу, без записи в запекание уровня.
+static func place_resting(p: PropPlacer, at: Vector3, model: String, pose: String, heading: float) -> void:
+	var pm := pose_mesh(model, pose)
 	var y := p.world.floor_at(at)
-	var xf := Transform3D(Basis(Vector3.UP, PI * 0.5 - float(pm.head_yaw)), Vector3(at.x, y, at.z))
-	p.emit_mesh("corpse_townsman", pm.mesh, CharacterModel.material("townsman"), xf, false)
-	p.builder.blobs.add(xf, pm.mesh.get_aabb(), 0.8)
+	var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(heading) - float(pm.head_yaw)), Vector3(at.x, y, at.z))
+	p.emit_mesh("corpse_" + model, pm.mesh, stained(CharacterModel.material(model)), xf, false)
+	p.bodies.append([xf, pm.mesh.get_aabb()])
+	p.builder.blobs.add(xf, pm.mesh.get_aabb(), 0.9)
 
 
 ## Поставить тело id (стабильный ключ: "c:N" — CORPSES, "f:N" — затоптанные, "h:N" — груда). spec:
@@ -101,6 +104,7 @@ func place_body(id: String, spec: Dictionary) -> Dictionary:
 		mat = Corpses.dyed_material(model, spec.dye)
 	else:
 		mat = CharacterModel.material(model, spec.get("ash", false))
+	mat = stained(mat)
 	var indoor: bool = spec.get("indoor", placer._indoor_at(xf.origin))
 	placer.emit_mesh(spec.get("label", "corpse_" + model), mesh, mat, xf, indoor)
 	placer.bodies.append([xf, mesh.get_aabb().grow(0.03)])
@@ -162,17 +166,12 @@ static func pose_mesh(model: String, pose_name: String) -> Dictionary:
 	var pz: Dictionary = P.POSES[pose_name]
 	var m := _skel(model)
 	var skel: Skeleton3D = m[1]
-	var a: Animation = Anims.library().get_animation(pz.anim)
-	var t: float = pz.get("t", -1.0)
-	if t < 0.0:
-		t = _settle_time(skel, a)
-	t = minf(t, a.length)
-	skel.reset_bone_poses()
-	var g := _pose_globals(skel, a, t)
+	var variant: int = pz.variant
+	var g := _resting_pose(skel, variant, pose_name)
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var c: Vector3 = turn * (g[skel.find_bone("Hips")] as Transform3D).origin
 	turn.origin = Vector3(-c.x, 0.0, -c.z)
-	var mesh := _bake_mesh(m, g, turn)
+	var mesh := _bake_mesh(m, g, turn, variant)
 	var low := mesh.get_aabb().position.y
 	var lift := Transform3D(Basis(), Vector3(0.0, -low, 0.0))
 	mesh = _transformed(mesh, lift)
@@ -184,7 +183,13 @@ static func pose_mesh(model: String, pose_name: String) -> Dictionary:
 			bones[bn] = full * (g[bi] as Transform3D).origin
 	var d: Vector3 = bones.Head - bones.Hips
 	var head_yaw := atan2(-d.x, -d.z) if Vector2(d.x, d.z).length() > 0.05 else 0.0
-	var res := {"mesh": mesh, "bones": bones, "head_yaw": head_yaw, "capsules": _capsules(m, mesh)}
+	var support := {}
+	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var part: String = m[3][i]
+		if part in ["head","torso","l_hand","r_hand","l_foot","r_foot"] and (not support.has(part) or vertices[i].y < support[part].y):
+			support[part] = vertices[i]
+	var res := {"support": support, "mesh": mesh, "bones": bones, "head_yaw": head_yaw, "capsules": _capsules(m, mesh)}
 	_poses[key] = res
 	return res
 
@@ -231,70 +236,55 @@ static func _skel(model: String) -> Array:
 	return _models[model]
 
 
-## Глобальные позы костей (в осях скелета) в кадре t анимации a. Считаются здесь: у скелета вне дерева
-## get_bone_global_pose() не пересчитывается после первого вызова.
-static func _pose_globals(skel: Skeleton3D, a: Animation, t: float) -> Array:
-	skel.reset_bone_poses()
-	for i in a.get_track_count():
-		var path := String(a.track_get_path(i))
-		var bname := path.get_slice(":", 1)
-		var bone := skel.find_bone(bname)
-		if bone < 0 or bname == "Root":
-			continue
-		match a.track_get_type(i):
-			Animation.TYPE_POSITION_3D:
-				skel.set_bone_pose_position(bone, a.position_track_interpolate(i, t))
-			Animation.TYPE_ROTATION_3D:
-				skel.set_bone_pose_rotation(bone, a.rotation_track_interpolate(i, t))
-			Animation.TYPE_SCALE_3D:
-				skel.set_bone_pose_scale(bone, a.scale_track_interpolate(i, t))
-	var n := skel.get_bone_count()
-	var g: Array = []
-	g.resize(n)
-	for b in n:
-		var parent := skel.get_bone_parent(b)
-		g[b] = (g[parent] as Transform3D) * skel.get_bone_pose(b) if parent >= 0 else skel.get_bone_pose(b)
+# Позы строятся от скелета конкретной модели. Углы отведения плеча, предплечья,
+# бедра и голени заданы отдельно для левой и правой сторон.
+const LIMBS := [
+	[12, 38, 6, 8, 48, 62, 16, 11], [7, 9, 3, 5, 28, 54, 14, 9],
+	[55, 82, 12, 8, 12, 32, 4, 6], [34, 86, 7, 4, 18, 30, 13, 16],
+	[20, 32, 8, 12, 69, 98, 14, 7], [43, 61, 28, 12, 9, 17, 4, 7],
+	[15, 30, 7, 6, 37, 46, 9, 4], [61, 72, 9, 5, 23, 42, 18, 12],
+	[8, 14, 4, 7, 41, 64, 18, 12], [25, 52, 18, 14, 13, 27, 5, 7],
+	[31, 65, 16, 8, 55, 92, 12, 18], [22, 25, 5, 7, 7, 12, 8, 12],
+	[8, 11, 4, 3, 12, 17, 5, 3], [24, 49, 4, 7, 12, 27, 14, 10],
+	[8, 40, 10, 5, 36, 76, 8, 9], [6, 9, 3, 4, 7, 10, 4, 2],
+]
+
+static func _resting_pose(sk: Skeleton3D, variant: int, pose: String) -> Array:
+	var angles: Array = LIMBS[variant]
+	var prone := pose in ["collapse", "fallen", "doorway", "hit_collapse"]
+	var base := Basis(Vector3.RIGHT, PI * (0.5 if prone else -0.5))
+	var rotations := {}
+	for side in ["Left", "Right"]:
+		var sign_x := 1.0 if side == "Left" else -1.0
+		var j := 0 if side == "Left" else 4
+		for chain in [["UpperArm","LowerArm","Hand"], ["UpperLeg","LowerLeg","Foot"]]:
+			for i in 2:
+				var b := sk.find_bone(side + chain[i])
+				var end := sk.find_bone(side + chain[i+1])
+				var from := sk.get_bone_global_rest(end).origin - sk.get_bone_global_rest(b).origin
+				var angle := deg_to_rad(angles[j]) * sign_x
+				var to := Vector3(sin(angle), -cos(angle), 0)
+				var roll := 0.0
+				if chain[2] == "Foot":
+					roll = sign_x * (1.38 if prone else 0.78)
+				rotations[b] = base * Basis(to, -roll) * Basis(Quaternion(from.normalized(), to))
+				j += 1
+	var twist := (1.38 if prone else 0.35 + 0.16 * (variant % 5)) * (1 if variant % 2 else -1)
+	rotations[sk.find_bone("Head")] = base * Basis(Vector3.UP, twist)
+	var g := []
+	var r := []
+	for i in sk.get_bone_count():
+		var parent := sk.get_bone_parent(i)
+		var rest := sk.get_bone_global_rest(i)
+		var pos := Vector3.ZERO
+		if parent >= 0:
+			pos = g[parent].origin + r[parent] * (rest.origin - sk.get_bone_global_rest(parent).origin)
+		r.append(rotations.get(i, base if parent < 0 else r[parent]))
+		g.append(Transform3D(r[i] * rest.basis, pos))
 	return g
 
 
-## Кадр, где тело уже легло: с этого кадра и до конца таз и голова (с root motion) почти не двигаются.
-static func _settle_time(skel: Skeleton3D, a: Animation) -> float:
-	var key := a.resource_name if a.resource_name != "" else str(a.get_instance_id())
-	if _settle_cache.has(key):
-		return _settle_cache[key]
-	var root_track := -1
-	for i in a.get_track_count():
-		if String(a.track_get_path(i)).get_slice(":", 1) == "Root" and a.track_get_type(i) == Animation.TYPE_POSITION_3D:
-			root_track = i
-	var hips := skel.find_bone("Hips")
-	var head_b := skel.find_bone("Head")
-	var pts: Array = []
-	var t := 0.0
-	while t <= a.length + 0.001:
-		var g := _pose_globals(skel, a, t)
-		var p: Vector3 = (g[hips] as Transform3D).origin
-		var ph: Vector3 = (g[head_b] as Transform3D).origin
-		if root_track >= 0:
-			p += a.position_track_interpolate(root_track, t)
-			ph += a.position_track_interpolate(root_track, t)
-		pts.append([t, p, ph])
-		t += 1.0 / 15.0
-	var res := a.length
-	for i in pts.size():
-		var ok := true
-		for k in range(i + 1, pts.size()):
-			if ((pts[k][1] as Vector3) - (pts[i][1] as Vector3)).length() > 0.06 \
-					or ((pts[k][2] as Vector3) - (pts[i][2] as Vector3)).length() > 0.09:
-				ok = false
-				break
-		if ok:
-			res = pts[i][0]
-			break
-	_settle_cache[key] = res
-	return res
-
-
-static func _bake_mesh(m: Array, g: Array, turn: Transform3D) -> ArrayMesh:
+static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> ArrayMesh:
 	var skel: Skeleton3D = m[1]
 	var mi: MeshInstance3D = m[2]
 	var skin := mi.skin
@@ -321,6 +311,45 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D) -> ArrayMesh:
 					pn += (bx.basis * n[i]) * w
 			v[i] = turn * pv
 			n[i] = (turn.basis * pn).normalized()
+		# Подводим опорные поверхности к полу, распределяя поправку через веса
+		# скиннинга. Не обрезаем низ плоскостью и не тянем отдельные вершины.
+		var groups: PackedStringArray = m[3]
+		var by_bind := {}
+		for b in bind:
+			var bn := String(skin.get_bind_name(b))
+			if skin.get_bind_bone(b) >= 0:
+				bn = skel.get_bone_name(skin.get_bind_bone(b))
+			by_bind[b] = "torso"
+			for part: String in GROUPS:
+				if bn in GROUPS[part]:
+					by_bind[b] = part
+			if bn.contains("Index"):
+				by_bind[b] = "l_hand" if bn.begins_with("Left") else "r_hand"
+		var shifts := {}
+		for step in 6:
+			var low := {}
+			for i in v.size():
+				low[groups[i]] = minf(low.get(groups[i], INF), v[i].y)
+			for i in v.size():
+				var dy := 0.0
+				for k in per:
+					var idx := i * per + k
+					dy -= bw[idx] * float(low.get(by_bind[bi[idx]], 0.0))
+				v[i].y += dy
+			for b in bind:
+				shifts[b] = shifts.get(b, 0.0) - low.get(by_bind[b], 0.0)
+		for b in bind:
+			var bone := skel.find_bone(skin.get_bind_name(b)) if skin.get_bind_bone(b) < 0 else skin.get_bind_bone(b)
+			g[bone].origin.y += shifts[b]
+		# Подол между ногами и складки в местах смешения весов смягчаются о камень.
+		for i in v.size():
+			v[i].y = maxf(0.0, v[i].y)
+		var stains := PackedVector2Array()
+		var chest: Vector3 = turn * g[skel.find_bone("Chest")].origin
+		chest.x += 0.085 if variant % 2 else -0.085
+		for pt in v:
+			stains.append(Vector2(pt.x - chest.x, pt.z - chest.z))
+		arr[Mesh.ARRAY_TEX_UV2] = stains
 		arr[Mesh.ARRAY_VERTEX] = v
 		arr[Mesh.ARRAY_NORMAL] = n
 		arr[Mesh.ARRAY_BONES] = null

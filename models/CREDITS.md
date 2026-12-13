@@ -74,6 +74,10 @@
 
 Анимации — `animations/` (список — `animations/README.md`): из Mixamo, а также из бесплатной Universal Animation Library от [Quaternius](https://quaternius.com) (CC0; исходник — `tools/models/src/quaternius/`).
 
+## Утварь в домах (полировка демо 14)
+
+Ступка с пестиком (`prop_mortar`), сосуд для пряностей (`prop_spice_jar`) и флакон для масла (`prop_unguent`) созданы для игры в Blender 4.3.2. Геометрию, орнаменты и текстуры 128×128 создаёт `tools/models/household.py`. Из корня проекта запусти `blender -b -P tools/models/household.py`.
+
 ## Лицензии
 
 - **Meshy, бесплатный тариф:** модели под CC BY 4.0 — можно использовать и менять где угодно, в том числе в коммерческих играх, но в титрах нужно указать Meshy.

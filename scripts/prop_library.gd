@@ -563,7 +563,10 @@ static func _niche(lit: bool) -> Mesh:
 	var b := PB.new()
 	# «Углубление» (у горящей — освещённая огнём глина) и копоть над ним
 	b.box(Vector3(0, 1.52, -0.012), Vector3(0.36, 0.38, 0.02), Tile.CLAY_DARK if lit else Tile.SOOT)
-	b.box(Vector3(0, 1.88, -0.008), Vector3(0.24, 0.2, 0.012), Tile.SOOT)
+	b.xf = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	_blob_v(b, Vector2(0, 1.85), 0.13, 0.14, 0.009, Tile.SOOT, 13, 9)
+	_blob_v(b, Vector2(0.026, 1.98), 0.052, 0.134, 0.011, Tile.SOOT, 61, 8)
+	b.xf = Transform3D.IDENTITY
 	# Рамка из светлого тёсаного камня и выступающая полка
 	b.box(Vector3(0, 1.31, -0.08), Vector3(0.54, 0.07, 0.17), Tile.STONE)
 	b.box(Vector3(-0.23, 1.53, -0.035), Vector3(0.08, 0.42, 0.07), Tile.STONE)
@@ -951,6 +954,25 @@ static func _make_lamb_pen() -> Mesh:
 # ─── Землетрясение ───────────────────────────────────────────────────────────
 
 ## Трещина в стене: ломаная тёмная полоса снизу вверх, чуть перед стеной (смотрит в −Z).
+static func _make_smoke_streak() -> Mesh:
+	var b := PB.new()
+	b.xf = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	for i in 7:
+		var h := 0.55 + 0.45 * sin(float(i) * 2.3)
+		_blob_v(b, Vector2((i-3) * 0.106, h + 0.12), 0.14, h, 0.009 + i * 0.001, Tile.SOOT, 88+i, 12)
+	return b.commit()
+
+
+static func _make_plaster_chips() -> Mesh:
+	var b := PB.new()
+	var rng := _rng(714)
+	for i in 9:
+		var r := rng.randf_range(0.019, 0.068)
+		var c := Vector3((i - 4) * 0.085, 0, rng.randf_range(-0.09, 0.09))
+		_lump(b, c, r, r*0.68, r*0.56, Tile.STONE if i % 3 else Tile.DUST, 70+i, 5)
+	return b.commit()
+
+
 static func _make_crack() -> Mesh:
 	var b := PB.new()
 	var rng := _rng(13)
@@ -1470,8 +1492,13 @@ static func _make_blood_steps() -> Mesh:
 		var side := -1.0 if i % 2 else 1.0
 		var c := Vector3(side * 0.12, 0.013, 1.6 - i * 0.45)
 		var fade := 1.0 - 0.6 * float(i) / 7.0
-		d.floor_spot(c, 0.11, 0.18, side * 0.1, fade)
-		d.floor_spot(c + Vector3(0.0, 0.0, -0.14), 0.09, 0.08, side * 0.1, fade)
+		# Пятка, свод с наружной стороны, подушечка и пять пальцев.
+		d.floor_spot(c, 0.083, 0.097, side * 0.1, fade)
+		d.floor_spot(c + Vector3(side * 0.025, 0, -0.06), 0.051, 0.115, 0, fade * 0.72)
+		d.floor_spot(c + Vector3(0, 0, -0.13), 0.125, 0.094, side * 0.17, fade)
+		for j in 5:
+			var size := 0.036 - 0.003 * j
+			d.floor_spot(c + Vector3(side * (j - 2) * 0.023, 0, -0.201 + j * 0.008), size, size * 1.21, 0, fade)
 	return d.commit()
 
 

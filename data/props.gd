@@ -215,6 +215,11 @@ const PROPS := {
 	"figurine_shelf": {"collide": Vector3(1.0, 1.5, 0.24), "collide_at": Vector3(0.0, 0.0, -0.12), "on": ["wall"], "rot": "wall",
 		"stable": true, "upright_only": true},
 	# Следы землетрясения (Мф 27:51)
+	"mortar": {"model": "prop_mortar", "collide": Vector3.ZERO, "stable": true},
+	"spice_jar": {"model": "prop_spice_jar", "collide": Vector3.ZERO, "stable": true},
+	"unguent": {"model": "prop_unguent", "collide": Vector3.ZERO, "stable": true},
+	"plaster_chips": {"collide": Vector3.ZERO, "low": true},
+	"smoke_streak": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"crack": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"rubble_block": {"collide": Vector3.ZERO, "mm": true, "low": true},
 	"beam": {"collide": Vector3.ZERO, "low": true},
@@ -519,34 +524,30 @@ const SETS := {
 
 
 ## ─── Тела (scripts/corpse_placer.gd, запекание — tools/models/bake_corpses.gd) ────
-## Разрешённые позы (полировка демо 7): только явно «лежачие» кадры и сидя у стены, каждый посмотрен кадром
-## (docs/qa/polish7/poses.png). Кости не гнутся: тело в позе роняет физика (запекание), в игре поза только ставится.
-## anim — анимация, t — кадр, с (−1 — где тело уже легло: таз и голова до конца больше не двигаются);
-## anchor — как начинать падение при запекании: floor (у стены: «посреди» сдвигается к стене до 2 м),
-## wall_sit (спиной к стене, ноги вперёд), doorway (поперёк порога, голова на улице).
-## Вычеркнуты по кадрам: конец fall_back (полусидит, голова и плечи в воздухе), конец hit_fall (нога торчит вверх),
-## конец lying_pose (подол стоит торчком), scared_cower (висит на корточках), idle_defeated (стоя).
+## variant — индекс набора углов в CorpsePlacer.LIMBS, anchor — ориентир у порога.
 const POSES := {
-	# Полировка демо 11: "prone" (конец fall_flat — ничком, руки вытянуты вверх над головой: у женщин читалось как
-	# «лежит с поднятыми руками») убрана; ничком — "collapse" (руки под собой)
-	"supine": {"anim": "death01", "t": -1.0, "anchor": "floor", "desc": "навзничь"},
-	"side": {"anim": "dying", "t": 3.3, "anchor": "floor", "desc": "на боку"},
-	"curled": {"anim": "hit_collapse", "t": -1.0, "anchor": "floor", "desc": "свернувшись на боку"},
-	"sprawled": {"anim": "dying", "t": 2.2, "anchor": "floor", "desc": "раскинувшись на спине"},
-	"dying_end": {"anim": "dying", "t": 4.6, "anchor": "floor", "desc": "на боку, вытянувшись"},
-	"laid": {"anim": "lying_idle", "t": 0.0, "anchor": "floor", "desc": "уложен на спину"},
-	"collapse": {"anim": "walk_collapse", "t": -1.0, "anchor": "floor", "desc": "шёл и упал"},
-	"hit_collapse": {"anim": "hit_collapse", "t": -1.0, "anchor": "floor", "desc": "согнулся и завалился"},
-	"wall_sit": {"anim": "crawl_back", "t": 0.0, "anchor": "wall_sit", "desc": "сидя у стены"},
-	# В дверях — ничком, руки под собой (конец walk_collapse): с раскинутыми руками (fall_flat) не помещается в проём 1 м
-	"doorway": {"anim": "walk_collapse", "t": -1.0, "anchor": "doorway", "desc": "наполовину в дверном проёме"},
+	"quiet": {"variant": 1, "desc": "рука вдоль тела"},
+	"turned": {"variant": 2, "desc": "голова к плечу"},
+	"fallen": {"variant": 3, "desc": "ничком"},
+	"loose": {"variant": 4, "desc": "рука в сторону"},
+	"folded": {"variant": 5, "desc": "нога согнута"},
+	"still": {"variant": 6, "desc": "на спине"},
+	"supine": {"variant": 13, "desc": "навзничь"},
+	"side": {"variant": 14, "desc": "голова набок"},
+	"curled": {"variant": 15, "desc": "руки у бёдер"},
+	"sprawled": {"variant": 7, "desc": "раскинувшись на спине"},
+	"dying_end": {"variant": 8, "desc": "вытянувшись"},
+	"laid": {"variant": 9, "desc": "уложен на спину"},
+	"collapse": {"variant": 10, "desc": "ничком, руки в стороны"},
+	"hit_collapse": {"variant": 11, "desc": "ничком"},
+	"doorway": {"variant": 12, "anchor": "doorway", "desc": "в проёме"},
 }
 
 ## Как погиб → позы (по порядку; берётся первая).
 const DEATHS := {
 	"trampled": ["collapse"],
 	"beaten": ["supine", "side"],
-	"wall": ["wall_sit"],
+	"wall": ["quiet"],
 	"doorway": ["doorway"],
 	"curled": ["curled", "side"],
 	"fled": ["collapse", "side"],

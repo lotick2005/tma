@@ -126,9 +126,9 @@ func _run() -> void:
 	print("|---|---|---|---|---|---|---|---|---|")
 	print("\n".join(rows))
 	print("ТЕСТ ШУМА: дошли %d из %d" % [ok, saints.size()])
-	await _unreachable(saints, map)
+	var failures := await _unreachable(saints, map)
 	_narrow(map)
-	quit()
+	quit(int(ok != saints.size() or failures != 0))
 
 
 ## Точка для кувшина: на навмеше, 6–10 м по прямой от святого, не видно от его головы (стена между ними), слышно
@@ -170,7 +170,8 @@ func _pick_spot(sn, map: RID) -> Dictionary:
 
 ## Недостижимая точка шума: стук внутри закрытого дома (клетка «%» карты) в 4–7 м от святого, ближайшая точка
 ## навмеша — не дальше 3 м от шума. Святой должен дойти до неё (≤ 1 м) и стоять, глядя на шум, 4–6 с, потом искать.
-func _unreachable(saints: Array, map: RID) -> void:
+func _unreachable(saints: Array, map: RID) -> int:
+	var failures := 0
 	var q: QuarterBuilder = _lvl.get("_quarter")
 	print("── Недостижимый шум (внутри закрытого дома) ──")
 	print("| святой | шум | куда пошёл: м от шума | дошёл туда | смотрел на шум, с | состояния |")
@@ -223,9 +224,12 @@ func _unreachable(saints: Array, map: RID) -> void:
 			if search < 0.0 and st == "SEARCH":
 				search = t
 				break
+		if arrived < 0.0 or search < 0.0:
+			failures += 1
 		print("| %s | %s | %.1f | %s | %s | %s |" % [sn.name, _cell(best), Vector2(best_c.x - best.x, best_c.z - best.z).length(),
 			"%.1f с" % arrived if arrived >= 0.0 else "НЕТ", "%.1f" % (search - arrived) if arrived >= 0.0 and search > 0.0 else "—",
 			" → ".join(states)])
+	return failures
 
 
 ## Узкие места навмеша: по клеткам квартала, точки навмеша через 0,25 м; ширина прохода — лучи на высоте 0,5 и 1,2 м
