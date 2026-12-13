@@ -27,6 +27,10 @@ func _run() -> void:
 		_lvl = (load("res://scenes/levels/level_1_western_street.tscn") as PackedScene).instantiate()
 		_lvl.set("use_menu", false)  # сразу вступление, без главного меню
 		root.add_child(_lvl)
+		# Вступление не запускаем во время снимка геометрии, иначе камера
+		# катсцены продолжает обращаться к уже выгруженной дневной сцене.
+		if _lvl.has_node("Intro"):
+			_lvl.get_node("Intro").waiting = true
 		for i in 5:
 			await process_frame
 		var r := _audit(pass_name)

@@ -2187,7 +2187,7 @@ static func _make_brick_bloody() -> Mesh:
 static func _make_ash_pile() -> Mesh:
 	var b := PB.new()
 	_blob(b, Vector3(0, 0.011, 0), 0.62, 0.5, Tile.DUST, 155, 11)
-	_blob(b, Vector3(0.05, 0.013, -0.05), 0.4, 0.3, Tile.SOOT, 156, 9)
+	_blob(b, Vector3(0.05, 0.026, -0.05), 0.4, 0.3, Tile.SOOT, 156, 9)
 	_lump(b, Vector3(0, 0, 0), 0.36, 0.3, 0.15, Tile.DUST, 157, 9)
 	_lump(b, Vector3(0.08, 0.05, 0.04), 0.18, 0.15, 0.12, Tile.SOOT, 158, 6)
 	# Ремень торчит из пепла, на конце — бронзовая пряжка-рамка
@@ -2327,7 +2327,7 @@ static func _make_brazier_overturned() -> Mesh:
 ## Рассыпанные угли и зола веером (у опрокинутой жаровни): плоское пятно золы и мелкие угли, остывшие.
 static func _make_coals_scattered() -> Mesh:
 	var b := PB.new()
-	_blob(b, Vector3(0.0, 0.006, 0.0), 0.45, 0.32, Tile.BASALT, 105, 9)
+	_blob(b, Vector3(0.0, 0.014, 0.0), 0.45, 0.32, Tile.BASALT, 105, 9)
 	var rng := _rng(106)
 	for i in 12:
 		b.box(Vector3(rng.randf_range(-0.3, 0.35), 0.015, rng.randf_range(-0.28, 0.28)), Vector3(0.045, 0.03, 0.04),

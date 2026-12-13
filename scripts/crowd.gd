@@ -345,11 +345,40 @@ func _update(delta: float) -> void:
 		if p.has("shape"):
 			(p.shape as CollisionShape3D).position = (p.pos as Vector3) + Vector3.UP * 0.85
 	_separate(delta)
+	for person in _people:
+		if person.has("flee"):
+			_avoid(person)
 	_update_lod(delta)
 
 
 ## Бегущие расталкиваются: два человека ближе SEP_RADIUS расходятся (коллизии у бегущих нет, но кучей не сливаются).
 ## Не трогает тех, кто упадёт в точку (end "fall"), стоит, ждёт или помечен no_sep.
+var obstacles: Array[Rect2] = []
+
+## Давка и шаг после спотыкания могут сместить человека с рассчитанного пути.
+func outside(v: Vector2) -> Vector2:
+	for r in obstacles:
+		if r.has_point(v):
+			var a := r.position - Vector2.ONE * 0.02
+			var b := r.end + Vector2.ONE * 0.02
+			var best := INF
+			var nearest := v
+			for c: Vector2 in [Vector2(a.x, v.y), Vector2(b.x, v.y), Vector2(v.x, a.y), Vector2(v.x, b.y)]:
+				if c.distance_squared_to(v) < best:
+					best = c.distance_squared_to(v)
+					nearest = c
+			v = nearest
+	return v
+
+
+func _avoid(p: Dictionary) -> void:
+	var pos: Vector3 = p.pos
+	var safe := outside(Vector2(pos.x, pos.z))
+	if safe.x != pos.x or safe.y != pos.z:
+		p.pos = Vector3(safe.x, pos.y, safe.y)
+		(p.model as CharacterModel).position = p.pos
+
+
 func _separate(delta: float) -> void:
 	var movers: Array[Dictionary] = []
 	for p in _people:
@@ -370,7 +399,7 @@ func _separate(delta: float) -> void:
 				continue
 			if dist < 0.01:
 				d = Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0))
-				dist = 0.01
+				dist = maxf(d.length(), 0.01)
 			var push := d / dist * SEP_SPEED * delta * (1.0 - dist / SEP_RADIUS)
 			pa.pos += push
 			pb.pos -= push

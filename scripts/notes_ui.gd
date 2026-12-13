@@ -117,6 +117,7 @@ func open_note(id: String) -> void:
 	if Notes.info(id).is_empty() or is_open():
 		return
 	# Надписи в мире (водоём, гиря, доска) — не в журнал (полировка демо 11)
+	GameState.hints_shown.read = true
 	var first := false
 	if Notes.is_sign(id):
 		# Надпись: оригинал — при первом прочтении (полировка демо 12), в журнал не попадает
@@ -135,6 +136,7 @@ func open_note(id: String) -> void:
 func _input(event: InputEvent) -> void:
 	if mode == Mode.NONE:
 		if event.is_action_pressed("journal") and _can_open_journal():
+			GameState.hints_shown.journal = true
 			get_viewport().set_input_as_handled()
 			_sel = maxi(GameState.read_notes.size() - 1, 0)
 			_fill_list()

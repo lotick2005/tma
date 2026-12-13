@@ -11,6 +11,7 @@ signal outside(button: int, pos: Vector2)
 const COLOR := Color(0.62, 0.58, 0.52)
 const COLOR_ON := Color(1.0, 0.72, 0.38)
 
+var left := -1.0
 var selected := 0
 var items: Array[Label] = []
 ## Клавиатура (W / S / Enter) — у этого списка (на странице настроек ею ведает сама страница).
@@ -37,9 +38,9 @@ func setup(texts: Array, y0: float, step: float, font := UIFonts.HEAD) -> void:
 		l.add_theme_font_size_override("font_size", font)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 		l.add_theme_constant_override("outline_size", 2)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = Vector2(0.0, y0 + step * i)
-		l.size = Vector2(320.0, float(font) + 4.0)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if left < 0 else HORIZONTAL_ALIGNMENT_LEFT
+		l.position = Vector2(maxf(left, 0), y0 + step * i)
+		l.size = Vector2(320.0 - maxf(left, 0), float(font) + 4.0)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(l)
 		items.append(l)
@@ -68,7 +69,7 @@ func _place_flame() -> void:
 	var font: Font = l.get_theme_font("font")
 	var fs := l.get_theme_font_size("font_size")
 	var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	_flame.position = Vector2(160.0 - w * 0.5 - 12.0, l.position.y + fs * 0.5 - 7.0)
+	_flame.position = Vector2((160.0 - w * 0.5 if left < 0 else left) - 12.0, l.position.y + fs * 0.5 - 7.0)
 
 
 ## Пункт под точкой экрана (−1 — мимо).
@@ -80,14 +81,14 @@ func item_at(p: Vector2) -> int:
 		var font: Font = l.get_theme_font("font")
 		var fs := l.get_theme_font_size("font_size")
 		var w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
-		var r := Rect2(160.0 - w * 0.5, l.position.y - 2.0, w, fs + 6.0)
+		var r := Rect2(160.0 - w * 0.5 if left < 0 else left - 12.0, l.position.y - 2.0, w, fs + 6.0)
 		if r.has_point(p):
 			return k
 	return -1
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or items.is_empty():
+	if not GameState.clicked_once or not is_visible_in_tree() or items.is_empty():
 		return
 	if event is InputEventMouseMotion:
 		var k := item_at((event as InputEventMouseMotion).position)

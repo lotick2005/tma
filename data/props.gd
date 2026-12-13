@@ -250,7 +250,7 @@ const PROPS := {
 	"stone_bloody": {"collide": Vector3.ZERO, "low": true},
 	"brick_bloody": {"collide": Vector3.ZERO, "low": true},
 	# Сожжены ангелом: кучка пепла с вещью внутри (пряжка римского пояса), выжженный силуэт на стене
-	"ash_pile": {"collide": Vector3.ZERO, "low": true},
+	"ash_pile": {"collide": Vector3.ZERO, "low": true, "flat": true},
 	"scorch_silhouette": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	# Рука свисает с края крыши (одноэтажный дом, парапет на 4,5 м); растоптанная корзина
 	"hand_hanging": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
@@ -300,8 +300,8 @@ const PROPS := {
 	# свет и треск огня (fire: свет [высота, яркость, радиус м], звук) и тень-пятно (blob). Опрокинутая — та же модель
 	# на боку, без огня, с рассыпанными углями.
 	"brazier_overturned": {"collide": Vector3.ZERO, "model": "prop_brazier", "blob": 0.6, "settle": true,
-		"also": [["coals_scattered", Vector3(0.0, 0.0, 0.55), 0.0]]},
-	"coals_scattered": {"collide": Vector3.ZERO, "low": true},
+		"also": [["coals_scattered", Vector3(0.0, 0.012, 0.55), 0.0]]},
+	"coals_scattered": {"collide": Vector3.ZERO, "low": true, "flat": true},
 	"brazier_smoldering": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
 		"fire": {"at": Vector3(0.0, 0.79, 0.0), "size": 0.75, "dim": 0.6, "light": [1.0, 0.5, 4.0], "sound": "fire_crackle"}},
 	"brazier": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,

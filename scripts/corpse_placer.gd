@@ -61,6 +61,15 @@ func _init(prop_placer: PropPlacer) -> void:
 		_bake_ok = not _bake.is_empty()
 
 
+## Отдельная сцена меню. Та же уложенная поза с минимумом y = 0, без записи в запекание уровня.
+static func place_resting(p: PropPlacer, at: Vector3, pose: String) -> void:
+	var pm := pose_mesh("townsman", pose)
+	var y := p.world.floor_at(at)
+	var xf := Transform3D(Basis(Vector3.UP, PI * 0.5 - float(pm.head_yaw)), Vector3(at.x, y, at.z))
+	p.emit_mesh("corpse_townsman", pm.mesh, CharacterModel.material("townsman"), xf, false)
+	p.builder.blobs.add(xf, pm.mesh.get_aabb(), 0.8)
+
+
 ## Поставить тело id (стабильный ключ: "c:N" — CORPSES, "f:N" — затоптанные, "h:N" — груда). spec:
 ##   model — townsman / townswoman / hero; death — как погиб (DEATHS) или pose — поза (POSES);
 ##   at — примерная точка таза (мир; для запекания); head — куда голова (рад); side — к стене / на улицу;

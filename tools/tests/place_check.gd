@@ -53,7 +53,7 @@ func _run() -> void:
 	# Огоньки не внутри соседних моделей (полировка демо 11, п. 8): ядра огней (тёплые) обоих Glows уровня
 	var glow_bad := 0
 	var glow_n := 0
-	for gname in ["_glows", "_after_glows"]:
+	for gname in ["_glows", "_after_glows", "_beacon_glows"]:
 		var g = lvl.get(gname)
 		if g == null or (day and gname == "_after_glows"):
 			continue

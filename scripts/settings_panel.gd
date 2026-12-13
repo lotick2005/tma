@@ -18,7 +18,8 @@ var _sliders: Array[HSlider] = []
 var _titles: Array[Label] = []
 var _back: MenuList
 ## Выбранная строка: 0..2 — ползунки, 3 — «Назад».
-var _row := 3
+var _row := 4
+var _controls: Label
 
 
 func _init() -> void:
@@ -70,8 +71,29 @@ func _ready() -> void:
 	add_child(_back)
 	_back.keyboard = false
 	_back.eat_outside = false
-	_back.setup(["Назад"], TOP + STEP * ROWS.size() + 6.0, 20.0)
-	_back.activated.connect(func(_i: int) -> void: back.emit())
+	_back.setup(["Управление", "Назад"], 166.0, 26.0)
+	_back.activated.connect(_action)
+	_controls = Label.new()
+	_controls.text = """УПРАВЛЕНИЕ
+
+W A S D     идти      мышь   смотреть
+Shift       бежать    C      присесть
+Q / E       выглянуть (держать)
+ПКМ         взять, открыть, читать,
+            дальше, закрыть
+ЛКМ         бросить
+F           светильник
+Пробел      закрыть глаза (держать)
+E           пропуск сцены (держать)
+Tab         журнал    Esc    пауза
+
+        Назад — клик или Enter"""
+	_controls.position = Vector2(10, 22)
+	_controls.add_theme_constant_override("line_spacing", 5)
+	_controls.add_theme_constant_override("outline_size", 2)
+	_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_controls.hide()
+	add_child(_controls)
 	_back.outside.connect(_on_outside)
 	visibility_changed.connect(_refresh)
 	_refresh()
@@ -84,7 +106,16 @@ func _refresh() -> void:
 	_sliders[0].set_value_no_signal(Settings.mouse)
 	_sliders[1].set_value_no_signal(Settings.volume)
 	_sliders[2].set_value_no_signal(Settings.gamma)
-	_set_row(3)
+	_action(-1)
+
+
+func _action(i: int) -> void:
+	if i == 1:
+		back.emit()
+		return
+	for node in get_children():
+		node.visible = (node == _controls) == (i == 0)
+	_set_row(4 if i < 0 else 3)
 
 
 func _on_value(v: float, i: int) -> void:
@@ -100,14 +131,15 @@ func _on_value(v: float, i: int) -> void:
 
 
 func _set_row(r: int) -> void:
-	_row = posmod(r, ROWS.size() + 1)
+	_row = posmod(r, ROWS.size() + 2)
 	for i in _titles.size():
 		_titles[i].add_theme_color_override("font_color", MenuList.COLOR_ON if i == _row else MenuList.COLOR)
-	_back.items[0].add_theme_color_override("font_color", MenuList.COLOR_ON if _row == ROWS.size() else MenuList.COLOR)
-	_back.set_flame_visible(_row == ROWS.size())
+	_back.select(maxi(0, _row - ROWS.size()))
+	_back.set_flame_visible(_row >= ROWS.size())
+	if _row < ROWS.size():
+		_back.items[0].add_theme_color_override("font_color", MenuList.COLOR)
 
 
-## Клик мимо «Назад»: ПКМ не по ползунку — назад (ЛКМ мимо — ничего; по ползунку его обрабатывает сам ползунок).
 func _on_outside(button: int, p: Vector2) -> void:
 	if button != MOUSE_BUTTON_RIGHT:
 		return
@@ -122,8 +154,15 @@ func _on_outside(button: int, p: Vector2) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if event is InputEventMouseMotion and _back.item_at((event as InputEventMouseMotion).position) == 0 and _row != ROWS.size():
-		_set_row(ROWS.size())
+	if _controls.visible:
+		if event.is_pressed() and (event is InputEventMouseButton or (event is InputEventKey and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER])):
+			get_viewport().set_input_as_handled()
+			_action(-2)
+		return
+	if event is InputEventMouseMotion:
+		var hit := _back.item_at(event.position)
+		if hit >= 0:
+			_set_row(ROWS.size() + hit)
 	if event is InputEventKey and (event as InputEventKey).pressed:
 		var key := (event as InputEventKey).physical_keycode
 		match key:
@@ -136,8 +175,8 @@ func _input(event: InputEvent) -> void:
 					var sl := _sliders[_row]
 					sl.value += sl.step * 2.0 * (1.0 if key == KEY_D or key == KEY_RIGHT else -1.0)
 			KEY_ENTER, KEY_KP_ENTER:
-				if _row == ROWS.size():
-					back.emit()
+				if _row >= ROWS.size():
+					_action(_row - ROWS.size())
 			_:
 				return
 		get_viewport().set_input_as_handled()

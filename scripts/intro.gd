@@ -278,6 +278,9 @@ func panic() -> void:
 	var side := Vector3(-_fall_dir.z, 0.0, _fall_dir.x)
 	# Кто пробежит мимо лежащего героя: ближайшие из тех, кто не падает; первый из них — сбивает
 	var order := []
+	_build_paths()
+	for person in _crowd._people:
+		_crowd._avoid(person)
 	var pos := _crowd.positions()
 	for i in _crowd.count():
 		if not fallen.has(i):
@@ -422,8 +425,7 @@ func panic() -> void:
 				end = "hide"
 			# Кто и как бежит: пробежка, бег, быстрый бег — своя анимация и скорость
 			opts.run_style = i % 3
-		if end != "fall":
-			route = _detour(pos[i], route)
+		route = _detour(pos[i], route)
 		_crowd.flee(i, route, speed, delay, end, opts)
 		# Солдат бросает щит, как только срывается с места (после тьмы щит лежит там — INTRO.crowd, последнее поле)
 		if int(_d.crowd[i][4]) == 7 and String(_d.crowd[i][5]) == "shield":
@@ -433,53 +435,60 @@ func panic() -> void:
 		_barrier = null
 
 
-## Препятствия посреди площади, которые бегущие обегают (полировка демо 11: водоём, колодец и желоб — коллизия
-## коробками из реестра): [центр, радиус] в мире. У толпы нет навигации — путь прямой от точки к точке.
-func _obstacles() -> Array:
-	var out := []
+## Прямые участки соединяем через видимые углы габаритов. Один граф на всю толпу.
+var _paths := AStar2D.new()
+
+func _build_paths() -> void:
 	var placer: PropPlacer = _level.get("_placer")
 	for e: Array in placer.placed:
-		var inf := PropLibrary.info(String(e[0]))
-		if not inf.has("parts") or String(e[0]) != "public_basin":
+		if e[0] not in ["public_basin", "lamb_pen", "crate"] and e[5] != "вступление":
 			continue
-		var xf: Transform3D = e[1]
-		var c: Vector3 = inf.collide
-		out.append([xf.origin, maxf(c.x, c.z) * 0.5 + 0.55])
-		for part: Array in inf.parts:
-			var ps: Vector3 = part[0]
-			if ps.y > 0.3:
-				out.append([xf * (part[1] as Vector3), maxf(ps.x, ps.z) * 0.5 + 0.45])
-	return out
+		var box: AABB = (e[1] as Transform3D) * (e[2] as AABB)
+		if box.size.y < 0.3 or maxf(box.size.x, box.size.z) < 0.55:
+			continue
+		if absf(box.position.y - _player.global_position.y) > 2.0:
+			continue
+		var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.38)
+		_crowd.obstacles.append(rect)
+	for rect in _crowd.obstacles:
+		var r := rect.grow(0.08)
+		for p in [r.position, r.end, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y)]:
+			if _clear_path(p, p):
+				_link(p)
 
 
-## Путь в обход препятствий: если отрезок проходит ближе радиуса к центру препятствия — точка сбоку (с той стороны,
-## куда ближе).
+func _clear_path(a: Vector2, b: Vector2) -> bool:
+	for r in _crowd.obstacles:
+		var bounds := AABB(Vector3(r.position.x, -1, r.position.y), Vector3(r.size.x, 2, r.size.y))
+		if r.has_point(a) or r.has_point(b) or bounds.intersects_segment(Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y)) != null:
+			return false
+	return true
+
+
+func _link(p: Vector2) -> int:
+	var id := _paths.get_available_point_id()
+	_paths.add_point(id, p)
+	for other in _paths.get_point_ids():
+		if id != other and _clear_path(p, _paths.get_point_position(other)):
+			_paths.connect_points(id, other)
+	return id
+
+
 func _detour(start: Vector3, route: PackedVector3Array) -> PackedVector3Array:
-	var obs := _obstacles()
-	if obs.is_empty():
-		return route
 	var out := PackedVector3Array()
-	var a := start
-	for b: Vector3 in route:
-		for o: Array in obs:
-			var c: Vector3 = o[0]
-			var r: float = o[1]
-			var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
-			var l2 := ab.length_squared()
-			if l2 < 0.01:
-				continue
-			var t := clampf(Vector3(c.x - a.x, 0.0, c.z - a.z).dot(ab) / l2, 0.0, 1.0)
-			var q := a + ab * t
-			var away := Vector3(q.x - c.x, 0.0, q.z - c.z)
-			if away.length() >= r or t <= 0.0 or t >= 1.0:
-				continue
-			if away.length() < 0.05:
-				away = Vector3(-ab.z, 0.0, ab.x)
-			var side := c + away.normalized() * (r + 0.3)
-			side.y = a.y
-			out.append(side)
-			a = side
-		out.append(b)
+	var a := Vector2(start.x, start.z)
+	for point in route:
+		var b := Vector2(point.x, point.z)
+		if not _clear_path(a, b):
+			b = _crowd.outside(b)
+			var src := _link(a)
+			var dst := _link(b)
+			var path := _paths.get_point_path(src, dst)
+			_paths.remove_point(src)
+			_paths.remove_point(dst)
+			for i in range(1, path.size() - 1):
+				out.append(Vector3(path[i].x, point.y, path[i].y))
+		out.append(Vector3(b.x, point.y, b.y))
 		a = b
 	return out
 

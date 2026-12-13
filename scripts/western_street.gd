@@ -45,6 +45,7 @@ var _menu: MainMenu
 var _b: LevelBuilder
 var _quarter: QuarterBuilder
 var _glows := Glows.new()
+var _beacon_glows := Glows.new()
 var _m := {}
 ## Y верха стены Храмовой горы (платформы) в игре.
 var _wall_top := 0.0
@@ -84,6 +85,7 @@ var _stealth := false
 ## Записки (этап 5б): в мире и экран чтения / журнал.
 var _notes: Notes
 var _glints: PickGlints
+var _lure_active := false
 var _lure_jug: PhysProp
 var _lure_mark: MeshInstance3D
 var _lure_t := 0.0
@@ -146,11 +148,17 @@ func _ready() -> void:
 	# Запечённый свет (Свет 1): тёплые пятна у огоньков в нишах и жаровен
 	# Огоньки «после тьмы» (светильники на площади и у её переулков) греют те же плиты: их строитель свет не
 	# запекает (полировка демо 8 — раньше у этих светильников не было тёплого пятна)
-	_b.warm_spots = _glows.light_spots() + _after_glows.light_spots()
+	_b.warm_spots = _beacon_glows.light_spots() + _glows.light_spots() + _after_glows.light_spots()
 	_b.warm_spots.append_array(_rock_warm_spots(_b.warm_spots))
 	_b.commit()
 	print("Запечённый свет: %d мс" % _b.bake_ms)
 	_glows.commit(_geometry)
+	var beacon := Node3D.new()
+	_geometry.add_child(beacon)
+	_beacon_glows.commit(beacon)
+	for node in beacon.get_children():
+		if node is VisualInstance3D:
+			node.layers = 1 << (DemoEnd.FORTRESS_LAYER - 1)
 	_build_navigation()
 	_place_player()
 	_notes_ui = NotesUI.new()
@@ -197,10 +205,7 @@ func _open_menu() -> void:
 	var cts := get_node_or_null("ClickToStart")
 	if cts:
 		cts.blocked = true
-		if cts.is_started():
-			_menu.show_ui()
-		else:
-			cts.started.connect(_menu.show_ui)
+	_menu.show_ui()
 
 
 ## «Начать» (экран уже чёрный): день, люди на площади, герой — и вступление, без второй сборки уровня.
@@ -210,8 +215,8 @@ func _on_menu_start() -> void:
 	_player.visible = true
 	_player.process_mode = Node.PROCESS_MODE_INHERIT
 	_player.eye_camera().make_current()
-	_notes_ui.process_mode = Node.PROCESS_MODE_INHERIT
-	_hints.process_mode = Node.PROCESS_MODE_INHERIT
+	_notes_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	_hints.process_mode = Node.PROCESS_MODE_ALWAYS
 	_hints.visible = true
 	set_day(true, 0.0)
 	var cts := get_node_or_null("ClickToStart")
@@ -265,7 +270,9 @@ func _build_props() -> void:
 	for e in _quarter.door_decor:
 		_placer.emit(e[0], e[1], false)
 	if _beacon_at != Vector3.INF:
+		_placer.glows = _beacon_glows
 		_placer.place("brazier", _beacon_at, 0.0, {"scale": 1.6, "no_shift": true, "solo": true, "tag": "маяк"})
+		_placer.glows = _glows
 	for e in _quarter.barricades:
 		_placer.place_set("barricade", e[0], e[1], {"indoor": true})
 	for e in D.PLAZA_PROPS:
@@ -833,7 +840,7 @@ func _check_first_saint() -> void:
 	if Vector2(to.x, to.z).length() > float(fs.trigger_radius):
 		return
 	var look := -_player.eye_camera().global_basis.z
-	if rad_to_deg(Vector2(look.x, look.z).angle_to(Vector2(to.x, to.z))) > float(fs.trigger_angle):
+	if look.angle_to(to) > deg_to_rad(float(fs.trigger_angle)) or not _player.eye_camera().is_position_in_frustum(eye + to):
 		return
 	var q := PhysicsRayQueryParameters3D.create(eye, mouth + Vector3.UP * 1.0, 1, [_player.get_rid()])
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
@@ -843,11 +850,7 @@ func _check_first_saint() -> void:
 
 
 ## Обучение броску после первого святого (один раз за игру, FIRST_SAINT.lure_jug / lure_mark): малый кувшин рядом с
-## героем светится сильнее обычного; взял его — на дороге севернее переулка слабая метка «сюда». Кинул (или прошло
-## LURE_MAX с) — метка гаснет, кувшин — обычный блик, больше не повторяется (GameState.story_flags.lure_done).
-const LURE_MAX := 40.0
-
-
+## героем светится сильнее обычного; взял его — на дороге у устья переулка слабая метка «сюда». Кинул — метка гаснет.
 func _start_lure() -> void:
 	if GameState.story_flags.get("lure_done", false) or _phys == null or _glints == null:
 		return
@@ -861,29 +864,36 @@ func _start_lure() -> void:
 		push_warning("Первый святой: нет малого кувшина у FIRST_SAINT.lure_jug")
 		GameState.story_flags.lure_done = true
 		return
+	_lure_active = true
 	_lure_jug = best
 	_lure_t = 0.0
 	_glints.add(best, true)
+	var hands := _player.hands()
+	if not hands.picked_up.is_connected(_on_lure_pick):
+		hands.picked_up.connect(_on_lure_pick)
+
+
+func _on_lure_pick(prop: PhysProp) -> void:
+	if _lure_active and prop == _lure_jug and _lure_mark == null:
+		_show_lure_mark()
 
 
 func _update_lure(delta: float) -> void:
-	if _lure_jug == null and _lure_mark == null:
+	if not _lure_active:
 		return
 	var hands := _player.hands()
 	var holding := hands != null and hands.held_kind == "jug_small"
 	if _lure_mark == null:
 		if not is_instance_valid(_lure_jug):
-			_lure_jug = null
-			if holding:
-				_show_lure_mark()
-			else:
-				GameState.story_flags.lure_done = true
+			_lure_active = false
+			GameState.story_flags.lure_done = true
 		return
 	_lure_t += delta
 	var m := _lure_mark.material_override as StandardMaterial3D
 	var a := 0.22 + 0.12 * sin(_lure_t * 3.2)
 	m.albedo_color.a = a
-	if not holding or _lure_t > LURE_MAX:
+	if not holding:
+		_lure_active = false
 		_lure_mark.queue_free()
 		_lure_mark = null
 		_lure_jug = null
@@ -893,8 +903,8 @@ func _update_lure(delta: float) -> void:
 ## Метка «сюда»: бледное тёплое кольцо со стрелкой-точкой на мостовой (своя текстура 32×32, без освещения, сквозь
 ## туман видна). Это подсказка, а не предмет — не через реестр.
 func _show_lure_mark() -> void:
-	var mc: Vector2i = D.FIRST_SAINT.lure_mark
-	var at := cell_point(mc.x, mc.y)
+	var cell: Vector2i = D.FIRST_SAINT.lure_mark
+	var at := cell_point(cell.x, cell.y)
 	at.y = _placer.rest_height(at, 1.2) + 0.03
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y in 32:
@@ -909,6 +919,7 @@ func _show_lure_mark() -> void:
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.albedo_texture = ImageTexture.create_from_image(img)
 	mat.albedo_color = Color(1.0, 0.85, 0.6, 0.3)
+	mat.disable_fog = true
 	mat.no_depth_test = false
 	mat.render_priority = 1
 	var q := PlaneMesh.new()
@@ -991,7 +1002,7 @@ func first_saint_leave() -> void:
 ## «Q / E — выглянуть» — у первого угла рядом со святым (PEEK_HINT), один раз за игру.
 func _check_peek_hint() -> void:
 	# Не перед самой катсценой первого святого: она бы спрятала строку
-	if GameState.hints_shown.has("peek") or not _first_scene or Engine.get_process_frames() % 10 != 0:
+	if GameState.hints_shown.has("peek") or not _first_scene:
 		return
 	var ph: Dictionary = D.PEEK_HINT
 	if _player.global_position.distance_to(cell_point(ph.cell.x, ph.cell.y)) > ph.radius:
@@ -1142,6 +1153,10 @@ func _apply_lighting(audio_fade := 3.0, audio_delay := 0.0, emitter_delay := 0.0
 	preset.apply($WorldEnvironment.environment, $Sun, _player.get_node("Head/Camera3D"), _sky,
 		1 << (LevelBuilder.INTERIOR_LAYER - 1))
 	_set_detail_range(DETAIL_RANGE_DAY if _is_day else DETAIL_RANGE_DARK)
+	if is_instance_valid(_menu) and not _menu.is_starting():
+		PsxMaterial.set_global("psx_fog_color", D.MENU.fog)
+		PsxMaterial.set_global("psx_fog_start", 2.5)
+		PsxMaterial.set_global("psx_fog_end", D.MENU.fog_end)
 	_apply_audio(audio_fade, audio_delay, emitter_delay)
 
 
@@ -1538,7 +1553,9 @@ func _build_antonia() -> void:
 	var lw: float = a.low_wall
 	_b.box_between(Vector3(x0, rock_top, z_s - 0.4), Vector3(x1, rock_top + lw, z_s), _m.ashlar, 4.0, false, PsxMesh.FACE_BOTTOM)
 	_b.box_between(Vector3(x0, rock_top, z_n), Vector3(x0 + 0.4, rock_top + lw, z_s - 0.4), _m.ashlar, 4.0, false, PsxMesh.FACE_BOTTOM)
-	# Здание
+	# Верх крепости отдельным слоем для финального ракурса из-за скалы.
+	var previous_layer := _b.layer
+	_b.layer = DemoEnd.FORTRESS_LAYER
 	var ins: float = a.inset
 	_b.box_between(Vector3(x0 + ins, rock_top, z_s - ins), Vector3(x1 - ins, rock_top + a.building, z_n + ins),
 		_m.ashlar, 4.0, false, PsxMesh.FACE_BOTTOM | PsxMesh.FACE_TOP, 2.0)
@@ -1561,6 +1578,7 @@ func _build_antonia() -> void:
 		if i == a.beacon_tower:
 			_beacon(Vector3(c.x + a.beacon_offset.x, th, c.y - a.beacon_offset.y))
 
+	_b.layer = previous_layer
 	# Стена поперёк улицы с воротами
 	var g: Dictionary = D.ANTONIA_GATE
 	var zg := WorldCoords.gz(g.y)
@@ -1676,9 +1694,9 @@ func _beacon(base: Vector3) -> void:
 	# Жаровня маяка — через расстановщик (data/props.gd: brazier), когда он появится (_build_props)
 	_beacon_at = base + Vector3.UP * 0.5
 	var fire := base + Vector3.UP * 2.3
-	_glows.add(fire, 1.3, Glows.Kind.FAR, Glows.FIRE, 2.2)
-	_glows.add(fire + Vector3.UP * 0.8, 4.5, Glows.Kind.FAR, Glows.FIRE, 1.2)
-	_glows.add(fire + Vector3.UP * 2.0, 11.0, Glows.Kind.FAR, Color(0.9, 0.4, 0.15), 0.7)
+	_beacon_glows.add(fire, 1.3, Glows.Kind.FAR, Glows.FIRE, 2.2)
+	_beacon_glows.add(fire + Vector3.UP * 0.8, 4.5, Glows.Kind.FAR, Glows.FIRE, 1.2)
+	_beacon_glows.add(fire + Vector3.UP * 2.0, 11.0, Glows.Kind.FAR, Color(0.9, 0.4, 0.15), 0.7)
 
 
 ## Настоящий свет (LIGHTS в данных и огонь жаровен из реестра — PropPlacer.fires): тёплый, мерцает, без теней.

@@ -164,6 +164,12 @@ func check(it: Dictionary) -> String:
 	# Глубже всего ушедшая вершина (в геометрию / в предмет)
 	var worst := 0.0
 	var worst_what := ""
+	# Окрашенные накладки на пол. Проверяем расстояние до видимого меша, не коллизии.
+	if it.flat and it.on == "floor":
+		for v in verts:
+			var hit := _space.intersect_ray(_ray(v + Vector3.UP * 0.02, v + Vector3.DOWN * 0.005, GEO_LAYER, it.rid))
+			if not hit.is_empty() and hit.normal.y > 0.65 and v.y - hit.position.y < 0.004999:
+				return "плоская накладка ближе 5 мм к опоре %s → %s" % [v, hit.position]
 	var mask := GEO_LAYER if it.flat else (GEO_LAYER | PROP_LAYER)
 	for v in verts:
 		var r := inside(v, mask, it.rid)

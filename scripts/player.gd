@@ -159,7 +159,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("crouch") and crouch_toggle and not GameState.god_mode and not carrying:
 		_set_crouched(not _crouched)
 	elif event.is_action_pressed("lamp_toggle") and GameState.has_lamp:
-		_arms.toggle_lamp()
+		if _arms.toggle_lamp():
+			GameState.hints_shown.lamp = true
 
 
 func _physics_process(delta: float) -> void:

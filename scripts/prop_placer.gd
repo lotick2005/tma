@@ -16,9 +16,9 @@ extends RefCounted
 const P := preload("res://data/props.gd")
 ## Зазор между низом предмета и опорой, м.
 const GAP := 0.004
-## Плоское на полу (кровь, пыль, следы, пелены) — выше видимого пола на столько, м (полировка демо 8: 0,5–1 см;
+## Плоское на полу (кровь, пыль, следы, пелены) — выше видимого пола на столько, м (полировка демо 8: 1,6 см;
 ## вместе со сдвигом глубины в шейдере не мерцает при движении камеры).
-const FLAT_GAP := 0.008
+const FLAT_GAP := 0.016
 ## Насколько можно сдвинуть предмет, чтобы он встал, м, и шаг поиска.
 const SHIFT_MAX := 0.5
 const SHIFT_STEP := 0.1
@@ -240,6 +240,8 @@ func place_set(set_name: String, approx: Vector3, yaw: float, opts: Dictionary =
 
 func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictionary) -> Variant:
 	var flat: bool = PropLibrary.info(kind).get("flat", false)
+	# Длинные следы пересекают приподнятый на 15 мм порог.
+	var gap := 0.021 if kind in ["blood_drag", "blood_steps"] else (FLAT_GAP if flat else GAP)
 	var up := -0.35 if opts.get("below", false) else 1.2
 	var offsets := [Vector2.ZERO]
 	if not opts.get("no_shift", false):
@@ -259,7 +261,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 		if is_nan(y):
 			why = "нет ровной опоры (ступень, край)"
 			continue
-		var origin := Vector3(p.x, y - ab.position.y + (FLAT_GAP if flat else GAP), p.z)
+		var origin := Vector3(p.x, y - ab.position.y + gap, p.z)
 		var bad := _blocked(kind, origin, yaw, ab, opts, flat)
 		if bad != "":
 			why = bad
@@ -306,7 +308,7 @@ func _on_floor(kind: String, approx: Vector3, yaw: float, ab: AABB, opts: Dictio
 			y = world.floor_at(approx, up, 3.5)
 		if not is_nan(y):
 			stats.moved_notes.append("%s у %s: поставлен как в катсцене (%s)" % [kind, _where(approx), why])
-			return Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, y - ab.position.y + (FLAT_GAP if flat else GAP), approx.z))
+			return Transform3D(Basis(Vector3.UP, yaw), Vector3(approx.x, y - ab.position.y + gap, approx.z))
 	if lane_hit:
 		stats.moved_notes.append("перекрыл проход: %s @%s → убран" % [kind, _where(approx)])
 	_skip(kind, approx, why)
@@ -1133,3 +1135,14 @@ static func _corners(p: Vector3, yaw: float, ab: AABB) -> Array:
 		var w := p + basis * Vector3(ab.position.x + ab.size.x * f.x, 0.0, ab.position.z + ab.size.z * f.y)
 		out.append(Vector2(w.x, w.z))
 	return out
+
+
+func skull_heap(at: Vector3, rows: int) -> void:
+	var ab := PropLibrary.mesh("skull").get_aabb()
+	var y := world.floor_at(at)
+	for n in range(rows, 0, -1):
+		for x in n:
+			for z in n:
+				var pos := at + Vector3((x - (n - 1) * 0.5) * ab.size.x, 0, (z - (n - 1) * 0.5) * ab.size.z)
+				place("skull", pos, PI, {"on": "over", "lift": y - world.floor_at(pos) - ab.position.y})
+		y += ab.size.y * 0.78
