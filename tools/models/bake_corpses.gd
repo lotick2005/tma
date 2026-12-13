@@ -5,12 +5,9 @@ extends SceneTree
 ## Пишет data/corpse_bake.gd: для каждого тела (CORPSES, затоптанные INTRO.falls; груда в подвале с полировки демо 9 — одна модель, не тела) — модель,
 ## поза и итоговый трансформ. В игре тело только ставится (scripts/corpse_placer.gd).
 ##
-## Как: уровень собирается без тел (CorpsePlacer.bake_mode), видимая геометрия и все предметы (их видимые меши)
-## становятся неподвижными треугольниками, тело в позе — RigidBody3D из капсул по частям тела (CorpsePlacer:
-## capsules). Тело ставится в нужное место с 5–10 см над опорой и падает; груда — по одному с 0,5–0,8 м в угол
-## подвала, каждое ложится на пол и на нижних; улёгшееся тело замораживается (становится опорой для следующих).
-## Потом — по видимым вершинам: ни одна не глубже 0,9 см в пол, стену, предмет или другое тело, и тело
-## опускается до касания (капсулы чуть толще меша).
+## Одиночные тела укладываются на видимый пол с шестью точками опоры.
+## Проверяются пересечения с предметами и уже уложенными телами. Для
+## свободной груды остаётся режим падения капсул с последующей доводкой.
 ##
 ## Режим «позы кадрами» (выбрать разрешённые позы, data/props.gd POSES):
 ##   xvfb-run -a <godot> --path . -s tools/models/bake_corpses.gd -- --poses   → docs/qa/polish7/poses/*.png
@@ -101,6 +98,10 @@ func _bake() -> void:
 		for fb: Array in _frozen:
 			print("  в конце: касаний ", _contacts(fb[0], fb[1], fb[2]), " у ", (fb[1] as Transform3D).origin)
 	CorpsePlacer.free_models()
+	if out.size() != specs.size():
+		push_error("Неполное запекание, прежний файл сохранён")
+		quit(1)
+		return
 	_write(out)
 	print("Записано: %s (%d тел)" % [OUT, out.size()])
 	quit()
@@ -165,6 +166,30 @@ func _drop(cp: CorpsePlacer, id: String, spec: Dictionary, heap_i: int) -> Dicti
 	# Не вышло в заданную сторону — любая другая (через 45°): тело в тесном месте ложится вдоль прохода
 	for k in range(1, 8):
 		tries.append([deg_to_rad(45.0 * k), Vector3.ZERO])
+	# Сначала ровное место для уже уложенных конечностей. Капсулы при
+	# свободном падении способны снова поднять голову и обе ступни.
+	if not heap:
+		var space := _lvl.get_world_3d().direct_space_state
+		for radius in [0.0, 0.3, 0.6, 0.9, 1.2]:
+			for j in (1 if radius == 0.0 else 8):
+				var center: Vector3 = at + Vector3.RIGHT.rotated(Vector3.UP, j * PI / 4.0) * radius
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(center + Vector3.UP * 0.45, center + Vector3.DOWN, VC.GEO_LAYER))
+				if hit.is_empty():
+					continue
+				center.y = hit.position.y + 0.001
+				for t: Array in tries:
+					var trial := Transform3D(Basis(Vector3.UP, yaw + t[0]), center + t[1])
+					var supported: bool = pm.support.size() == 6
+					for part in pm.support:
+						var pt: Vector3 = trial * pm.support[part]
+						if space.intersect_ray(PhysicsRayQueryParameters3D.create(pt + Vector3.UP * 0.009, pt + Vector3.DOWN * 0.01, VC.GEO_LAYER)).is_empty():
+							supported = false
+							break
+					if supported and _penetration(pm.mesh, trial) <= PEN and _contacts(pm.mesh, trial) >= 4:
+						_freeze(pm.mesh, trial, id)
+						return {"model": model, "pose": pose, "xf": trial, "note": "опора всех частей, сдвиг %.2f" % radius}
+		push_error("Не нашлось ровного места для " + id)
+		return {}
 	var best: Dictionary = {}
 	for t: Array in tries:
 		var r: Dictionary = await _try_drop(pm, at + (t[1] as Vector3), yaw + float(t[0]), heap, rng)

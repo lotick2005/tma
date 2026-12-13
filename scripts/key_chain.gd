@@ -32,7 +32,7 @@ var glints: PickGlints:
 		glints = v
 		for n in _key_nodes:
 			if n != null and glints:
-				glints.add(n)
+				glints.add(n, false, true)
 var _placer: PropPlacer
 var _player: Player
 var _phys: PhysProps
@@ -115,12 +115,12 @@ func _spawn_key(i: int) -> void:
 		return   # ключ в кувшине — появится, когда кувшин разобьют
 	var off: Vector2 = e.get("offset", Vector2.ZERO)
 	var at := _cell(e.cell) + Vector3(off.x, 0.0, off.y)
-	var opts := {"no_shift": true, "tag": "ключ %d" % (i + 1)}
+	var opts := {"scale": 1.35, "no_shift": true, "tag": "ключ %d" % (i + 1)}
 	if e.get("roof", false):
 		opts.on = "roof"
 	_key_nodes[i] = _placer.place_node("key", at, 0.4 + i * 1.3, self, opts)
 	if glints and _key_nodes[i]:
-		glints.add(_key_nodes[i])
+		glints.add(_key_nodes[i], false, true)
 
 
 ## Кувшин разбился: если это кувшин с ключом — ключ остаётся среди черепков.
@@ -129,9 +129,9 @@ func _on_prop_broken(kind: String, at: Vector3) -> void:
 		var e: Dictionary = D.KEY_CHAIN.keys[i]
 		if e.get("jar", "") == kind and not GameState.keys_taken[i] and _key_nodes[i] == null:
 			_key_nodes[i] = _placer.place_node("key", at + Vector3(0.12, 0.0, 0.08), randf() * TAU, self,
-				{"no_shift": true, "solo": true, "tag": "ключ из кувшина"})
+				{"scale": 1.35, "no_shift": true, "solo": true, "tag": "ключ из кувшина"})
 			if glints and _key_nodes[i]:
-				glints.add(_key_nodes[i])
+				glints.add(_key_nodes[i], false, true)
 
 
 func _take_key(i: int) -> void:
@@ -285,6 +285,7 @@ func _build_gate() -> void:
 		body.add_child(cs)
 		pivot.add_child(body)
 		_leaves.append(pivot)
+		body.add_to_group("moving_doors")
 		_gate_bodies.append(body)
 	if GameState.gate_open:
 		_open_gate(true)
@@ -401,6 +402,7 @@ func _build_door() -> void:
 	cs.shape = box
 	cs.position = mi.position
 	body.add_child(cs)
+	body.add_to_group("moving_doors")
 	_door_pivot.add_child(body)
 	# Засов снаружи: брус поперёк створки в двух скобах
 	_door_bar = MeshInstance3D.new()

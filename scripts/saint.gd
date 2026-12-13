@@ -140,6 +140,9 @@ var _search_center := Vector3.ZERO
 var _stuck := 0.0
 var _stuck_from := Vector3.ZERO
 var _stuck_count := 0
+var _waypoint := Vector3.INF
+var _waypoint_best := INF
+var _no_progress := 0.0
 var _repath := false
 ## Стена, в которую упёрся (нормаль), сколько её ещё помнить, и в какую сторону обходить, если упёрся лбом.
 var _wall_n := Vector3.ZERO
@@ -300,6 +303,8 @@ func reset() -> void:
 	_hidden = 0.0
 	_lost_hidden = false
 	_stuck = 0.0
+	_waypoint = Vector3.INF
+	_no_progress = 0.0
 	_stuck_from = home
 	_stuck_count = 0
 	_repath = true
@@ -371,7 +376,10 @@ func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> vo
 			_startle_on(pos)
 			hear(pos)
 		return
-	if not _hears(pos, radius * hearing):
+	# Удар слышен краем капсулы (0,2 м). За полсекунды полёта
+	# кувшина патруль может сделать шаг от точки броска.
+	var margin := 0.2 / NoiseSystem.S.WALL_FACTOR if source == "impact" else 0.0
+	if not _hears(pos, radius * hearing + margin):
 		return
 	if source == "step":
 		_step_heard = Time.get_ticks_msec() / 1000.0
@@ -382,7 +390,8 @@ func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> vo
 ## радиус × WALL_FACTOR (шаг — 2 м). Стена — луч на высоте пояса: кувшин или стол между ними не глушат.
 func _hears(pos: Vector3, radius: float) -> bool:
 	var ear := head_point()
-	var d := Vector2(pos.x - ear.x, pos.z - ear.z).length()
+	# Анимация головы не меняет радиус слуха, особенно у границы за углом.
+	var d := Vector2(pos.x - global_position.x, pos.z - global_position.z).length()
 	if d > radius or absf(pos.y - global_position.y) > maxf(radius, 3.0):
 		return false
 	if d <= radius * NoiseSystem.S.WALL_FACTOR:
@@ -513,7 +522,7 @@ func _enter(s: State, force := false) -> void:
 		State.INVESTIGATE:
 			_voice("search")
 			_noise = _target
-			_target = _reachable(_noise)
+			_target = _before_door(_reachable(_noise))
 			_peer = 0.0
 			_agent.target_position = _target
 		State.SEARCH:
@@ -672,6 +681,9 @@ func _nav_ready() -> bool:
 func _move(want: Vector3, speed: float, delta: float, direct := false) -> void:
 	_moving = false
 	_wall_t -= delta
+	if speed <= 0.0 or direct or _repath:
+		_waypoint = Vector3.INF
+		_no_progress = 0.0
 	if speed <= 0.0:
 		velocity.x = move_toward(velocity.x, 0.0, 6.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 6.0 * delta)
@@ -689,16 +701,36 @@ func _move(want: Vector3, speed: float, delta: float, direct := false) -> void:
 		# Напрямик (или навмеш ещё не готов)
 		dir = want - global_position
 	elif not _agent.is_navigation_finished():
-		dir = _agent.get_next_path_position() - global_position
+		# На спуске точка навмеша бывает выше мостовой. Разрешаем
+		# пройти её только когда в плане уже вплотную к ней.
+		var dy := absf(_waypoint.y - global_position.y)
+		var near := Vector2(_waypoint.x - global_position.x, _waypoint.z - global_position.z).length() < 0.13
+		_agent.path_desired_distance = sqrt(dy * dy + 0.04) if near and dy < 1.0 else 0.2
+		var next := _agent.get_next_path_position()
+		dir = next - global_position
+		# Можно ходить туда-сюда вдоль препятствия, сохраняя скорость.
+		# Измеряем и прогресс до текущего поворота маршрута.
+		var gap := Vector2(dir.x, dir.z).length()
+		if next.distance_squared_to(_waypoint) > 0.01 or gap < _waypoint_best - 0.06:
+			_waypoint = next
+			_waypoint_best = gap
+			_no_progress = 0.0
+		else:
+			_no_progress += delta
+			if _no_progress > stuck_time * 1.5:
+				_give_up()
+				velocity.x = 0.0
+				velocity.z = 0.0
+				move_and_slide()
+				return
 	dir.y = 0.0
 	if dir.length() > 0.02:
 		dir = dir.normalized()
 		# Упёрся в стену или предмет, которого нет в навмеше: не давит в неё, а идёт вдоль — в ту сторону, куда ведёт путь
 		if _wall_t > 0.0 and dir.dot(_wall_n) < -0.02:
-			var along := dir.slide(_wall_n)
-			if along.length() < 0.05:
-				along = _wall_n.cross(Vector3.UP) * _side
-			dir = along.normalized()
+			# Не меняем направление скольжения при каждом пересечении
+			# оси цели. Чуть отходим от стены, чтобы обогнуть выступ.
+			dir = (_wall_n.cross(Vector3.UP) * _side + _wall_n * 0.22).normalized()
 		velocity.x = dir.x * speed
 		velocity.z = dir.z * speed
 		_turn_toward(global_position + dir, delta, 1.0)
@@ -712,8 +744,15 @@ func _move(want: Vector3, speed: float, delta: float, direct := false) -> void:
 		var n := get_wall_normal()
 		n.y = 0.0
 		if n.length() > 0.3:
-			_wall_n = n.normalized()
-			_wall_t = 0.3
+			n = n.normalized()
+			if _wall_t <= 0.0 or n.dot(_wall_n) < 0.5:
+				# В проёме следующий поворот может вести в сторону,
+				# противоположную конечной цели за стеной.
+				var aim := dir.dot(n.cross(Vector3.UP))
+				if absf(aim) > 0.15 and _stuck_count == 0:
+					_side = signf(aim)
+			_wall_n = n
+			_wall_t = 0.55
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 1e-4)
 	_speed = moved
 	_walked += moved * delta
@@ -800,8 +839,22 @@ func _turn_to_yaw(yaw: float, delta: float) -> void:
 	rotation.y += clampf(diff, -step, step)
 
 
-## Куда идти на шум p: сама точка, если до неё есть путь по навмешу; иначе — ближайшая к шуму достижимая точка
-## не дальше reach_near м (кольца 1, 2, 3 м вокруг шума); если и такой нет — конец пути, ближайший к шуму.
+func _before_door(goal: Vector3) -> Vector3:
+	# Створки открываются после запекания навмеша. Если проход закрыт,
+	# остановиться перед дверью и прислушаться, как у глухой стены.
+	if not _nav_ready():
+		return goal
+	var path := NavigationServer3D.map_get_path(_agent.get_navigation_map(), global_position, goal, true)
+	var up := Vector3.UP * 0.8
+	for i in range(1, path.size()):
+		var ray := PhysicsRayQueryParameters3D.create(path[i-1] + up, path[i] + up, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if not hit.is_empty() and hit.collider.is_in_group("moving_doors"):
+			return hit.position - up + hit.normal * 0.4
+	return goal
+
+
+## Если к шуму нет пути, выбираем ближайшую достижимую точку.
 func _reachable(p: Vector3) -> Vector3:
 	if not _nav_ready():
 		return p
@@ -810,14 +863,16 @@ func _reachable(p: Vector3) -> Vector3:
 	if path.is_empty():
 		return p
 	var best: Vector3 = path[path.size() - 1]
-	var best_d := Vector2(best.x - p.x, best.z - p.z).length()
+	# Над закрытым домом бывает крыша. Близость в плане ещё не
+	# означает, что святой может подойти к звуку на том же этаже.
+	var best_d := best.distance_to(p)
 	if best_d <= 0.6:
 		return best
 	for ring: float in [1.0, 2.0, reach_near]:
 		for i in 8:
 			var a := TAU * i / 8.0
 			var c := NavigationServer3D.map_get_closest_point(map, p + Vector3(cos(a), 0.0, sin(a)) * ring)
-			var cd := Vector2(c.x - p.x, c.z - p.z).length()
+			var cd := c.distance_to(p)
 			if cd > reach_near or cd >= best_d:
 				continue
 			var pc := NavigationServer3D.map_get_path(map, global_position, c, true)

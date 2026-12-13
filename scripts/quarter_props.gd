@@ -341,6 +341,22 @@ func _width_across(c: int, r: int, d: Vector2i) -> int:
 	return n
 
 
+# Отдельный проход после крупной обстановки, чтобы не менять зерно планировки.
+func weathering() -> void:
+	for r in _q.h:
+		if _q.in_terrace(r):
+			continue
+		for c in _q.w:
+			if _q.cell(c, r) != "." or _keep_clear.has(Vector2i(c,r)):
+				continue
+			for d: Vector2i in _walls_around(c,r):
+				var roll := hash(Vector3i(c,r,d.x + 2*d.y)) % 100
+				if roll < 14:
+					placer.place("plaster_chips", _at_wall(c,r,d,0.22), _yaw_from_wall(d))
+				if roll < 3:
+					placer.place("smoke_streak", _at_wall(c,r,d,0.3), NAN, {"side": Vector3(d.x,0,d.y)})
+
+
 func _furnish_alleys() -> void:
 	var p_wall: float = _d.get("alley_wall", 0.2)
 	var p_floor: float = _d.get("alley_floor", 0.1)

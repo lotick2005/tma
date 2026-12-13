@@ -29,6 +29,8 @@ const float WARM_GAIN = 0.85;
 uniform sampler2D albedo_texture : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 // Собственная подсветка 0..1 (руки и светильник в кадре подсвечивает огонь).
+uniform bool bloodied = false;
+uniform float key_glint = 0.0;
 uniform float self_illum : hint_range(0.0, 1.0) = 0.0;
 // 1 — подсветка сверху ярче, снизу темнее (светильник); 0 — ровная по всей поверхности (тело, руки).
 uniform float self_illum_shade : hint_range(0.0, 1.0) = 1.0;
@@ -82,13 +84,21 @@ void fragment() {
 	}
 	// Итог = свет × albedo + emission, поэтому так получается mix(освещённый цвет, туман, fog_k)
 	vec3 albedo = tex.rgb * albedo_color.rgb;
+	if (bloodied) {
+		vec2 p = floor(UV2 * 90.0) / 90.0;
+		float grain = fract(sin(dot(p, vec2(75.31, 37.61))) * 723.1);
+		float d = min(length(p * vec2(1.25, 0.8)), length(p - vec2(-0.09, 0.11)) + 0.064);
+		float stain = 1.0 - smoothstep(0.09, 0.159, d + grain * 0.065);
+		if (grain > 0.955 && d < 0.3) { stain = 0.9; }
+		albedo = mix(albedo, vec3(0.29, 0.024, 0.028) * (0.55 + albedo.r * 0.7), stain);
+	}
 	// Запечённый свет в вершинах: затенение умножает albedo (и свет светильника тоже), тепло — добавочный свет
 	vec3 baked = clamp(mix(vec3(1.0), COLOR.rgb, psx_ao_strength), 0.0, 1.0);
 	float warm = (1.0 - COLOR.a) * psx_warm_strength;
 	ALBEDO = albedo * baked * (1.0 - fog_k);
 	float shade = mix(1.0, 0.3 + 0.7 * clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0), self_illum_shade);
 	vec3 glow = albedo * self_illum * shade * self_illum_color + albedo * baked * warm * WARM_COLOR * WARM_GAIN;
-	EMISSION = mix(glow, psx_fog_color.rgb, fog_k);
+	EMISSION = mix(glow + key_glint * vec3(1.0, 0.81, 0.46), psx_fog_color.rgb, fog_k);
 }
 
 // Ламберт, но вклад одного источника ограничен psx_light_max. Ограничиваем всю тройку RGB

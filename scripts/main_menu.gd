@@ -93,13 +93,20 @@ func _build_crypt() -> void:
 			b.box(o + Vector3(side * w * 0.32, 0, (j - 1) * d * 0.35), Vector3(0.8, h, 0.85), mats.ashlar, 1.6)
 	var p := PropPlacer.new(b.place_world(), null, b, glows, 33)
 	p.place("corpse_pile", _point(_m.pile))
-	CorpsePlacer.place_resting(p, _point(_m.body), _m.body_pose)
+	for pool in _m.pools:
+		p.place("blood_pool", _point(pool), _rng.randf() * TAU)
+	p.place("blood_drag", _point(_m.pools[0]), 0.46)
+	for body in _m.bodies:
+		CorpsePlacer.place_resting(p, _point(body[0]), body[1], body[2], body[3])
 	CorpsePlacer.free_models()
 	# Пирамида из черепов, каждый верхний опирается на четыре нижних.
-	p.skull_heap(_point(_m.skulls), 5)
-	for i in int(_m.lamps):
-		var dir := Vector2.from_angle(TAU * i / _m.lamps)
-		p.place("lamp_floor_lit", _point(dir * (_m.ring + _rng.randf_range(-0.25, 0.25))))
+	p.skull_heap(_point(_m.skulls), 4)
+	for bone in _m.bones:
+		p.place("skull", _point(bone))
+	for fire in _m.fires:
+		for i in int(_m.lamps):
+			var dir := Vector2.from_angle(i * 2.4)
+			p.place("lamp_floor_lit", _point(fire + dir * 0.17 * sqrt(i)))
 	for i in int(_m.niches):
 		var x: float = w * ((i + 0.5) / _m.niches - 0.5)
 		p.place("lamp_niche_lit", _point(Vector2(x, -d * 0.4)), 0.0, {"side": Vector3.FORWARD})
@@ -116,6 +123,7 @@ func _build_crypt() -> void:
 		a.position = _point(_m.saints[i])
 		a.position.y = p.world.floor_at(a.position)
 		_crypt.add_child(a)
+		a.character.mesh_instance.material_override = SaintLook.material(a.model, 0.9)
 		a.face(o)
 		a.character.anim.seek(i * 0.37, true)
 		_monks.append(a)
@@ -123,8 +131,8 @@ func _build_crypt() -> void:
 		var light := OmniLight3D.new()
 		light.position = o + Vector3(side * _m.ring * 0.55, 0.6, 0.55)
 		light.light_color = Color(1.0, 0.48, 0.2)
-		light.light_energy = 1.35
-		light.omni_range = 4.5
+		light.light_energy = 0.86 if side > 0 else 0.31
+		light.omni_range = 3.7
 		_crypt.add_child(light)
 
 
@@ -140,13 +148,16 @@ func _update_saint(delta: float) -> void:
 	var sk := _monks[_rng.randi() % _monks.size()].character.skeleton
 	var head := sk.find_bone("Head")
 	var pose := sk.get_bone_global_pose(head)
-	pose.basis = pose.basis.rotated(Vector3.UP, 0.48)
+	var to_cam := sk.global_basis.inverse() * (camera.global_position - sk.global_position)
+	var yaw := clampf(atan2(to_cam.x, to_cam.z), -0.84, 0.84)
+	pose.basis = pose.basis.rotated(Vector3.UP, yaw)
 	var twitch := func(t: float) -> void:
 		if is_instance_valid(sk):
 			sk.set_bone_global_pose_override(head, pose, t, true)
 	var tw := create_tween()
 	tw.tween_method(twitch, 0.0, 1.0, 0.08)
-	tw.tween_method(twitch, 1.0, 0.0, 0.32)
+	tw.tween_interval(0.72)
+	tw.tween_method(twitch, 1.0, 0.0, 0.52)
 
 
 # ─── Экран ───────────────────────────────────────────────────────────────────

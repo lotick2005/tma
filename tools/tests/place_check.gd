@@ -70,6 +70,23 @@ func _run() -> void:
 	print("ОГОНЬКИ: проверено %d, внутри чужих моделей %d" % [glow_n, glow_bad])
 	bad += glow_bad
 	if not day:
+		var bodies := preload("res://data/corpse_bake.gd").BODIES
+		var contacts := 0
+		for id in bodies:
+			var body: Dictionary = bodies[id]
+			var pm := CorpsePlacer.pose_mesh(body.model, body.pose)
+			for part in pm.support:
+				var point: Vector3 = body.xf * pm.support[part]
+				var q := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.01, point + Vector3.DOWN * 0.01, VC.GEO_LAYER)
+				if lvl.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+					print("НАРУШЕНИЕ: нет опоры ", id, " ", part)
+				else:
+					contacts += 1
+		var expected := 6 * CorpsePlacer.placed_bodies.size()
+		print("ОПОРА ТЕЛ: ", contacts, "/", expected)
+		if contacts != expected or expected == 0:
+			bad += 1
+		CorpsePlacer.free_models()
 		var r2 := await _second_pass(lvl, entries, vc)
 		print("ВТОРОЙ ПРОХОД (через %.0f с физики): проверено %d, нарушений %d" % [SETTLE_S, r2.n, r2.bad.size()])
 		bad += r2.bad.size()

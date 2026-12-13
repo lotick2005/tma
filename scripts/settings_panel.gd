@@ -29,6 +29,12 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	var shade := ColorRect.new()
+	shade.name = "Shade"
+	shade.color = Color(0.012, 0.008, 0.012, 0.71)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
 	var head := Label.new()
 	head.text = "Настройки"
 	head.add_theme_font_size_override("font_size", UIFonts.HEAD)
@@ -114,7 +120,7 @@ func _action(i: int) -> void:
 		back.emit()
 		return
 	for node in get_children():
-		node.visible = (node == _controls) == (i == 0)
+		node.visible = node.name == "Shade" or (node == _controls) == (i == 0)
 	_set_row(4 if i < 0 else 3)
 
 

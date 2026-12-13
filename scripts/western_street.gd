@@ -300,6 +300,8 @@ func _build_props() -> void:
 	_keys.build(self, _placer)
 	_b.local = false
 	_build_aftermath(props, split)
+	props.place_list(D.HOUSE_DETAILS)
+	props.weathering()
 	CorpsePlacer.free_models()
 	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
 	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
@@ -604,11 +606,39 @@ func _build_navigation() -> void:
 	print("Навмеш: %d мс, %d вершин, %d многоугольников" % [nav_bake_ms, nm.get_vertices().size(), nm.get_polygon_count()])
 
 
+## Горожанин прячется у стены в разорённом доме.
+var _survivor: CutsceneActor
+
+func _spawn_survivor() -> void:
+	var spec := D.SURVIVOR
+	_survivor = CutsceneActor.new()
+	_survivor.name = "Survivor"
+	_survivor.model = spec.model
+	_survivor.anim = "crouch_idle"
+	_survivor.steps = false
+	var at := cell_point(spec.cell.x, spec.cell.y)
+	at.y = _placer.world.floor_at(at)
+	_survivor.position = at
+	add_child(_survivor)
+	_survivor.face(cell_point(spec.door.x, spec.door.y))
+	BlobShadow.attach(_survivor, Vector2(0.66, 0.74))
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.29
+	shape.height = 1.06
+	collision.shape = shape
+	collision.position.y = shape.height * 0.5
+	body.add_child(collision)
+	_survivor.add_child(body)
+
+
 ## После тьмы: предметы с физикой, святые, чекпойнты (один раз).
 func _start_stealth() -> void:
 	if _stealth:
 		return
 	_stealth = true
+	_spawn_survivor()
 	_phys = PhysProps.new()
 	_phys.name = "PhysProps"
 	add_child(_phys)
