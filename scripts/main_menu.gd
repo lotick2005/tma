@@ -1,14 +1,6 @@
 class_name MainMenu
 extends Node
-## Главное меню демо (CLAUDE.md §2 «Старт игры»): после «Кликни, чтобы начать» — живая сцена уровня 1 во тьме и
-## пункты «Начать», «Настройки». Уровень собран один раз: меню — тот же уровень во тьме, камера медленно плывёт по
-## площади у ворот Антонии (скала, жаровни, маяк на башне; маятник по дуге, петля MENU.period с, без резких поворотов),
-## героя и интерфейса игры в кадре нет.
-## Раз в MENU.saint_every с в глубине проходит святой — силуэт в тумане с тихим напевом (3D). Звук — хор
-## prayer_choir (слой "menu") поверх фона тьмы.
-## «Начать» — затемнение MENU.fade с, сигнал start_requested (уровень включает день и вступление), потом
-## затемнение уходит. Данные — MENU в data/level_1_western_street.gd.
-
+## Отдельный склеп под уровнем. Освобождается при переходе ко вступлению.
 ## Затемнение закрыло экран: уровню пора переключиться в день и начать вступление.
 signal start_requested
 
@@ -25,9 +17,9 @@ var _list: MenuList
 var _settings: SettingsPanel
 var _ui_on := false
 var _starting := false
-var _saint: CutsceneActor
-var _saint_tw: Tween
-var _saint_wait := 0.0
+var _crypt: Node3D
+var _monks: Array[CutsceneActor] = []
+var _saint_wait := 5.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -45,7 +37,7 @@ func setup(level: Node3D) -> void:
 	level.add_child(camera)
 	camera.make_current()
 	_update_camera()
-	_saint_wait = float(_m.saint_first)
+	_build_crypt()
 	_build_ui()
 
 
@@ -53,7 +45,7 @@ func setup(level: Node3D) -> void:
 
 ## Маятник по дуге вокруг точки focus: угол качается синусом (в концах плавно замирает), высота дышит.
 func _update_camera() -> void:
-	var gate: Vector3 = _level.get("_gate_point")
+	var gate: Vector3 = _m.origin
 	var focus: Vector3 = gate + (_m.focus as Vector3)
 	var w := TAU * _t / float(_m.period)
 	var ang := deg_to_rad(float(_m.angle) + float(_m.swing) * sin(w))
@@ -73,48 +65,88 @@ func _process(delta: float) -> void:
 		_update_saint(delta)
 
 
-# ─── Святой в глубине ───────────────────────────────────────────────────────
+func _build_crypt() -> void:
+	_crypt = Node3D.new()
+	_crypt.name = "Crypt"
+	add_child(_crypt)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = _m.fog
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.47, 0.32, 0.26)
+	env.ambient_light_energy = 0.28
+	camera.environment = env
+	camera.far = _m.fog_end
+	var b := LevelBuilder.new(_crypt)
+	var glows := Glows.new()
+	var o: Vector3 = _m.origin
+	var w: float = _m.width
+	var d: float = _m.depth
+	var h: float = _m.ceiling
+	var mats: Dictionary = _level.get("_m")
+	b.box(o + Vector3.DOWN * 0.5, Vector3(w, 0.5, d), mats.paving_dark, 2.0)
+	b.box(o + Vector3.UP * h, Vector3(w, 0.3, d), mats.rubble, 2.0)
+	for side in [-1, 1]:
+		b.box(o + Vector3.RIGHT * side * w * 0.5, Vector3(0.6, h, d), mats.rubble, 2.0)
+		b.box(o + Vector3.BACK * side * d * 0.5, Vector3(w, h, 0.5), mats.ashlar, 2.0)
+		for j in 3:
+			b.box(o + Vector3(side * w * 0.32, 0, (j - 1) * d * 0.35), Vector3(0.8, h, 0.85), mats.ashlar, 1.6)
+	var p := PropPlacer.new(b.place_world(), null, b, glows, 33)
+	p.place("corpse_pile", _point(_m.pile))
+	CorpsePlacer.place_resting(p, _point(_m.body), _m.body_pose)
+	CorpsePlacer.free_models()
+	# Пирамида из черепов, каждый верхний опирается на четыре нижних.
+	p.skull_heap(_point(_m.skulls), 5)
+	for i in int(_m.lamps):
+		var dir := Vector2.from_angle(TAU * i / _m.lamps)
+		p.place("lamp_floor_lit", _point(dir * (_m.ring + _rng.randf_range(-0.25, 0.25))))
+	for i in int(_m.niches):
+		var x: float = w * ((i + 0.5) / _m.niches - 0.5)
+		p.place("lamp_niche_lit", _point(Vector2(x, -d * 0.4)), 0.0, {"side": Vector3.FORWARD})
+	for i in int(_m.dust):
+		p.place("burial_dust", _point(Vector2.from_angle(i * 2.4) * _rng.randf_range(1.0, 4.0)))
+	b.warm_spots = glows.light_spots()
+	b.commit()
+	glows.commit(_crypt)
+	for i in _m.saints.size():
+		var a := CutsceneActor.new()
+		a.model = "saint_a" if i % 2 == 0 else "saint_b"
+		a.anim = "pray_kneel"
+		a.steps = false
+		a.position = _point(_m.saints[i])
+		a.position.y = p.world.floor_at(a.position)
+		_crypt.add_child(a)
+		a.face(o)
+		a.character.anim.seek(i * 0.37, true)
+		_monks.append(a)
+	for side in [-1, 1]:
+		var light := OmniLight3D.new()
+		light.position = o + Vector3(side * _m.ring * 0.55, 0.6, 0.55)
+		light.light_color = Color(1.0, 0.48, 0.2)
+		light.light_energy = 1.35
+		light.omni_range = 4.5
+		_crypt.add_child(light)
+
+
+func _point(v: Vector2) -> Vector3:
+	return _m.origin + Vector3(v.x, 0, v.y)
+
 
 func _update_saint(delta: float) -> void:
-	if _saint != null or _starting:
-		return
 	_saint_wait -= delta
-	if _saint_wait > 0.0:
+	if _saint_wait > 0.0 or _starting:
 		return
-	var paths: Array = _m.saint_paths
-	var p: Array = paths[_rng.randi() % paths.size()]
-	var gate: Vector3 = _level.get("_gate_point")
-	var from: Vector3 = _ground(gate + (p[0] as Vector3))
-	var to: Vector3 = _ground(gate + (p[1] as Vector3))
-	if _rng.randf() < 0.5:
-		var tmp := from
-		from = to
-		to = tmp
-	_saint = CutsceneActor.new()
-	_saint.name = "MenuSaint"
-	_saint.model = "saint_a" if _rng.randf() < 0.5 else "saint_b"
-	_saint.steps = false
-	_level.add_child(_saint)
-	_saint.global_position = from
-	_saint.face(to)
-	var em := AudioManager.add_emitter("saint_chant_01", _saint, Vector3(0.0, 1.55, 0.0))
-	if em:
-		em.main.pitch_scale = _rng.randf_range(0.92, 1.06)
-	var time := from.distance_to(to) / float(_m.saint_speed)
-	_saint_tw = create_tween()
-	_saint_tw.tween_property(_saint, "global_position", to, time)
-	_saint_tw.finished.connect(func() -> void:
-		if is_instance_valid(_saint):
-			_saint.queue_free()
-		_saint = null
-		_saint_wait = _rng.randf_range(_m.saint_every.x, _m.saint_every.y))
-
-
-## Точка на земле под p (луч вниз по коллизиям уровня).
-func _ground(p: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 6.0, 1)
-	var hit := _level.get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.position if not hit.is_empty() else p
+	_saint_wait = _rng.randf_range(_m.twitch.x, _m.twitch.y)
+	var sk := _monks[_rng.randi() % _monks.size()].character.skeleton
+	var head := sk.find_bone("Head")
+	var pose := sk.get_bone_global_pose(head)
+	pose.basis = pose.basis.rotated(Vector3.UP, 0.48)
+	var twitch := func(t: float) -> void:
+		if is_instance_valid(sk):
+			sk.set_bone_global_pose_override(head, pose, t, true)
+	var tw := create_tween()
+	tw.tween_method(twitch, 0.0, 1.0, 0.08)
+	tw.tween_method(twitch, 1.0, 0.0, 0.32)
 
 
 # ─── Экран ───────────────────────────────────────────────────────────────────
@@ -138,6 +170,7 @@ func _build_ui() -> void:
 	_title.modulate.a = 0.0
 	_layer.add_child(_title)
 	_list = MenuList.new()
+	_list.left = 24.0
 	_list.setup(["Начать", "Настройки"], 148.0, 26.0)
 	_list.activated.connect(_on_item)
 	_list.outside.connect(func(button: int, _p: Vector2) -> void:
@@ -157,17 +190,25 @@ func _build_ui() -> void:
 	_layer.add_child(_black)
 
 
-## После «Кликни, чтобы начать»: курсор виден, хор, название медленно проступает, потом пункты.
 func show_ui() -> void:
 	if _ui_on:
 		return
 	_ui_on = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_title.modulate.a = 1.0
+	_list.modulate.a = 1.0
+	_list.visible = true
 	AudioManager.set_layer("menu", "prayer_choir", 4.0)
-	var tw := create_tween()
-	tw.tween_property(_title, "modulate:a", 1.0, float(_m.title_fade))
-	tw.parallel().tween_callback(func() -> void: _list.visible = true).set_delay(float(_m.items_delay))
-	tw.parallel().tween_property(_list, "modulate:a", 1.0, 1.0).set_delay(float(_m.items_delay))
+	if not GameState.clicked_once:
+		var hint := Label.new()
+		hint.text = "кликни — звук"
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		hint.position = Vector2(0, 218)
+		hint.size = Vector2(320, 14)
+		hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint.add_theme_constant_override("outline_size", 2)
+		_layer.add_child(hint)
+		_level.get_node("ClickToStart").started.connect(hint.queue_free, CONNECT_ONE_SHOT)
 
 
 func is_starting() -> bool:
@@ -208,11 +249,7 @@ func start(instant := false) -> void:
 		tw.tween_property(_black, "color:a", 1.0, float(_m.fade))
 		await tw.finished
 	_title.visible = false
-	if _saint_tw:
-		_saint_tw.kill()
-	if is_instance_valid(_saint):
-		_saint.queue_free()
-	_saint = null
+	_crypt.queue_free()
 	start_requested.emit()
 	camera.queue_free()
 	camera = null

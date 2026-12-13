@@ -25,6 +25,8 @@ const THROW_ANIM_SPEED := 1.5
 enum Throw { NONE, CHARGE, RELEASE }
 
 ## Что в руке (вид data/stealth.gd KINDS) и сколько.
+signal picked_up(prop: PhysProp)
+
 var held_kind := ""
 var held_count := 0
 ## Откуда взят каждый предмет в руке (вид, Transform3D) — полировка демо 11: после смерти рука пустая, а взятое
@@ -213,7 +215,9 @@ func take(p: PhysProp) -> bool:
 		return false
 	held_kind = p.kind
 	held_count += 1
+	GameState.hints_shown.pick = true
 	held_origins.append([p.kind, p.global_transform])
+	picked_up.emit(p)
 	props.forget(p)
 	AudioManager.play_3d("wood_clack" if p.info.material == "wood" else "stone_drop", p.global_position,
 		{"db": -14.0, "pitch": 1.2})
@@ -340,6 +344,7 @@ func _launch() -> void:
 	var start := _throw_start()
 	var at: Vector3 = start[0]
 	held_count -= 1
+	GameState.hints_shown.throw = true
 	if not held_origins.is_empty():
 		held_origins.pop_back()
 	var kind := held_kind

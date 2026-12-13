@@ -111,7 +111,7 @@ func readable(from: Vector3, dir: Vector3, exclude: Array = []) -> Dictionary:
 		if c < cos_max:
 			continue
 		# Надпись — только со своей стороны
-		var nm: Variant = (it[1] as Node3D).get_meta("normal", null)
+		var nm: Variant = it[1].get_meta("normal") if it[1].has_meta("normal") else null
 		if nm is Vector3 and to.dot(nm as Vector3) > 0.0:
 			continue
 		var score := d * (2.0 - c)

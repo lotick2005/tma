@@ -53,11 +53,11 @@ signal lamp_changed(out: bool)
 @export_group("Кисть")
 ## Ладонь под светильником: середина дна — на столько вперёд по пальцам от запястья и над осью кисти, м.
 @export var palm_forward := 0.065
-@export var palm_up := 0.027
+@export var palm_up := 0.016
 ## Пальцы — по предплечью (запястье прямое) плюс столько влево, град.
 @export var fingers_yaw := 0.0
 ## Сгиб пальцев («варежка» — указательный палец модели), град: кончики подогнуты к глине снизу.
-@export var finger_curl := 12.0
+@export var finger_curl := 19.0
 ## Свободная кисть (светильник убран, в левой пусто): пальцы чуть согнуты, град.
 @export var free_curl := 14.0
 ## На бегу левый локоть сгибается сильнее, град, а кисть выше и впереди, чем в анимации, м (в осях тела):
@@ -246,7 +246,7 @@ func _hand_from_lamp(fingers_rel := 0.0) -> Transform3D:
 	var fingers := Basis(Vector3.UP, fingers_rel) * Vector3.FORWARD
 	var palm := Vector3.UP
 	var hand_basis := _frame(fingers, palm) * _hand_geo.inverse()
-	var wrist := -fingers * palm_forward - palm * palm_up
+	var wrist := -fingers * palm_forward - palm * palm_up + fingers.cross(palm) * 0.012
 	return Transform3D(hand_basis, wrist)
 
 

@@ -1,9 +1,7 @@
 extends SceneTree
 ## Меню демо — проверочные кадры и замеры (этап «меню демо, старые руки, ключи теряются при смерти»).
 ## Запуск: xvfb-run -a <godot> --path . -s tools/tests/qa_menu.gd -- [папка]
-## Кадры: «Кликни» → меню (3 кадра пролёта, святой в глубине) → выбранный пункт → настройки → «Начать» (первый кадр
-## вступления) → пауза → подтверждение выхода → руки в ходьбе и беге (4 кадра) → конец демо → «В главное меню (ПКМ)» →
-## меню снова (без «Кликни»). Замеры: сборка уровня, клик → меню, «Начать» → вступление; пальцы относительно кисти.
+## Кадры меню, настроек, вступления, паузы, рук и возврата после конца демо.
 
 const LEVEL := "res://scenes/levels/level_1_western_street.tscn"
 
@@ -81,37 +79,25 @@ func _run() -> void:
 	while current_scene == null or not current_scene.is_node_ready():
 		await process_frame
 	var lvl: Node3D = current_scene
-	print("ЗАМЕР: сборка уровня до «Кликни» — %d мс" % (Time.get_ticks_msec() - t0))
-	await _shot("«Кликни, чтобы начать»", 10)
-
-	# Клик: меню (уровень уже собран — сцена живая сразу, название проступает)
+	print("ЗАМЕР: сборка до меню — %d мс" % (Time.get_ticks_msec() - t0))
+	await _shot("Меню до разблокировки звука", 10)
 	var cts: Node = lvl.get_node("ClickToStart")
 	var t1 := Time.get_ticks_msec()
-	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
-	ev.pressed = true
-	cts.call("_on_panel_input", ev)
+	await _click_at(Vector2(48, 155))
 	var menu: Node = lvl.get("_menu")
 	await process_frame
 	await RenderingServer.frame_post_draw
-	print("ЗАМЕР: клик → первый кадр меню — %d мс (название проступает %.1f с, пункты через %.1f с)" % [
-		Time.get_ticks_msec() - t1, float(menu.get("_m").title_fade), float(menu.get("_m").items_delay)])
 	var list: Node = menu.get("_list")
 	while not list.is_visible_in_tree() or list.modulate.a < 0.99:
 		await process_frame
 	print("ЗАМЕР: клик → пункты меню видны целиком — %d мс" % (Time.get_ticks_msec() - t1))
 	for k in 3:
 		menu.set("_t", 3.0 + k * 15.0)
-		if k == 1:
-			# Святой в глубине — сразу, без ожидания
-			menu.set("_saint_wait", 0.0)
-			await _secs(7.0)
-			menu.set("_t", 18.0)
-		await _shot("Меню: пролёт камеры, t = %.0f с%s" % [float(menu.get("_t")), " (святой в глубине)" if k == 1 else ""], 4)
+		await _shot("Склеп, t = %.0f с" % float(menu.get("_t")), 4)
 	var items: Array = list.get("items")
-	await _click_at((items[1] as Label).position + Vector2(160.0, 8.0), MOUSE_BUTTON_MIDDLE)
+	await _click_at((items[1] as Label).position + Vector2(48.0, 8.0), MOUSE_BUTTON_MIDDLE)
 	await _shot("Меню: наведение на «Настройки» — тёплый цвет и огонёк", 6)
-	await _click_at((items[1] as Label).position + Vector2(160.0, 8.0))
+	await _click_at((items[1] as Label).position + Vector2(48.0, 8.0))
 	await _shot("Настройки: мышь, громкость, яркость, «Назад»", 4)
 	# Яркость: ползунок вправо и обратно (сохраняется в user://settings.cfg)
 	var sp: Node = menu.get("_settings")
@@ -125,7 +111,7 @@ func _run() -> void:
 
 	# «Начать»: затемнение, день и вступление
 	var t2 := Time.get_ticks_msec()
-	await _click_at((items[0] as Label).position + Vector2(160.0, 8.0))
+	await _click_at((items[0] as Label).position + Vector2(48.0, 8.0))
 	var intro: Node = lvl.get("_intro")
 	while int(intro.get("state")) == 0:
 		await process_frame
@@ -186,8 +172,8 @@ func _run() -> void:
 	while not l2.is_visible_in_tree() or l2.modulate.a < 0.99:
 		await process_frame
 	print("ЗАМЕР: после перезагрузки пункты меню видны через %d мс" % (Time.get_ticks_msec() - tr))
-	print("После конца демо: меню %s, «Кликни» %s, ключи %d, записки %d, вступление %s" % [
-		"открыто" if m2 != null else "НЕТ", "скрыт" if not (lvl.get_node("ClickToStart/StartPanel") as Control).visible else "ПОКАЗАН",
+	print("После конца демо: меню %s, звук %s, ключи %d, записки %d, вступление %s" % [
+		"открыто" if m2 != null else "НЕТ", "разрешён" if _gs.clicked_once else "ВЫКЛ",
 		_gs.keys, _gs.read_notes.size(), "не пройдено" if not _gs.intro_done else "ПРОЙДЕНО"])
 	await _shot("Конец демо → главное меню (уровень заново, без «Кликни»)", 4)
 	quit()

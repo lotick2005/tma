@@ -1,7 +1,5 @@
 extends CanvasLayer
-## Экран «Кликни, чтобы начать», захват курсора и пауза.
-## В браузере мышь захватывается и звук включается только после клика по странице, поэтому игра стоит на паузе до
-## первого клика. После «В главное меню» (GameState.to_main_menu) экран больше не показывается: клик уже был.
+## Разблокировка звука и пауза.
 ## Esc отпускает курсор (браузер делает это и сам) — пауза: «Продолжить», «Настройки», «В главное меню» (с
 ## подтверждением «Прогресс потеряется. Выйти?»). Клик мимо пунктов или «Продолжить» — захватить курсор, играть дальше.
 ## Пока открыто главное меню или конец демо (blocked), пауза не показывается.
@@ -22,7 +20,6 @@ var _confirm: Control
 var _confirm_list: MenuList
 var _title: Label
 
-@onready var _start_panel: Control = $StartPanel
 @onready var _resume_panel: Control = $ResumePanel
 
 
@@ -30,17 +27,22 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("click_to_start")
 	_resume_panel.hide()
-	_start_panel.gui_input.connect(_on_panel_input)
 	Settings.load_and_apply()
 	_build_pause()
-	if GameState.clicked_once:
-		# Вернулись в главное меню: клик уже был, звук разрешён
-		_start_panel.hide()
-		_started = true
+	_started = GameState.clicked_once
+	if _started:
 		started.emit.call_deferred()
-	else:
-		_start_panel.show()
-		get_tree().paused = true
+
+
+func _input(event: InputEvent) -> void:
+	if _started or not (event is InputEventKey or event is InputEventMouseButton):
+		return
+	if event.is_pressed() and not event.is_echo():
+		get_viewport().set_input_as_handled()
+		_started = true
+		GameState.clicked_once = true
+		AudioManager.unlock()
+		started.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -80,20 +82,6 @@ func _process(_delta: float) -> void:
 
 func is_started() -> bool:
 	return _started
-
-
-func _on_panel_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed):
-		return
-	get_viewport().set_input_as_handled()
-	if not _started:
-		_started = true
-		GameState.clicked_once = true
-		_start_panel.hide()
-		get_tree().paused = false
-		AudioManager.unlock()
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		started.emit()
 
 
 # ─── Пауза ───────────────────────────────────────────────────────────────────
