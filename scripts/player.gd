@@ -78,6 +78,15 @@ var stamina := 0.0
 ## Взгляд, присед и светильник катсцена меняет сама — через set_look(), crouch(), set_lamp().
 var locked := false
 
+var cover: Node3D
+
+func concealed_from(observer: Vector3) -> bool:
+	if not cover or not _crouched or GameState.lamp_out or carrying:
+		return false
+	var p := cover.to_local(observer)
+	return absf(p.x) > 0.66 or absf(p.z) > 0.52
+
+
 var _crouched := false
 ## Когда последний раз встал из приседа, с (Time): шум шагов после этого нарастает (HeroHands, STAND_RISE_*).
 var stood_up_at := -100.0
@@ -416,6 +425,7 @@ func crouch(on: bool) -> void:
 
 ## Перенести героя (чекпойнт): точка ног, взгляд по горизонтали; тело и камера встают сразу.
 func teleport(pos: Vector3, yaw: float, pitch := 0.0) -> void:
+	cover = null
 	global_position = pos
 	velocity = Vector3.ZERO
 	set_look(yaw, pitch)

@@ -49,10 +49,14 @@ const SMOKE_RISE := 0.4
 const SMOKE_SIZE := Vector2(0.5, 1.8)
 
 
+var _puff: ImageTexture
+
 func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Smoke"
-	p.amount = SMOKE_AMOUNT
+	p.amount = SMOKE_AMOUNT if radius > 0.3 else 13
+	p.visibility_range_end = 32.0
+	p.fixed_fps = 20
 	p.lifetime = SMOKE_LIFE
 	p.preprocess = SMOKE_LIFE
 	p.local_coords = false
@@ -69,8 +73,8 @@ func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
 	p.angle_max = 360.0
 	p.angular_velocity_min = -8.0
 	p.angular_velocity_max = 8.0
-	p.scale_amount_min = SMOKE_SIZE.x
-	p.scale_amount_max = SMOKE_SIZE.x * 1.3
+	p.scale_amount_min = SMOKE_SIZE.x * minf(radius * 2.4, 1.0)
+	p.scale_amount_max = p.scale_amount_min * 1.3
 	# Предел кривой — до точек (иначе значение 3,6 обрезается до 1 и клуб не растёт)
 	var sc := Curve.new()
 	sc.max_value = SMOKE_SIZE.y / SMOKE_SIZE.x
@@ -90,7 +94,9 @@ func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
 	p.mesh = quad
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/smoke_particles.gdshader")
-	mat.set_shader_parameter("puff_texture", _puff_texture())
+	if not _puff:
+		_puff = _puff_texture()
+	mat.set_shader_parameter("puff_texture", _puff)
 	p.material_override = mat
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.position = pos
@@ -112,6 +118,38 @@ static func _puff_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+# Остывшие хлопья в воздухе над углями. У каждой частицы есть толщина.
+func _ash(pos: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Ash"
+	p.position = pos + Vector3.UP * 1.85
+	p.amount = 42
+	p.lifetime = 5.0
+	p.preprocess = p.lifetime
+	p.fixed_fps = 18
+	p.visibility_range_end = 12.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(1.35, 0.22, 1.45)
+	p.direction = Vector3.DOWN
+	p.gravity = Vector3(0.025, -0.07, 0)
+	p.spread = 32
+	p.initial_velocity_min = 0.13
+	p.initial_velocity_max = 0.2
+	p.angular_velocity_min = -170
+	p.angular_velocity_max = 170
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.1
+	var m := BoxMesh.new()
+	m.size = Vector3(0.023, 0.009, 0.017)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.54, 0.45, 0.36)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material = mat
+	p.mesh = m
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 ## Создать меши под узлом parent. Вызвать один раз в конце сборки.
 func commit(parent: Node3D) -> void:
 	var tex := _texture()
@@ -122,6 +160,8 @@ func commit(parent: Node3D) -> void:
 	}
 	for sm: Array in _smokes:
 		parent.add_child(_smoke_particles(sm[0], sm[1]))
+		if sm[1] < 0.3:
+			parent.add_child(_ash(sm[0]))
 	for kind in _quads:
 		var list: Array = _quads[kind]
 		if list.is_empty():

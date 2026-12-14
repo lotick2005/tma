@@ -29,6 +29,7 @@ const float WARM_GAIN = 0.85;
 uniform sampler2D albedo_texture : source_color, filter_nearest, repeat_enable, hint_default_white;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 // Собственная подсветка 0..1 (руки и светильник в кадре подсвечивает огонь).
+uniform bool cloth_wind = false;
 uniform bool bloodied = false;
 uniform float key_glint = 0.0;
 uniform float self_illum : hint_range(0.0, 1.0) = 0.0;
@@ -52,6 +53,10 @@ varying float affine_k;
 varying float fog_k;
 
 void vertex() {
+	if (cloth_wind) {
+		float phase = TIME * 1.63 + UV2.y * 3.4 - UV2.x * 2.1;
+		VERTEX.xz += UV2.x * UV2.x * vec2(0.026 * sin(phase), 0.045 * sin(phase + 1.2) + 0.019 * sin(phase * 2.2));
+	}
 	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pulled = view_pos;
 	if (depth_pull_base > 0.0) {

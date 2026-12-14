@@ -436,10 +436,18 @@ func _use_door() -> void:
 	var at := _door_center + Vector3.UP * 1.1
 	var outside := (_player.global_position - _door_center).dot(_door_out) > 0.0
 	if not outside:
-		# Изнутри не открыть: засов снаружи
+		# Рукой изнутри не достать. Бросок по стопору обрабатывает Refuge.
 		AudioManager.play_3d("gate_rattle", at, {"db": -6.0, "pitch": 1.2})
 		NoiseSystem.make_noise(at, 5.0, "impact", self)
+		_message("Стопор с крестом… сбить бы его.", 2.5)
 		return
+	release_bolt()
+
+
+func release_bolt() -> void:
+	if GameState.bolt_open:
+		return
+	var at := _door_center + Vector3.UP * 1.1
 	GameState.bolt_open = true
 	AudioManager.play_3d("bolt_clank", at)
 	AudioManager.play_3d("wood_strain", at, {"db": -10.0, "pitch": 1.2})
