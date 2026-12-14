@@ -79,6 +79,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if not try_lamp() and not try_read():
 			try_pick()
+	elif _player.nook != "":
+		return
 	elif event.is_action_pressed("throw"):
 		start_throw()
 	elif event.is_action_released("throw"):

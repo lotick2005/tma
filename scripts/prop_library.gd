@@ -1233,6 +1233,26 @@ static func _make_quern() -> Mesh:
 ## Устье цистерны: каменный круглый бортик (снаружи, сверху и изнутри — до тёмной воды), без крышки.
 ## Полировка демо 12: раньше внутренней стенки почти не было (8 см под краем) и сквозь кольцо было видно насквозь —
 ## теперь кольцо замкнуто: внешняя стенка, верх, внутренняя стенка до воды, вода — тёмный диск.
+static func _make_well_line() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3.DOWN * 0.5, Vector3(0.018,1,0.018), Tile.SACK)
+	return b.commit()
+
+
+static func _make_rotting_slats() -> Mesh:
+	var b := PB.new()
+	for i in 4:
+		var rot := Basis(Vector3.BACK, [0.07,-0.09,0.04,-0.13][i])
+		var pos := Vector3(0,0.92 + i*0.19,-0.19)
+		b.box(pos, Vector3(0.91-i*0.02,0.132,0.044), Tile.WOOD_DARK if i%2 else Tile.WOOD, rot)
+		for side in [-1,1]:
+			b.box(pos + rot * Vector3(0.34*side,0,-0.025), Vector3(0.033,0.035,0.012), Tile.IRON)
+		b.box(pos + rot * Vector3(0.1*i-0.18,0.023,-0.024),Vector3(0.19,0.014,0.006),Tile.SOOT,rot)
+	for x in [-0.34,0.34]:
+		b.box(Vector3(x,1.2,-0.082),Vector3(0.086,0.88,0.164),Tile.WOOD_DARK)
+	return b.commit()
+
+
 static func _make_cistern() -> Mesh:
 	var b := PB.new()
 	# Наружу: стенка от земли, верх кольца; внутрь: стенка вниз до воды (профиль идёт вниз — грани смотрят к оси)

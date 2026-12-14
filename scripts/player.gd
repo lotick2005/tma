@@ -79,8 +79,12 @@ var stamina := 0.0
 var locked := false
 
 var cover: Node3D
+var nook := ""
+var nook_eye := 0.0
 
 func concealed_from(observer: Vector3) -> bool:
+	if nook != "":
+		return true
 	if not cover or not _crouched or GameState.lamp_out or carrying:
 		return false
 	var p := cover.to_local(observer)
@@ -155,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_orbit_dist = maxf(0.6, _orbit_dist - 0.2)
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				_orbit_dist = minf(6.0, _orbit_dist + 0.2)
-	if locked:
+	if locked or (nook != "" and not event is InputEventMouseMotion):
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if _orbit and _orbit.current:
@@ -173,6 +177,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if nook != "":
+		velocity = Vector3.ZERO
+		_head.position = Vector3.UP*nook_eye
+		return
 	if GameState.god_mode:
 		_fly(delta)
 		return
@@ -358,6 +366,9 @@ func eye_basis() -> Basis:
 ## Камеру ставит тело (hero_body.gd): глаза — на кости головы. pos — в осях Player. Плюс выглядывание (lean):
 ## вбок и чуть ниже, но не дальше стены.
 func place_camera(pos: Vector3) -> void:
+	if nook != "":
+		_head.position = Vector3.UP*nook_eye
+		return
 	if absf(lean) > 0.001:
 		var side := Vector3(lean * lean_offset, -absf(lean) * 0.04, 0.0)
 		var q := PhysicsShapeQueryParameters3D.new()

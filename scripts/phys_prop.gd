@@ -17,6 +17,7 @@ var info: Dictionary = {}
 ## Менеджер (черепки после удара, счёт тел).
 var manager: Node
 
+var _strike_window := 0
 var _prev_vel := Vector3.ZERO
 var _prev_ang := Vector3.ZERO
 var _skip := 0
@@ -140,6 +141,7 @@ func launch(velocity: Vector3, spin: Vector3) -> void:
 	sleeping = false
 	linear_velocity = velocity
 	angular_velocity = spin
+	_strike_window = 3 if velocity.length() >= 2.3 else 0
 	_prev_vel = velocity
 	_prev_ang = spin
 	_skip = 2
@@ -162,6 +164,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		if speed >= S.MIN_SPEED and _cooldown <= 0.0 and _quiet <= 0.0:
 			_cooldown = S.HIT_COOLDOWN
 			_impact.call_deferred(speed)
+	# CCD может погасить скорость за шаг до сигнала body_entered.
+	if contacts == 0 and v.length() >= 2.3:
+		_strike_window = 3
+	else:
+		_strike_window = maxi(0, _strike_window - 1)
 	if contacts == 0:
 		_free_vel = v
 		_since_free = 0
@@ -194,7 +201,7 @@ func _impact(speed: float) -> void:
 func _on_body_hit(body: Node) -> void:
 	if not _broken and _quiet <= 0.0 and body.has_meta("on_strike"):
 		var speed := maxf(_prev_vel.length(), _free_vel.length() if _since_free <= 2 else 0.0)
-		if speed >= 2.3:
+		if speed >= 2.3 or _strike_window > 0:
 			var hit: Callable = body.get_meta("on_strike")
 			hit.call_deferred()
 	if _broken or not body is PhysProp:

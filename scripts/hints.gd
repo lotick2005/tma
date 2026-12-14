@@ -51,7 +51,7 @@ func request(id: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _player or get_tree().paused or _player.locked or Awaken.busy or not GameState.intro_done:
+	if not _player or _player.nook != "" or get_tree().paused or _player.locked or Awaken.busy or not GameState.intro_done:
 		_label.hide()
 		return
 	if _player.is_crouched():
