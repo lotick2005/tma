@@ -159,6 +159,10 @@ var _hidden := 0.0
 var _lost_hidden := false
 var _vision_timer := 0.0
 var _lamp_seen_cool := 0.0
+var _listen := 0.0
+var _listen_cool := 0.0
+var _listen_at := Vector3.ZERO
+var _bow := 0.0
 var _twitch_timer := 5.0
 var _twitch := 0.0
 var _twitch_rot := Vector3.ZERO
@@ -254,6 +258,9 @@ func _ready() -> void:
 			if em.twin:
 				em.twin.pitch_scale = _chant_pitch
 	_rustle_every = randi_range(2, 3)
+	_listen = 0
+	_listen_cool = 0
+	_bow = 0
 	_twitch_timer = randf_range(twitch_min, twitch_max)
 	_label = Label3D.new()
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -424,6 +431,7 @@ func _update_startle(delta: float) -> void:
 
 ## Услышал шум в точке pos.
 func hear(pos: Vector3) -> void:
+	_listen = 0.0
 	var now := Time.get_ticks_msec() / 1000.0
 	_heard_times.append(now)
 	while not _heard_times.is_empty() and now - _heard_times[0] > repeat_window:
@@ -547,12 +555,41 @@ func _enter(s: State, force := false) -> void:
 	state_changed.emit(self, state)
 
 
+# Святой ненадолго замирает у укрытия. Новый шум, погоня или выход героя прерывают осмотр.
+func _listening(delta: float) -> bool:
+	_listen_cool -= delta
+	if not _player or _player.locked or state not in [State.WANDER,State.SEARCH,State.INVESTIGATE,State.ALERT]:
+		_listen = 0
+	elif not _player.concealed_from(global_position):
+		_listen = 0
+	elif _listen > 0.0:
+		_listen -= delta
+	elif _listen_cool <= 0.0:
+		var at := _player.global_position
+		var d := global_position.distance_to(at)
+		if d < 2.45 and d > 0.75 and _clear_to(at + Vector3.UP*1.14):
+			_listen_at = at
+			_listen = 2.65
+			_listen_cool = 15.0
+			AudioManager.play_3d("saint_sniff",head_point())
+	var target := sin(_listen*PI/2.65) if _listen > 0 else 0.0
+	_bow = move_toward(_bow,target,delta*1.8)
+	return _listen > 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	else:
 		velocity.y = 0.0
 	_look(delta)
+	if _listening(delta):
+		_turn_toward(_listen_at,delta,4.0)
+		_move(Vector3.ZERO,0,delta)
+		character.play("idle_old",0.35)
+		_update_sounds(delta)
+		_report_threat()
+		return
 	var want := Vector3.ZERO
 	var speed := 0.0
 	var direct := false
@@ -1246,6 +1283,10 @@ func _process(delta: float) -> void:
 
 ## Из модификатора скелета, поверх анимации: рывок головы и плеч; удар камнем (катсцена).
 func _apply_pose() -> void:
+	if _bow > 0.001:
+		var axis := (character.skeleton.global_basis.inverse()*global_basis.x).normalized()
+		_rotate_bone(_bones.Spine,Basis(axis,-0.43*_bow))
+		_rotate_bone(_bones.Neck,Basis(axis,-0.22*_bow))
 	if _twitch_w > 0.001:
 		var e := _twitch_rot * _twitch_w
 		var chest: int = _bones.UpperChest if _bones.UpperChest >= 0 else _bones.Spine

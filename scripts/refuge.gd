@@ -10,12 +10,18 @@ var _exclude: Array[RID]
 var _home: float
 var _check := 0.0
 var _speaks := false
+var departed := false
+var trail: MeshInstance3D
+var _body: StaticBody3D
 var _seen := false
 var _ring := 0.0
 
 
 func build(level: Node3D, placer: PropPlacer) -> void:
 	process_physics_priority = -5
+	var cell: Vector2i = D.COURTYARD.trail
+	trail = placer.place_node("blood_drag",level.cell_point(cell.x, cell.y),-PI/4,self,{"on":"over","lift":0.012,"scale":0.72})
+	trail.hide()
 	for row in D.HIDES:
 		var at: Vector3 = level.cell_point(row[0], row[1])
 		if row.size() > 3:
@@ -46,6 +52,7 @@ func build(level: Node3D, placer: PropPlacer) -> void:
 func start(hero: Player, actor: CutsceneActor, body: StaticBody3D, chain: KeyChain) -> void:
 	player = hero
 	survivor = actor
+	_body = body
 	keys = chain
 	_home = survivor.rotation.y
 	_exclude = [body.get_rid(), hero.get_rid()]
@@ -78,10 +85,22 @@ func _physics_process(delta: float) -> void:
 		if absf(p.x) < 0.61 and absf(p.z) < 0.47 and absf(p.y) < 0.45:
 			player.cover = screen
 			break
+	if departed:
+		return
 	_check -= delta
 	var d := player.global_position - survivor.global_position
 	if _check <= 0.0:
 		_check = 0.16
+		# Только после разговора и ухода за пределы дома. Не исчезать в поле зрения.
+		if _speaks and d.length_squared() > 64.0:
+			var ray := PhysicsRayQueryParameters3D.create(player.eye_camera().global_position,survivor.head_point(),1,_exclude)
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty() or player.eye_camera().is_position_behind(survivor.global_position):
+				departed = true
+				survivor.hide()
+				survivor.process_mode = PROCESS_MODE_DISABLED
+				_body.collision_layer = 0
+				trail.show()
+				return
 		var near := d.length_squared() < 625.0
 		if near != survivor.visible:
 			survivor.visible = near

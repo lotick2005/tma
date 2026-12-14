@@ -302,6 +302,8 @@ func _build_props() -> void:
 	_build_aftermath(props, split)
 	props.place_list(D.HOUSE_DETAILS)
 	props.weathering()
+	add_child(_yard)
+	_yard.build(self, _placer)
 	add_child(_siege)
 	_siege.build(self, _placer)
 	add_child(_refuge)
@@ -611,6 +613,7 @@ func _build_navigation() -> void:
 
 
 ## Горожанин прячется у стены в разорённом доме.
+var _yard := preload("res://scripts/courtyard.gd").new()
 var _siege := preload("res://scripts/siege.gd").new()
 var _refuge := preload("res://scripts/refuge.gd").new()
 var _survivor: CutsceneActor
@@ -696,6 +699,7 @@ func _start_stealth() -> void:
 			sn.object_hearing = w.object_hearing
 	_place_first_saint()
 	_keys.start(_player, _phys)
+	_yard.start(_player, _keys, _glints)
 	for e in D.CHECKPOINTS:
 		var area := Area3D.new()
 		area.name = "Checkpoint_" + e[0]
@@ -855,6 +859,7 @@ func _on_caught(saint: Saint) -> void:
 
 ## В черноте после «поймали»: герой — к последнему чекпойнту, святые — по местам.
 func _respawn() -> void:
+	_yard.leave()
 	_pending_checkpoint = []
 	_restore_snapshot()
 	if _keys:

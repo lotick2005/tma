@@ -468,6 +468,9 @@ func _target() -> Array:
 		if Vector2(_player.global_position.x - pp.x, _player.global_position.z - pp.z).length() < float(D.KEY_CHAIN.ladder.place_radius):
 			return ["put", 0, "ПКМ — поставить"]
 		return ["carry", 0, ""]
+	var extra: Array = _lvl._yard.target(eye, look)
+	if not extra.is_empty():
+		return extra
 	for i in 3:
 		var n: Node3D = _key_nodes[i]
 		if n and is_instance_valid(n) and _sees(eye, look, n.global_position + Vector3.UP * 0.02, REACH, REACH_ANGLE):
@@ -507,6 +510,8 @@ func interact() -> bool:
 	if t.is_empty():
 		return false
 	match t[0]:
+		"yard":
+			_lvl._yard.use(t[1])
 		"key":
 			_take_key(t[1])
 		"ladder":
@@ -576,6 +581,8 @@ func _process(delta: float) -> void:
 	var t := [] if hidden else _target()
 	_shake_t -= delta
 	_msg_t -= delta
+	if _player and _player.nook != "":
+		_msg_t = 0
 	_prompt.text = _msg if _msg_t > 0.0 and not hidden else ("" if t.is_empty() else String(t[2]))
 	# Балки сгоревшего дома: выше земли на 2,5 м и внутри дома — только шагом
 	if _player:

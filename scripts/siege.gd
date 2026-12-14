@@ -84,7 +84,7 @@ func _aim() -> StaticBody3D:
 func _input(event: InputEvent) -> void:
 	if event.is_action_released("interact"):
 		grip = null
-	if not hero or hero.locked or hero.carrying or get_tree().paused or Cutscenes.playing:
+	if not hero or hero.nook != "" or hero.locked or hero.carrying or get_tree().paused or Cutscenes.playing:
 		return
 	if global_position.distance_squared_to(hero.global_position) > 15.0:
 		return
