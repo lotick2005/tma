@@ -302,6 +302,10 @@ func _build_props() -> void:
 	_build_aftermath(props, split)
 	props.place_list(D.HOUSE_DETAILS)
 	props.weathering()
+	add_child(_siege)
+	_siege.build(self, _placer)
+	add_child(_refuge)
+	_refuge.build(self, _placer)
 	CorpsePlacer.free_models()
 	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
 	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
@@ -607,6 +611,8 @@ func _build_navigation() -> void:
 
 
 ## Горожанин прячется у стены в разорённом доме.
+var _siege := preload("res://scripts/siege.gd").new()
+var _refuge := preload("res://scripts/refuge.gd").new()
 var _survivor: CutsceneActor
 
 func _spawn_survivor() -> void:
@@ -631,6 +637,8 @@ func _spawn_survivor() -> void:
 	collision.position.y = shape.height * 0.5
 	body.add_child(collision)
 	_survivor.add_child(body)
+	_refuge.start(_player, _survivor, body, _keys)
+	_siege.start(_player, _keys)
 
 
 ## После тьмы: предметы с физикой, святые, чекпойнты (один раз).
@@ -851,6 +859,7 @@ func _respawn() -> void:
 	_restore_snapshot()
 	if _keys:
 		_keys.on_respawn()
+		_siege.reset()
 	_player.teleport(GameState.checkpoint_position + Vector3.UP * 0.05, GameState.checkpoint_yaw)
 	for sn in _saints:
 		if sn != _first_saint:

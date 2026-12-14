@@ -272,6 +272,7 @@ const PROPS := {
 	"toy_bird": {"collide": Vector3.ZERO, "low": true},
 	"toy_cart": {"collide": Vector3.ZERO, "low": true},
 	"hearth_embers": {"low": true, "collide": Vector3.ZERO,
+		"smoke": [[Vector3(0, 0.13, 0), 0.23]],
 		"glow": [[Vector3(0.05, 0.08, 0.0), 0.1, 0.8], [Vector3(-0.1, 0.07, 0.08), 0.07, 0.6], [Vector3(0.0, 0.1, -0.1), 0.06, 0.5]]},
 	# Миска с недоеденным — модель prop_bowl, внутри похлёбка (bowl_stew)
 	"bowl_food": {"collide": Vector3.ZERO, "model": "prop_bowl", "mm": true, "low": true, "also": [["bowl_stew", Vector3.ZERO, 0.0]]},
@@ -327,7 +328,10 @@ const PROPS := {
 	"water_trough": {"collide": Vector3(1.4, 0.45, 0.5)},
 	# Двери: кровавые отпечатки ладоней и царапины (на створке), мебель, которой заваливают дверь изнутри
 	"blood_hands": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
-	"curtain": {"collide": Vector3.ZERO},
+	"curtain": {"collide": Vector3.ZERO, "mat": "wind"},
+	"hide_screen": {"collide": Vector3.ZERO, "mat": "wind", "upright_only": true},
+	"bronze_pan": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
+	"latch_pin": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	# Фасады: деревянная горница-балкон, навесы трёх цветов, решётка на окне, наружная лестница к горнице
 	"balcony": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"awning_ochre": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},

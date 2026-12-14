@@ -2,6 +2,9 @@ class_name Hints
 extends CanvasLayer
 
 const TEXT := {
+	"hide_dark": "F — убрать светильник",
+	"hide_low": "C — спрятаться",
+	"hidden": "В укрытии",
 	"crouch": "C — присесть",
 	"lamp": "F — светильник",
 	"take_lamp": "ПКМ — взять",
@@ -74,6 +77,9 @@ func _current() -> String:
 	if not hands:
 		return ""
 	var done := GameState.hints_shown
+	if _player.cover and not _player.carrying:
+		var id := "hide_dark" if GameState.lamp_out else ("hidden" if _player.is_crouched() else "hide_low")
+		return "" if done.has(id) else id
 	if not done.has("take_lamp") and hands.lamp_pickable():
 		return "take_lamp"
 	var cam := _player.eye_camera()

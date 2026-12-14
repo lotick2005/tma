@@ -192,6 +192,11 @@ func _impact(speed: float) -> void:
 
 ## Попал брошенный предмет (камень, черепок): летел быстрее hit_break — глина разбилась.
 func _on_body_hit(body: Node) -> void:
+	if not _broken and _quiet <= 0.0 and body.has_meta("on_strike"):
+		var speed := maxf(_prev_vel.length(), _free_vel.length() if _since_free <= 2 else 0.0)
+		if speed >= 2.3:
+			var hit: Callable = body.get_meta("on_strike")
+			hit.call_deferred()
 	if _broken or not body is PhysProp:
 		return
 	var p := body as PhysProp

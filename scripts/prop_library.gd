@@ -19,6 +19,7 @@ const ATLAS_ROWS := 8
 ## Свойства предметов (коллизия, огоньки, модель, на что ставить…) — реестр data/props.gd (PROPS).
 const P := preload("res://data/props.gd")
 
+static var _wind: ShaderMaterial
 static var _material: ShaderMaterial
 static var _meshes := {}
 
@@ -47,6 +48,11 @@ static func base_material(kind: String) -> ShaderMaterial:
 	if inf.has("model"):
 		return CharacterModel.material(inf.model)
 	match inf.get("mat", ""):
+		"wind":
+			if not _wind:
+				_wind = material().duplicate()
+				_wind.set_shader_parameter("cloth_wind", true)
+			return _wind
 		"trail":
 			return trail_material()
 		"blood":
@@ -1518,8 +1524,85 @@ static func _make_table_overturned() -> Mesh:
 static func _make_curtain() -> Mesh:
 	var b := PB.new()
 	b.box(Vector3(0, 2.05, 0), Vector3(1.05, 0.04, 0.04), Tile.WOOD_DARK)
-	b.quad(Vector3(-0.5, 2.03, 0.0), Vector3(0.3, 2.03, 0.0), Vector3(0.22, 0.02, -0.04), Vector3(-0.5, 0.02, 0.0), Tile.SACK, true)
-	b.quad(Vector3(0.3, 2.03, 0.0), Vector3(0.5, 2.03, 0.0), Vector3(0.48, 0.3, 0.06), Vector3(0.36, 0.25, 0.1), Tile.SACK, true)
+	_drape(b, 1.0, 2.03, Tile.SACK, 0.26)
+	return _wind_mesh(b, 2.03)
+
+
+# Две половины со складками, разрезом и тканой каймой.
+static func _drape(b: PB, width: float, top: float, tile: int, split := 0.0) -> void:
+	for side in [-1.0, 1.0]:
+		var last := []
+		for x in 9:
+			var u := x / 8.0
+			var edge := lerpf(split, side * width * 0.48, u)
+			var col := []
+			for t in [0.0, 0.19, 0.42, 0.68, 0.85, 0.89, 0.92, 1.0]:
+				var open: float = side * (1.0-u) * (0.012 + 0.065 * t)
+				col.append(Vector3(edge + open, top - (top - 0.055) * t + 0.026 * t * sin(x * 1.87),
+					0.036 * cos(x * 2.45) + 0.015 * sin(t * PI + x)))
+			if x > 0:
+				for y in 7:
+					var cloth := Tile.CLOTH_OCHRE if y == 4 else (Tile.CLOTH_RED if y == 5 else tile)
+					b.quad(last[y], col[y], col[y+1], last[y+1], cloth, true)
+			last = col
+
+
+static func _make_hide_screen() -> Mesh:
+	var b := PB.new()
+	for side in [-1, 1]:
+		for z in [-0.52, 0.52]:
+			b.box(Vector3(side * 0.66, 0.93, z), Vector3(0.055, 1.86, 0.055), Tile.WOOD)
+		b.box(Vector3(0, 1.82, side * 0.52), Vector3(1.33, 0.04, 0.045), Tile.WOOD_DARK)
+		b.box(Vector3(side * 0.66, 1.82, 0), Vector3(0.045, 0.04, 1.05), Tile.WOOD_DARK)
+	# Расшитые полосы видны даже в сумерках.
+	for i in 4:
+		var rot := Basis(Vector3.UP, i * PI * 0.5)
+		b.xf = Transform3D(rot, rot * Vector3.FORWARD * (0.52 if i%2 == 0 else 0.66))
+		_drape(b, 1.32 if i%2 == 0 else 1.04, 1.82, Tile.CLOTH_BLUE)
+	return _wind_mesh(b, 1.82)
+
+
+static func _wind_mesh(b: PB, top: float) -> ArrayMesh:
+	var a := b.commit().surface_get_arrays(0)
+	var weights := PackedVector2Array()
+	for i in a[Mesh.ARRAY_VERTEX].size():
+		var v: Vector3 = a[Mesh.ARRAY_VERTEX][i]
+		var uv: Vector2 = a[Mesh.ARRAY_TEX_UV][i]
+		var tile := floori(uv.x * 4) + 4 * floori(uv.y * ATLAS_ROWS)
+		var k := 0.0 if tile in [Tile.WOOD, Tile.WOOD_DARK] else clampf(1.0 - v.y/top, 0, 1)
+		weights.append(Vector2(k, v.x + v.z))
+	a[Mesh.ARRAY_TEX_UV2] = weights
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return out
+
+
+# Подвес на стене. Чаша и стопор принимают удары только по своей лицевой части.
+static func _make_bronze_pan() -> Mesh:
+	return _hanging(false)
+
+
+static func _make_latch_pin() -> Mesh:
+	return _hanging(true)
+
+
+static func _hanging(pin: bool) -> Mesh:
+	var b := PB.new()
+	var r := 0.21 if pin else 0.32
+	b.box(Vector3(0, 1.94, -0.13), Vector3(0.09, 0.1, 0.26), Tile.WOOD)
+	for side in [-1, 1]:
+		b.box(Vector3(side * 0.037, 1.7, -0.204), Vector3(0.018, 0.48, 0.02), Tile.SACK)
+	var center := Vector3(0, 1.48, -0.21)
+	var rot := Basis(Vector3.RIGHT, -PI * 0.5)
+	b.lathe([Vector2(0,-0.025), Vector2(r,-0.02), Vector2(r,0.022), Vector2(r*0.8,0.039),
+		Vector2(r*0.55,0.022), Vector2(r*0.27,0.065), Vector2(0,0.065)], 16, Tile.COIN if pin else Tile.METAL, center, rot)
+	if not pin:
+		b.lathe([Vector2(0.27,0.04),Vector2(0.255,0.048),Vector2(0.24,0.04)], 16, Tile.IRON, center, rot)
+		b.lathe([Vector2(0.09,0.065),Vector2(0.055,0.095),Vector2(0,0.1)], 12, Tile.COIN, center, rot)
+	if pin:
+		b.box(center + Vector3.FORWARD * 0.075, Vector3(0.075,0.39,0.024), Tile.CLOTH_RED)
+		b.box(center + Vector3.FORWARD * 0.08, Vector3(0.37,0.075,0.024), Tile.CLOTH_RED)
+		b.box(Vector3(-0.45,1.94,-0.085), Vector3(0.9,0.036,0.035), Tile.SACK)
 	return b.commit()
 
 

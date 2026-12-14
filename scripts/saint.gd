@@ -455,7 +455,7 @@ func _look(delta: float) -> void:
 	if _vision_timer > 0.0 or _player == null or state == State.CATCH or state == State.SCENE or GameState.god_mode:
 		return
 	_vision_timer = 0.15
-	if _player.locked:
+	if _player.locked or _player.concealed_from(global_position):
 		return
 	var to := _player.global_position - global_position
 	to.y = 0.0
@@ -486,6 +486,8 @@ func _look(delta: float) -> void:
 func _player_hidden() -> bool:
 	if _player == null or GameState.lamp_out:
 		return false
+	if _player.concealed_from(global_position):
+		return true
 	var chest := _player.global_position + Vector3.UP * (0.9 if _player.is_crouched() else 1.3)
 	return not _clear_to(chest)
 
@@ -628,7 +630,7 @@ func _physics_process(delta: float) -> void:
 			# Вплотную чует; пока слышит шаги — идёт прямо на героя, а не на место прошлого шага.
 			# Укрывшегося без света «вплотную» не чует: только если услышал шаг
 			if _player and not _player.locked and not GameState.god_mode and ((not hid and global_position.distance_to(_player.global_position) < sight_close * 1.4)
-					or Time.get_ticks_msec() / 1000.0 - _step_heard < 1.0):
+					or (not _player.concealed_from(global_position) and Time.get_ticks_msec() / 1000.0 - _step_heard < 1.0)):
 				_target = _player.global_position
 			if not _arrived(_target):
 				if not _nav_done(_target):
