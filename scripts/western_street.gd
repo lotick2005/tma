@@ -1802,9 +1802,10 @@ func _build_lights() -> void:
 		var fl := OmniLight3D.new()
 		fl.name = "Fire_" + String(f.kind)
 		fl.light_color = Color(1.0, 0.55, 0.25)
-		fl.light_energy = f.energy
+		# У ворот два огня перекрываются с тёплым пятном в вершинах.
+		fl.light_energy = float(f.energy) * (0.46 if f.kind == "brazier" else 1.0)
 		fl.omni_range = f.range
-		fl.omni_attenuation = 0.9
+		fl.omni_attenuation = 1.32 if f.kind == "brazier" else 0.9
 		fl.shadow_enabled = false
 		fl.position = f.light
 		fl.set_script(preload("res://scripts/flicker_light.gd"))

@@ -1,4 +1,4 @@
-name: Plaza lighting screenshots
+name: Night lighting screenshots
 on:
   push:
     branches: [codex/cinematic-daylight]
@@ -26,6 +26,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/screens/$mode"
           timeout 240 xvfb-run -a -s "-screen 0 1280x960x24" .tools/godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s tools/tests/qa_polish11.gd -- "$RUNNER_TEMP/screens/$mode" night
           test -s "$RUNNER_TEMP/screens/$mode/000.png"
+          test -s "$RUNNER_TEMP/screens/$mode/027.png"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
