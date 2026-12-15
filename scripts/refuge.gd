@@ -61,9 +61,7 @@ func start(hero: Player, actor: CutsceneActor, body: StaticBody3D, chain: KeyCha
 func _strike(kind: String) -> void:
 	if not player:
 		return
-	if kind == "latch_pin":
-		keys.release_bolt()
-	elif _ring <= 0.0:
+	if _ring <= 0.0:
 		_ring = 2.4
 		var at: Vector3 = targets[kind].global_position
 		for i in 3:
@@ -76,9 +74,6 @@ func _physics_process(delta: float) -> void:
 	if not player:
 		return
 	_ring -= delta
-	if GameState.bolt_open and targets.has("latch_pin"):
-		targets.latch_pin.get_parent().queue_free()
-		targets.erase("latch_pin")
 	player.cover = null
 	for screen in screens:
 		var p := screen.to_local(player.global_position)
@@ -113,7 +108,7 @@ func _physics_process(delta: float) -> void:
 		survivor.anim = "kneel_inspect" if alarm else ("kneel_idle" if _seen else "crouch_idle")
 		if _seen and not _speaks and d.length_squared() < 12.25:
 			_speaks = true
-			keys._message("Тише… За ткань. Пригнись и гаси свет.", 3.5)
+			keys._message("Погасло солнце. Отец постучал.\nМы похоронили его весной.", 7.0)
 	if survivor.visible:
 		var yaw := atan2(-d.x, -d.z) if _seen else _home
 		survivor.rotation.y = lerp_angle(survivor.rotation.y, yaw, 1.0 - exp(-4.0 * delta))

@@ -188,11 +188,11 @@ psx_daylight_fill={
 
 psx_snap_pixels={
 "type": "float",
-"value": 1.0
+"value": 0.0
 }
 psx_affine={
 "type": "float",
-"value": 1.0
+"value": 0.0
 }
 psx_affine_near={
 "type": "float",

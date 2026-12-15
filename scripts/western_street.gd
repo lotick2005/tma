@@ -484,6 +484,7 @@ func _process(delta: float) -> void:
 		_update_fire_shadow()
 	if _stealth:
 		_check_first_saint()
+		_advance_patrol(floori(_player.global_position.z - _quarter.z0))
 		_update_lure(delta)
 		_check_peek_hint()
 		if not _pending_checkpoint.is_empty() and not _control_busy():
@@ -747,7 +748,25 @@ func _spawn_saint(variant: int, at: Vector3, yaw: float, points: Array, first_st
 
 
 ## Первый святой: на коленях над телом в переулке, бьёт камнем; после катсцены — бродит (FIRST_SAINT.patrol).
+var _patrol_stage := -1
+
+# Патруль идёт своим ходом к уже посещённому участку дороги.
+func _advance_patrol(row: int) -> void:
+	if not _first_scene or not _first_saint or _first_saint.state != Saint.State.WANDER:
+		return
+	for i in D.ROAD_PATROL.size():
+		var route: Array = D.ROAD_PATROL[i]
+		if i <= _patrol_stage or row > route[0]:
+			continue
+		_patrol_stage = i
+		_first_saint.patrol.clear()
+		for p: Vector2i in route[1]:
+			_first_saint.patrol.append(cell_point(p.x,p.y))
+		_first_saint._patrol_i = 0
+
+
 func _place_first_saint() -> void:
+	_patrol_stage = -1
 	var fs: Dictionary = D.FIRST_SAINT
 	var pts := []
 	for c: Vector2i in fs.patrol:
@@ -1790,8 +1809,8 @@ func _update_fire_shadow() -> void:
 	_shadow_fire = chosen
 	if chosen:
 		chosen.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
-		chosen.shadow_bias = 0.035
-		chosen.shadow_normal_bias = 0.6
+		chosen.shadow_bias = 0.11
+		chosen.shadow_normal_bias = 1.4
 		chosen.shadow_opacity = 0.78
 		chosen.shadow_enabled = true
 

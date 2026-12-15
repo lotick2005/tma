@@ -356,6 +356,8 @@ const PROPS := {
 	"handle": {"model":"prop_handle", "collide":Vector3.ZERO, "on":["over"]},
 	"pail": {"model":"prop_pail", "collide":Vector3.ZERO, "on":["over"]},
 	"cedar_lid": {"model":"prop_cedar_lid", "collide":Vector3.ZERO, "on":["over"]},
+	"cedar_lining": {"collide":Vector3.ZERO, "on":["over"]},
+	"well_dark": {"collide":Vector3.ZERO, "on":["over"]},
 	"well_line": {"collide":Vector3.ZERO, "on":["over"]},
 	"cistern": {"collide": Vector3(1.1, 0.5, 1.1), "stable": true},
 	# Предметы с физикой (этап 5, scripts/phys_prop.gd): один черепок, камень для броска, камень в руке святого

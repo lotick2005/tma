@@ -27,7 +27,7 @@ global uniform float psx_daylight_fill;
 const vec3 WARM_COLOR = vec3(1.0, 0.58, 0.22);
 const float WARM_GAIN = 0.85;
 
-uniform sampler2D albedo_texture : source_color, filter_nearest, repeat_enable, hint_default_white;
+uniform sampler2D albedo_texture : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 uniform vec4 albedo_color : source_color = vec4(1.0);
 // Собственная подсветка 0..1 (руки и светильник в кадре подсвечивает огонь).
 uniform bool cloth_wind = false;
@@ -51,7 +51,7 @@ uniform float depth_pull_k = 0.0;
 // xy — UV, умноженные на w; z — сам w. Деление во fragment() убирает перспективную коррекцию.
 varying vec3 affine_uv;
 varying float affine_k;
-varying float fog_k;
+
 varying vec3 daylight;
 
 void vertex() {
@@ -82,7 +82,7 @@ void vertex() {
 	// Вплотную (до psx_affine_near) — без аффинности, к 2×psx_affine_near — в полную силу
 	affine_k = psx_affine * clamp(clip.w / max(psx_affine_near, 0.001) - 1.0, 0.0, 1.0);
 	// Туман по расстоянию до камеры, как на PS1 — считается в вершинах
-	fog_k = clamp((length(view_pos) - psx_fog_start) / max(psx_fog_end - psx_fog_start, 0.001), 0.0, 1.0);
+
 }
 
 void fragment() {
@@ -95,6 +95,8 @@ void fragment() {
 		discard;
 	}
 	// Итог = свет × albedo + emission, поэтому так получается mix(освещённый цвет, туман, fog_k)
+	// Туман на фрагмент, чтобы на длинных стенах не светились дальние углы.
+	float mist = smoothstep(psx_fog_start, psx_fog_end, length(VERTEX));
 	vec3 albedo = tex.rgb * albedo_color.rgb;
 	if (bloodied) {
 		vec2 p = floor(UV2 * 90.0) / 90.0;
@@ -107,12 +109,12 @@ void fragment() {
 	// Запечённый свет в вершинах: затенение умножает albedo (и свет светильника тоже), тепло — добавочный свет
 	vec3 baked = clamp(mix(vec3(1.0), COLOR.rgb, psx_ao_strength), 0.0, 1.0);
 	float warm = (1.0 - COLOR.a) * psx_warm_strength;
-	ALBEDO = albedo * baked * (1.0 - fog_k);
+	ALBEDO = albedo * baked * (1.0 - mist);
 	float shade = mix(1.0, 0.3 + 0.7 * clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0), self_illum_shade);
 	vec3 glow = albedo * self_illum * shade * self_illum_color + albedo * baked * warm * WARM_COLOR * WARM_GAIN;
 	// Затенение в углах и туман влияют и на отражённый свет.
 	glow += albedo * baked * daylight;
-	EMISSION = mix(glow + key_glint * vec3(1.0, 0.81, 0.46), psx_fog_color.rgb, fog_k);
+	EMISSION = mix(glow + key_glint * vec3(1.0, 0.81, 0.46), psx_fog_color.rgb, mist);
 }
 
 // Ламберт, но вклад одного источника ограничен psx_light_max. Ограничиваем всю тройку RGB

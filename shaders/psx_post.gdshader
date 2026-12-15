@@ -3,9 +3,9 @@ shader_type canvas_item;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 // Бит на канал: 5 — 15-битный цвет PS1, 8 — без урезания.
-uniform float color_bits : hint_range(1.0, 8.0, 1.0) = 5.0;
+uniform float color_bits : hint_range(1.0, 8.0, 1.0) = 6.0;
 // Сила дизеринга: 0 — выкл (видны полосы), 1 — как на PS1.
-uniform float dither_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float dither_strength : hint_range(0.0, 2.0) = 0.32;
 // Яркость (настройка игрока, Settings.gamma): гамма поверх кадра, 1 — как задумано.
 global uniform float psx_gamma;
 

@@ -159,6 +159,7 @@ var _hidden := 0.0
 var _lost_hidden := false
 var _vision_timer := 0.0
 var _lamp_seen_cool := 0.0
+var _near_cover := 0.0
 var _listen := 0.0
 var _listen_cool := 0.0
 var _listen_at := Vector3.ZERO
@@ -260,6 +261,7 @@ func _ready() -> void:
 	_rustle_every = randi_range(2, 3)
 	_listen = 0
 	_listen_cool = 0
+	_near_cover = 0.0
 	_bow = 0
 	_twitch_timer = randf_range(twitch_min, twitch_max)
 	_label = Label3D.new()
@@ -296,6 +298,9 @@ func setup(at: Vector3, yaw: float, points: Array, first_state: State) -> void:
 ## Полностью вернуть к началу: место, состояние, слух, зрение, таймеры, цель, поза, звук.
 func reset() -> void:
 	global_position = home
+	_near_cover = 0.0
+	_listen = 0.0
+	_listen_cool = 0.0
 	rotation.y = home_yaw
 	velocity = Vector3.ZERO
 	_heard_times.clear()
@@ -583,6 +588,19 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	_look(delta)
+	if _player and state in [State.WANDER,State.SEARCH,State.INVESTIGATE,State.ALERT,State.CHASE] and global_position.distance_to(_player.global_position) < 3.8 and _player.concealed_from(global_position):
+		_near_cover += delta
+		if _near_cover >= 4.0:
+			_near_cover = 0.0
+			_listen = 0.0
+			_listen_cool = 14.0
+			_go_back()
+			_timer = 0.0
+			for i in patrol.size():
+				if patrol[i].distance_to(_player.global_position) > patrol[_patrol_i].distance_to(_player.global_position):
+					_patrol_i = i
+	else:
+		_near_cover = 0.0
 	if _listening(delta):
 		_turn_toward(_listen_at,delta,4.0)
 		_move(Vector3.ZERO,0,delta)
@@ -893,6 +911,15 @@ func _before_door(goal: Vector3) -> Vector3:
 	return goal
 
 
+# Шум за стеной не должен уводить святого в обход всего квартала.
+func _long_detour(path: PackedVector3Array, limit: float) -> bool:
+	for i in range(1,path.size()):
+		limit -= path[i-1].distance_to(path[i])
+		if limit < 0:
+			return true
+	return false
+
+
 ## Если к шуму нет пути, выбираем ближайшую достижимую точку.
 func _reachable(p: Vector3) -> Vector3:
 	if not _nav_ready():
@@ -902,6 +929,14 @@ func _reachable(p: Vector3) -> Vector3:
 	if path.is_empty():
 		return p
 	var best: Vector3 = path[path.size() - 1]
+	var limit := maxf(10.0, global_position.distance_to(p)*2.25)
+	if _long_detour(path, limit):
+		for step in range(1,9):
+			var probe := p.lerp(global_position,step/8.0)
+			var local := NavigationServer3D.map_get_path(map,global_position,probe,true)
+			if not local.is_empty() and not _long_detour(local, limit):
+				return local[-1]
+		return global_position
 	# Над закрытым домом бывает крыша. Близость в плане ещё не
 	# означает, что святой может подойти к звуку на том же этаже.
 	var best_d := best.distance_to(p)
@@ -915,7 +950,7 @@ func _reachable(p: Vector3) -> Vector3:
 			if cd > reach_near or cd >= best_d:
 				continue
 			var pc := NavigationServer3D.map_get_path(map, global_position, c, true)
-			if pc.is_empty() or (pc[pc.size() - 1] as Vector3).distance_to(c) > 0.3:
+			if pc.is_empty() or _long_detour(pc,limit) or (pc[pc.size() - 1] as Vector3).distance_to(c) > 0.3:
 				continue
 			best = c
 			best_d = cd

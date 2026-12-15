@@ -123,7 +123,7 @@ func _ash(pos: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "Ash"
 	p.position = pos + Vector3.UP * 1.85
-	p.amount = 42
+	p.amount = 19
 	p.lifetime = 5.0
 	p.preprocess = p.lifetime
 	p.fixed_fps = 18
@@ -140,9 +140,9 @@ func _ash(pos: Vector3) -> CPUParticles3D:
 	p.scale_amount_min = 0.45
 	p.scale_amount_max = 1.1
 	var m := BoxMesh.new()
-	m.size = Vector3(0.023, 0.009, 0.017)
+	m.size = Vector3(0.016, 0.004, 0.011)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.54, 0.45, 0.36)
+	mat.albedo_color = Color(0.21, 0.17, 0.13)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.material = mat
 	p.mesh = m
