@@ -99,6 +99,7 @@ func commit() -> void:
 		var p := _people[i]
 		var m := CharacterModel.new()
 		m.name = "Person%d" % i
+		m.cast_shadows = true
 		m.model = CutsceneActor.model_for_variant(p.variant)
 		add_child(m)
 		m.build()

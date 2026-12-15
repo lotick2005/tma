@@ -21,6 +21,7 @@ global uniform float psx_fog_end;
 global uniform float psx_light_max;
 global uniform float psx_ao_strength;
 global uniform float psx_warm_strength;
+global uniform float psx_daylight_fill;
 
 // Цвет и сила тёплых пятен (огонь — как Glows.FIRE).
 const vec3 WARM_COLOR = vec3(1.0, 0.58, 0.22);
@@ -51,12 +52,18 @@ uniform float depth_pull_k = 0.0;
 varying vec3 affine_uv;
 varying float affine_k;
 varying float fog_k;
+varying vec3 daylight;
 
 void vertex() {
 	if (cloth_wind) {
 		float phase = TIME * 1.63 + UV2.y * 3.4 - UV2.x * 2.1;
 		VERTEX.xz += UV2.x * UV2.x * vec2(0.026 * sin(phase), 0.045 * sin(phase + 1.2) + 0.019 * sin(phase * 2.2));
 	}
+	// Свет от неба на верхних гранях и от мостовой снизу. Считаем на вершинах.
+	float up = clamp((MODEL_NORMAL_MATRIX * NORMAL).y, -1.0, 1.0);
+	vec3 sky_fill = vec3(0.105, 0.125, 0.16);
+	vec3 stone_fill = vec3(0.175, 0.092, 0.037);
+	daylight = mix(stone_fill, sky_fill, up * 0.5 + 0.5) * psx_daylight_fill;
 	vec3 view_pos = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 pulled = view_pos;
 	if (depth_pull_base > 0.0) {
@@ -103,6 +110,8 @@ void fragment() {
 	ALBEDO = albedo * baked * (1.0 - fog_k);
 	float shade = mix(1.0, 0.3 + 0.7 * clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0), self_illum_shade);
 	vec3 glow = albedo * self_illum * shade * self_illum_color + albedo * baked * warm * WARM_COLOR * WARM_GAIN;
+	// Затенение в углах и туман влияют и на отражённый свет.
+	glow += albedo * baked * daylight;
 	EMISSION = mix(glow + key_glint * vec3(1.0, 0.81, 0.46), psx_fog_color.rgb, fog_k);
 }
 

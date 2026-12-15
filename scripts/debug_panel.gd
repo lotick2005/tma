@@ -164,6 +164,14 @@ func _build() -> void:
 			_level.toggle_day()
 			_rebuild())
 		row.add_child(day_btn)
+		if _level.has_method("set_cinematic_day"):
+			var film_btn := CheckButton.new()
+			film_btn.text = "Дневной свет как в ролике"
+			film_btn.button_pressed = _level.cinematic_day
+			film_btn.toggled.connect(func(on: bool) -> void:
+				_level.set_cinematic_day(on)
+				_rebuild())
+			pic.add_child(film_btn)
 
 	# Полировка демо 11: режим бога (то же — клавиша 7)
 	var god_btn := CheckButton.new()

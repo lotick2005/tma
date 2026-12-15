@@ -18,7 +18,7 @@ const MODELS := ["hero", "townsman", "townswoman", "soldier", "old_man", "matron
 const ASH_COLOR := Color(0.42, 0.41, 0.4)
 
 @export var model := "townsman"
-## Тени: катсцена и толпа без теней (как на PS1); герой — отдельно.
+## Тени включаются при создании моделей дневной толпы, дублёра и вестника.
 @export var cast_shadows := false
 
 var skeleton: Skeleton3D

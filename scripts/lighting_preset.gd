@@ -21,8 +21,12 @@ enum SkyBody {
 ## Азимут 0 — солнце на юге, 90 — на востоке (светит на запад), −90 — на западе.
 @export_range(-90.0, 0.0) var sun_pitch := -45.0
 @export_range(-180.0, 180.0) var sun_azimuth := 45.0
-## Тени от солнца. По CLAUDE.md §7 тени только там, где важны для механики, поэтому выключены.
+## Включать только для дневной площади. На слабых устройствах можно снять флажок в day.tres.
 @export var sun_shadows := false
+## Подсветка от неба и светлого камня. Не зависит от карты теней.
+@export_range(0.0, 1.0) var daylight_fill := 0.0
+
+const SUN_SHADOW_RANGE := 32.0
 
 @export_group("Небо")
 ## true — небо цвета тумана (день, дымка); false — своё, sky_color.
@@ -66,13 +70,14 @@ func apply(env: Environment, sun: DirectionalLight3D, camera: Camera3D = null, s
 	PsxMaterial.set_global("psx_fog_start", fog_start)
 	PsxMaterial.set_global("psx_fog_end", fog_end)
 	PsxMaterial.set_global("psx_light_max", light_max)
+	PsxMaterial.set_global("psx_daylight_fill", daylight_fill)
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = fog_color if sky_is_fog else sky_color
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = ambient_color
 	env.ambient_light_energy = ambient_energy
 	if sun:
-		sun.shadow_enabled = sun_shadows
+		_apply_shadows(sun, sun_shadows)
 		sun.light_cull_mask = 0xFFFFF & ~interior_mask
 		match sky_body:
 			SkyBody.BLACK_SUN:
@@ -96,6 +101,7 @@ static func apply_blend(a: LightingPreset, b: LightingPreset, t: float, env: Env
 	PsxMaterial.set_global("psx_fog_start", log_lerp.call(a.fog_start, b.fog_start))
 	PsxMaterial.set_global("psx_fog_end", log_lerp.call(a.fog_end, b.fog_end))
 	PsxMaterial.set_global("psx_light_max", lerpf(a.light_max, b.light_max, t))
+	PsxMaterial.set_global("psx_daylight_fill", lerpf(a.daylight_fill, b.daylight_fill, t))
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = a.background().lerp(b.background(), t)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -104,7 +110,8 @@ static func apply_blend(a: LightingPreset, b: LightingPreset, t: float, env: Env
 	if sun:
 		var la := a.light_params()
 		var lb := b.light_params()
-		sun.shadow_enabled = a.sun_shadows and b.sun_shadows
+		# Сохраняем тени до конца затмения, пока прямой свет гаснет.
+		_apply_shadows(sun, (a.sun_shadows and t < 1.0) or (b.sun_shadows and t > 0.0))
 		sun.light_cull_mask = 0xFFFFF & ~interior_mask
 		var ea: float = la[2] if la[0] else 0.0
 		var eb: float = lb[2] if lb[0] else 0.0
@@ -135,6 +142,19 @@ func light_params() -> Array:
 ## Направление на небесное тело (единичный вектор от наблюдателя).
 static func direction(elevation: float, azimuth: float) -> Vector3:
 	return Basis.from_euler(Vector3(deg_to_rad(-elevation), deg_to_rad(azimuth), 0.0)) * Vector3.BACK
+
+
+static func _apply_shadows(sun: DirectionalLight3D, enabled: bool) -> void:
+	if enabled:
+		# Два каскада только вокруг камеры. Дальний край растворяется в дымке.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_split_1 = 0.32
+		sun.directional_shadow_blend_splits = false
+		sun.directional_shadow_max_distance = SUN_SHADOW_RANGE
+		sun.directional_shadow_fade_start = 0.78
+		sun.shadow_bias = 0.045
+		sun.shadow_normal_bias = 1.1
+	sun.shadow_enabled = enabled
 
 
 static func _set_light(sun: DirectionalLight3D, on: bool, color: Color, energy: float, elevation: float, azimuth: float) -> void:

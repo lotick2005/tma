@@ -29,6 +29,8 @@ const LAMP_STONE := Vector3(0.46, 0.32, 0.38)
 ## Пресеты освещения: «тьма» — вся игра, «день» — вступление (этап 4). Переключатель — в панели (0).
 @export var darkness: LightingPreset
 @export var day: LightingPreset
+const DAY_CLASSIC: LightingPreset = preload("res://data/lighting/day_classic.tres")
+var cinematic_day := true
 
 ## Цепочка ключей заставы (уровень 1).
 ## Щель у скалы: где завал (набор gap_barricade) и где огонь за ним.
@@ -1189,10 +1191,26 @@ func _ground_y(z: float) -> float:
 # ─── Свет ────────────────────────────────────────────────────────────────────
 
 func _current_preset() -> LightingPreset:
-	return day if _is_day else darkness
+	return _day_preset() if _is_day else darkness
+
+
+func _day_preset() -> LightingPreset:
+	return day if cinematic_day else DAY_CLASSIC
+
+
+## Сравнение при той же камере, без перезапуска толпы, музыки и катсцены.
+func set_cinematic_day(on: bool) -> void:
+	cinematic_day = on
+	if _is_day:
+		_apply_visual_lighting()
 
 
 func _apply_lighting(audio_fade := 3.0, audio_delay := 0.0, emitter_delay := 0.0) -> void:
+	_apply_visual_lighting()
+	_apply_audio(audio_fade, audio_delay, emitter_delay)
+
+
+func _apply_visual_lighting() -> void:
 	var preset := _current_preset()
 	preset.apply($WorldEnvironment.environment, $Sun, _player.get_node("Head/Camera3D"), _sky,
 		1 << (LevelBuilder.INTERIOR_LAYER - 1))
@@ -1201,7 +1219,6 @@ func _apply_lighting(audio_fade := 3.0, audio_delay := 0.0, emitter_delay := 0.0
 		PsxMaterial.set_global("psx_fog_color", D.MENU.fog)
 		PsxMaterial.set_global("psx_fog_start", 2.5)
 		PsxMaterial.set_global("psx_fog_end", D.MENU.fog_end)
-	_apply_audio(audio_fade, audio_delay, emitter_delay)
 
 
 func _set_detail_range(r: float) -> void:
@@ -1218,7 +1235,7 @@ func set_day(on: bool, audio_fade := 3.0, audio_delay := 0.0, emitter_delay := 0
 
 ## Для катсцен (шаг «lighting»): смесь пресетов "day" / "darkness", t от 0 до 1. Звук не трогает.
 func blend_lighting(from: String, to: String, t: float) -> void:
-	var presets := {"day": day, "darkness": darkness}
+	var presets := {"day": _day_preset(), "darkness": darkness}
 	var a: LightingPreset = presets[from]
 	var b: LightingPreset = presets[to]
 	LightingPreset.apply_blend(a, b, t, $WorldEnvironment.environment, $Sun, _player.get_node("Head/Camera3D"), _sky,

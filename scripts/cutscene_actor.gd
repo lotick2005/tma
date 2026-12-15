@@ -14,6 +14,7 @@ const ALIASES := {"panic": "terrified", "sway": "pray_stand", "kneel": "kneel_do
 
 ## Кто: 0, 2 — горожанин, 1, 3 — горожанка (как варианты толпы). Пусто model — по варианту.
 @export var variant := 0
+@export var cast_shadows := false
 @export var model := ""
 @export var anim := "idle"
 ## Добавка к реестру: у героя шаги тише на 3 дБ (ходьба) и 4,5 дБ (бег) — людям катсцен возвращаем прежнюю громкость.
@@ -48,6 +49,7 @@ static func model_for_variant(v: int) -> String:
 func _ready() -> void:
 	character = CharacterModel.new()
 	character.name = "Model"
+	character.cast_shadows = cast_shadows
 	character.model = model if model != "" else model_for_variant(variant)
 	add_child(character)
 	character.build()

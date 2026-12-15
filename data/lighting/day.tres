@@ -5,15 +5,16 @@
 [resource]
 script = ExtResource("1_preset")
 sun_enabled = true
-sun_color = Color(1, 0.92, 0.78, 1)
-sun_energy = 0.85
-sun_pitch = -40.0
-sun_azimuth = 60.0
-sun_shadows = false
-ambient_color = Color(0.82, 0.8, 0.8, 1)
-ambient_energy = 0.62
-fog_color = Color(0.84, 0.82, 0.76, 1)
-fog_start = 15.0
-fog_end = 140.0
-light_max = 0.95
+sun_color = Color(1, 0.84, 0.63, 1)
+sun_energy = 1.14
+sun_pitch = -47.0
+sun_azimuth = 49.0
+sun_shadows = true
+daylight_fill = 1.0
+ambient_color = Color(0.83, 0.77, 0.74, 1)
+ambient_energy = 0.43
+fog_color = Color(0.94, 0.77, 0.55, 1)
+fog_start = 5.0
+fog_end = 83.0
+light_max = 1.03
 camera_far = 150.0

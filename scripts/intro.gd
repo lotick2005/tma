@@ -89,6 +89,7 @@ func setup(level: Node3D, data: Dictionary, player: Player) -> void:
 	_messenger = CutsceneActor.new()
 	_messenger.name = "Messenger"
 	_messenger.variant = m.variant
+	_messenger.cast_shadows = true
 	level.add_child(_messenger)
 	_messenger.global_position = level.map_point(m.start)
 	_messenger.visible = false
@@ -97,6 +98,7 @@ func setup(level: Node3D, data: Dictionary, player: Player) -> void:
 	_double = CharacterModel.new()
 	_double.name = "HeroDouble"
 	_double.model = "hero"
+	_double.cast_shadows = true
 	level.add_child(_double)
 	_double.build()
 	_double.visible = false
