@@ -193,10 +193,18 @@ func _build() -> void:
 	pic.add_child(labels_btn)
 	# Эксперимент (Свет 1): кубическая тень от светильника героя; решение — после замера FPS в браузере
 	var lamp_sh_btn := CheckButton.new()
-	lamp_sh_btn.text = "Тени светильника (эксперимент)"
+	lamp_sh_btn.text = "Тени светильника"
 	lamp_sh_btn.button_pressed = _lamp.shadows
 	lamp_sh_btn.toggled.connect(func(on: bool) -> void: _lamp.set_shadows(on))
 	pic.add_child(lamp_sh_btn)
+	if _level and _level.has_method("_update_fire_shadow"):
+		var fires := CheckButton.new()
+		fires.text = "Тени ближайшего огня"
+		fires.button_pressed = _level.fire_shadows
+		fires.toggled.connect(func(on: bool) -> void:
+			_level.fire_shadows = on
+			_level._update_fire_shadow())
+		pic.add_child(fires)
 	# Полировка демо 6: проверка расстановщика (PropPlacer, CorpsePlacer)
 	var boxes_btn := CheckButton.new()
 	boxes_btn.text = "Показать габариты предметов"

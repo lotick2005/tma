@@ -55,6 +55,10 @@ var _wall_top := 0.0
 var _plaza_y := 0.0
 var _finished := false
 var _is_day := false
+var fire_shadows := true
+var _fires: Array[OmniLight3D] = []
+var _shadow_fire: OmniLight3D
+var _fire_check := 0.0
 var _audio_token := 0
 ## Светильник на земле, пока герой его не взял.
 var _lamp: LampPickup
@@ -474,6 +478,10 @@ func _build_dead_cellar() -> void:
 func _process(delta: float) -> void:
 	if _quarter == null or _player == null:
 		return
+	_fire_check -= delta
+	if _fire_check <= 0.0:
+		_fire_check = 0.12
+		_update_fire_shadow()
 	if _stealth:
 		_check_first_saint()
 		_update_lure(delta)
@@ -1760,7 +1768,35 @@ func _beacon(base: Vector3) -> void:
 	_beacon_glows.add(fire + Vector3.UP * 2.0, 11.0, Glows.Kind.FAR, Color(0.9, 0.4, 0.15), 0.7)
 
 
-## Настоящий свет (LIGHTS в данных и огонь жаровен из реестра — PropPlacer.fires): тёплый, мерцает, без теней.
+## Только один близкий огонь помимо лампы может занимать кубическую карту теней.
+## Запас в 0,7 м не даёт переключать тени при каждом шаге между двумя жаровнями.
+func _update_fire_shadow() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var chosen: OmniLight3D = null
+	var best := INF
+	if fire_shadows and not _is_day and cam:
+		for fire in _fires:
+			if not is_instance_valid(fire) or not fire.is_visible_in_tree():
+				continue
+			var distance := cam.global_position.distance_to(fire.global_position)
+			var score := distance - (0.7 if fire == _shadow_fire else 0.0)
+			if distance < 8.0 and score < best:
+				best = score
+				chosen = fire
+	if chosen == _shadow_fire:
+		return
+	if is_instance_valid(_shadow_fire):
+		_shadow_fire.shadow_enabled = false
+	_shadow_fire = chosen
+	if chosen:
+		chosen.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
+		chosen.shadow_bias = 0.035
+		chosen.shadow_normal_bias = 0.6
+		chosen.shadow_opacity = 0.78
+		chosen.shadow_enabled = true
+
+
+## Настоящий свет из LIGHTS и огонь жаровен из реестра PropPlacer.fires.
 func _build_lights() -> void:
 	for f: Dictionary in _placer.fires:
 		var fl := OmniLight3D.new()
@@ -1773,6 +1809,7 @@ func _build_lights() -> void:
 		fl.position = f.light
 		fl.set_script(preload("res://scripts/flicker_light.gd"))
 		add_child(fl)
+		_fires.append(fl)
 	for e in D.LIGHTS:
 		var light := OmniLight3D.new()
 		light.light_color = Color(1.0, 0.55, 0.25)
@@ -1783,6 +1820,7 @@ func _build_lights() -> void:
 		light.position = _quarter.cell_center(e[0], e[1]) + Vector3.UP * float(e[2])
 		light.set_script(preload("res://scripts/flicker_light.gd"))
 		add_child(light)
+		_fires.append(light)
 
 
 ## Зубцы по отрезку a → b (по XZ) на высоте y: 0,8 м зубец, 0,8 м промежуток.

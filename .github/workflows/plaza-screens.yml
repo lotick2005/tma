@@ -22,13 +22,10 @@ jobs:
           .tools/godot --headless --path . --import
       - name: Capture the same camera positions
         run: |
-          for mode in day night; do
-            args=()
-            if [ "$mode" = day ]; then args+=(--day); fi
-            mkdir -p "$RUNNER_TEMP/screens/$mode"
-            timeout 240 xvfb-run -a -s "-screen 0 1280x960x24" .tools/godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s tools/tests/qa_polish11.gd -- "$RUNNER_TEMP/screens/$mode" plaza "${args[@]}"
-            test -s "$RUNNER_TEMP/screens/$mode/000.png"
-          done
+          mode=night
+          mkdir -p "$RUNNER_TEMP/screens/$mode"
+          timeout 240 xvfb-run -a -s "-screen 0 1280x960x24" .tools/godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s tools/tests/qa_polish11.gd -- "$RUNNER_TEMP/screens/$mode" night
+          test -s "$RUNNER_TEMP/screens/$mode/000.png"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

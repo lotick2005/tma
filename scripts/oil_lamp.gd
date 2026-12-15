@@ -16,20 +16,18 @@ const MODEL_XF := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0.0, 0.0, -B
 ## Кончик носика в осях узла.
 var nozzle_tip: Vector3 = MODEL_XF * TIP_IN_FILE
 
-@export var light_color := Color(1.0, 0.62, 0.3)
-@export var light_energy := 0.6
+@export var light_color := Color(1.0, 0.58, 0.265)
+@export var light_energy := 0.94
 ## Радиус света, м: маленькое тёплое пятно. Мягкость затухания — omni_attenuation у узла Light.
-@export var light_range := 3.5
-## Тени от светильника выключены, как на PS1: свет идёт почти из глаз героя, тени от него
-## видны только рваными полосами по полу, а в браузере каждая кубическая тень — 6 лишних проходов.
-## Свет 1: эксперимент — переключатель «Тени светильника» в панели (0), set_shadows(); решение — после замера в браузере.
-@export var shadows := false
+@export var light_range := 4.25
+## Тени от подвижного пламени можно отключить в панели 0.
+@export var shadows := true
 ## Сила мерцания: доля яркости, на которую пламя «проседает».
-@export_range(0.0, 1.0) var flicker_amount := 0.25
+@export_range(0.0, 1.0) var flicker_amount := 0.19
 ## Скорость мерцания.
-@export var flicker_speed := 9.0
+@export var flicker_speed := 6.8
 ## Насколько свет дрожит в пространстве, м.
-@export var flicker_wobble := 0.008
+@export var flicker_wobble := 0.017
 ## Насколько огонь подсвечивает сам светильник и руки (0..1): свой свет их не освещает.
 @export_range(0.0, 1.0) var glow_strength := 0.7
 ## Подсветка глины своим огнём: во сколько раз ярче glow (глина тёмная) и насколько темнее снизу (0 — ровно).
@@ -77,7 +75,7 @@ func set_shadows(on: bool) -> void:
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	_light.shadow_bias = 0.025
 	_light.shadow_normal_bias = 0.45
-	_light.shadow_opacity = 1.0
+	_light.shadow_opacity = 0.89
 	if is_inside_tree():
 		get_tree().call_group("lamp_shadow_casters", "set_cast_shadows", on)
 

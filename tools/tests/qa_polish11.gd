@@ -47,8 +47,15 @@ func _run() -> void:
 	for i in 120:
 		await physics_frame
 	var sets := ["market", "kinds", "plaza", "kiln", "brazier", "bodies", "prayer"] if set_name == "all" else [set_name]
+	if set_name == "night":
+		sets = ["plaza", "brazier", "market"]
 	for s: String in sets:
 		await call("_" + s)
+	if set_name == "night":
+		_qa.light.shadow_enabled = false
+		await _plaza()
+		_qa.light.visible = false
+		await _plaza()
 	quit()
 
 

@@ -1,7 +1,6 @@
 extends RefCounted
 ## Полировка демо 8 — общий помощник проверочных кадров во ТЬМЕ (игровое освещение уровня после вступления).
-## Камера на высоте глаз героя, у камеры — свет как у светильника в руке (scenes/actors/player.tscn: Body/OilLamp/Light:
-## тёплый, 0,6, радиус 3,5 м, затухание 0,85; чуть ниже и правее глаз). Герой и святые спрятаны.
+## Ночная камера повторяет настройки светильника игрока с фиксированной фазой пламени.
 ## Кадр — 640×480 PNG + .txt с подписью (листы — tools/tests/contact_sheet.py).
 
 const EYE := 1.6
@@ -60,11 +59,11 @@ func setup(day := false) -> void:
 	cam.attributes = pcam.attributes
 	lvl.add_child(cam)
 	cam.current = true
-	light = OmniLight3D.new()
-	light.light_color = Color(1.0, 0.62, 0.3)
-	light.light_energy = 0.6
-	light.omni_range = 3.5
-	light.omni_attenuation = 0.85
+	var lamp: Node = player.get_node("Body/OilLamp")
+	light = lamp.get_node("Light").duplicate() as OmniLight3D
+	light.visible = true
+	light.light_energy = lamp.light_energy * (1.0 - 0.5 * lamp.flicker_amount)
+	light.omni_range = lamp.light_range
 	cam.add_child(light)
 	light.position = Vector3(0.14, -0.38, -0.32)
 	for i in 3:
@@ -91,6 +90,8 @@ func shot_from(eye: Vector3, target: Vector3, label: String, keep_y := false, fr
 	cam.global_position = eye
 	if eye.distance_to(target) > 0.05 and absf((target - eye).normalized().y) < 0.99:
 		cam.look_at(target, Vector3.UP)
+	if lvl.has_method("_update_fire_shadow"):
+		lvl.call("_update_fire_shadow")
 	for i in frames:
 		await tree.process_frame
 	await save(label)
