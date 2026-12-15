@@ -14,8 +14,8 @@ extends SceneTree
 ##    у ворот Антонии.
 ## Цепочка ключей (уровень 1, KEY_CHAIN): заливки по шагам — 1) всё закрыто: ключ 1, кувшин с ключом 2, лестница
 ## и место для неё достижимы, крыши, ключ 3 и ворота Антонии — нет (без ключей до площади нельзя); 2) лестница
-## поставлена (подъём — второе место старта заливки: верх лестницы): ключ 3 на крыше, низ наружной лестницы и дверь
-## на засове снаружи достижимы; 3) засов и решётка открыты — всё остальное (записки, дома, подвал, ворота) и узкие места.
+## поставлена (подъём — второе место старта заливки: верх лестницы): ключ 3 на крыше, низ наружной лестницы и обратный путь
+## к колодцу достижимы; 3) решётка открыта — всё остальное (записки, дома, подвал, ворота) и узкие места.
 ## Запуск: <godot> --headless --path . -s tools/tests/reach_check.gd
 
 const D := preload("res://data/level_1_western_street.gd")
@@ -244,6 +244,9 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	var lad_mid := lad.global_position + lad.global_basis * Vector3(0, 0, -1.9)
 	print("── Цепочка 1: всё закрыто")
 	var a := _flood([start], _shape_r, "c1")
+	bad += _expect(a, "колодец", _lvl._yard.well.global_position, 1.6, true)
+	bad += _expect(a, "рукоять", _lvl._yard.slats.global_position, 1.6, true)
+	bad += _expect(a, "сундук", _lvl._yard.chest.global_position, 1.6, true)
 	bad += _expect(a, "ключ 1 у тела на рынке", k0.global_position, 1.5, true)
 	bad += _expect(a, "кувшин с ключом 2 в кладовой", jar_p, 1.5, true)
 	bad += _expect(a, "лестница во дворе", lad_mid, 1.5, true)
@@ -264,19 +267,19 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	var b2 := _flood([start, top_p], _shape_r, "c2")
 	bad += _expect(b2, "ключ 3 на крыше (по крышам от лестницы)", k2.global_position, 1.5, true)
 	var ds: Dictionary = kd.descent
+	var back := _flood([_q.cell_center(ds.cell.x, ds.cell.y)], _shape_r, "back")
+	# Спуск по лестнице обрабатывает Player._climb (выше допустимого шага сетки).
+	bad += _expect(back, "обратно с северной улицы на верх лестницы", top_p, 0.6, true)
+	var south := _flood([li.foot + li.n * 1.6], _shape_r, "south")
+	bad += _expect(south, "от подножия обратно к колодцу", _lvl._yard.well.global_position, 1.6, true)
 	bad += _expect(b2, "низ наружной лестницы (спуск с крыш)", _q.cell_center(ds.cell.x, ds.cell.y), 1.0, true)
-	var dc: Vector2i = kd.bolt.cell
-	var sd: Vector2i = QB.SIDE_DIRS[kd.bolt.open_from]
-	bad += _expect(b2, "дверь на засове снаружи", _q.cell_center(dc.x + sd.x, dc.y + sd.y), 0.8, true)
 	# Молельня и пост «стража у гроба» — до решётки (решётка у самого входа на площадь у ворот Антонии)
 	for e: Array in _lvl.get("_note_spots"):
 		if e[0] in ["l1_prayer_room", "l1_tomb_guard"]:
 			bad += _expect(b2, "записка %s (до решётки)" % e[0], e[1], NOTE_REACH, true)
 	if exit_p != Vector3.INF:
 		bad += _expect(b2, "ворота Антонии (за решёткой)", exit_p, 1.0, false)
-	print("── Цепочка 3: засов и решётка открыты")
-	gs.bolt_open = true
-	kc.call("_open_door", true)
+	print("── Цепочка 3: решётка открыта")
 	gs.gate_open = true
 	kc.call("_open_gate", true)
 	await _frames(3)

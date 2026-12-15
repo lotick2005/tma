@@ -355,7 +355,7 @@ func _label_h(l: Label) -> float:
 func _fill_list() -> void:
 	for c in _list.get_children():
 		c.queue_free()
-	_keys_label.text = "Ключи: %d из 3" % GameState.keys if GameState.current_level == "level_1" else ""
+	_keys_label.text = "Ключи: %d из 4" % GameState.keys if GameState.current_level == "level_1" else ""
 	var ids := GameState.read_notes
 	if ids.is_empty():
 		_list.add_child(_label("Пусто", UIFonts.TEXT, DIM))

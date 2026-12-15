@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --fixed-fps 60 -s tools/tests/qa_polish15.gd
-const OUT := "docs/qa/polish15/"
+const OUT := "docs/qa/polish17/"
 var failed := 0
 var render := DisplayServer.get_name() != "headless"
 
@@ -18,17 +18,13 @@ func check(ok: bool, label: String) -> void:
 	if not ok:
 		failed += 1
 
-func _drag(pl, point: Vector3, motion: Vector2) -> void:
+func _click(pl, point: Vector3) -> void:
 	var angles: Vector2 = pl.look_at_angles(point)
 	pl.set_look(angles.x, angles.y)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true
 	root.push_input(click)
-	var drag := InputEventMouseMotion.new()
-	drag.relative = motion
-	drag.screen_relative = motion
-	root.push_input(drag)
 	click.pressed = false
 	root.push_input(click)
 
@@ -49,8 +45,8 @@ func _run() -> void:
 		s.process_mode = Node.PROCESS_MODE_DISABLED
 	pl.locked = true
 	var hub = lvl._refuge
-	check(hub.screens.size() == 6, "six screens")
-	check(hub.targets.size() == 2, "two discs")
+	check(hub.screens.size() == 3, "three screens")
+	check(hub.targets.size() == 1, "market disc")
 	var cam := Camera3D.new()
 	cam.fov = 58
 	cam.cull_mask &= ~((1 << (pl.BODY_LAYER-1)) | (1 << (pl.VIEW_LAYER-1)) | (1 << (pl.HEAD_LAYER-1)))
@@ -61,6 +57,12 @@ func _run() -> void:
 	light.omni_range = 4.0
 	cam.add_child(light)
 	lvl.get_node("ClickToStart").blocked = true
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	root.push_input(click)
+	click.pressed = false
+	root.push_input(click)
 	var siege = lvl._siege
 	check(siege.chest != null, "chest")
 	if siege.chest:
@@ -73,23 +75,22 @@ func _run() -> void:
 		await physics_frame
 		cam.look_at_from_position(origin + Vector3(0,1.34,2.94), origin + Vector3.UP*0.68)
 		await _shot("door")
-		_drag(pl, siege.pivot.get_child(0).global_position, Vector2(0,-158))
-		check(siege.pivot.rotation.y > 0.1 and siege.pivot.rotation.y < 0.4, "crack")
-		await physics_frame
-		_drag(pl, siege.pivot.get_child(0).global_position, Vector2(0,-90))
+		_click(pl, siege.pivot.get_child(0).global_position)
+		await create_timer(0.42).timeout
 		check(siege.pivot.rotation.y < 0.05, "close")
-		await physics_frame
-		_drag(pl, siege.chest.global_position + Vector3.UP*0.26, Vector2(260,0))
+		for i in 3:
+			_click(pl, siege.chest.global_position + Vector3.UP*0.26)
+			await physics_frame
 		check(absf(siege.chest.position.x)<0.1, "barricade")
 		siege.visitor.position.z = -0.18
 		lvl._keys._msg_t = 0
-		siege.elapsed = 7.99
+		siege.elapsed = 9.99
 		await create_timer(0.35).timeout
 		check(siege.held, "stopped")
 		cam.look_at_from_position(origin + Vector3(0,1.27,2.88), origin + Vector3.UP*0.52)
 		await _shot("barricade")
-		_drag(pl, siege.chest.global_position + Vector3.UP*0.23, Vector2(-270,0))
-		siege.elapsed = 9.39
+		_click(pl, siege.chest.global_position + Vector3.UP*0.23)
+		siege.elapsed = 11.39
 		await create_timer(0.35).timeout
 		check(not siege.held and siege.pivot.rotation.y > 0.5, "breach")
 		cam.look_at_from_position(origin + Vector3(-0.69,1.46,2.38), origin + Vector3.UP*1.12)
@@ -140,7 +141,7 @@ func _run() -> void:
 		var rock = lvl._phys.spawn("stone_throw", at + dir * 1.25, 0.0, false)
 		rock.launch(-dir*9.0 + Vector3.UP*0.68, Vector3.ZERO)
 		await create_timer(0.45).timeout
-		check(gs.bolt_open if kind == "latch_pin" else hub._ring > 0.0, kind)
+		check(hub._ring > 0.0, kind)
 		lvl._phys.forget(rock)
 		rock.queue_free()
 	var hearth: Vector3 = lvl.cell_point(17,90)
@@ -149,5 +150,9 @@ func _run() -> void:
 	await _shot("ash")
 	print("FAILED ", failed)
 	unload_current_scene()
+	var audio = root.get_node("AudioManager")
+	audio.stop_one_shots()
+	for key in audio._layers.keys():
+		audio.clear_layer(key, 0.01)
 	await create_timer(0.5).timeout
 	quit(int(failed > 0))

@@ -1,6 +1,6 @@
 extends SceneTree
 ## godot --fixed-fps 60 -s tools/tests/qa_polish16.gd
-const OUT := "docs/qa/polish16/"
+const OUT := "docs/qa/polish17/"
 var failed := 0
 var render := DisplayServer.get_name() != "headless"
 
@@ -35,8 +35,8 @@ func _run() -> void:
 		s.process_mode = Node.PROCESS_MODE_DISABLED
 	pl.locked = true
 	var hub = lvl._refuge
-	check(hub.screens.size() == 6, "six screens")
-	check(hub.targets.size() == 2, "two discs")
+	check(hub.screens.size() == 3, "three screens")
+	check(hub.targets.size() == 1, "market disc")
 	var cam := Camera3D.new()
 	cam.fov = 58
 	cam.cull_mask &= ~((1 << (pl.BODY_LAYER-1)) | (1 << (pl.VIEW_LAYER-1)) | (1 << (pl.HEAD_LAYER-1)))
@@ -74,9 +74,11 @@ func _run() -> void:
 	await _use(lvl, well+Vector3.UP*1.35)
 	check(y.stage == y.Stage.FITTED,"fitted")
 	await _shot("well")
-	await _use(lvl, well+Vector3.UP*1.35, -300)
+	check(not y.pail.visible and not y.key.visible,"out of reach")
+	await _use(lvl, well+Vector3.UP*1.35)
+	await create_timer(1.2).timeout
 	check(y.raised>0.4 and y.raised<0.7,"partial lift")
-	await _use(lvl, well+Vector3.UP*1.35, -390)
+	await create_timer(1.4).timeout
 	check(y.stage == y.Stage.RAISED,"raised")
 	cam.look_at_from_position(well+Vector3(0.42,1.71,-0.69),y.key.global_position)
 	await _shot("key")
@@ -88,19 +90,13 @@ func _run() -> void:
 			await _throw(lvl,at,Vector3.LEFT)
 			check(not is_instance_valid(jar),"jar shatters")
 	var chest: Vector3 = y.chest.global_position
-	pl.teleport(chest + Vector3.FORWARD*1.52, PI)
-	cam.look_at_from_position(chest+Vector3(0.77,1.29,-1.78), chest+Vector3.UP*0.56)
+	pl.teleport(chest + Vector3.BACK*1.52, 0)
+	cam.look_at_from_position(chest+Vector3(0.77,1.29,1.78), chest+Vector3.UP*0.56)
 	await _shot("chest")
-	await _use(lvl, chest+Vector3.UP*0.65)
-	check(y.stage == y.Stage.UNLOCKED, "unlocked")
-	await create_timer(0.48).timeout
-	check(y.lid.rotation.x>1.3, "lid opened")
-	cam.look_at_from_position(chest+Vector3(1.25,2.25,-1.62),chest+Vector3.UP*0.68)
-	await _shot("open")
 	await _use(lvl, chest+Vector3.UP*0.65)
 	check(pl.nook=="chest","inside chest")
 	await create_timer(0.55).timeout
-	check(abs(y.lid.rotation.x)<0.01, "lid closed")
+	check(abs(y.lid.rotation.x)<0.05, "lid closed")
 	await _eye(pl,cam,"inside_chest")
 	await _use(lvl,chest+Vector3.UP*0.6)
 	check(pl.nook=="","left chest")
@@ -120,7 +116,7 @@ func _run() -> void:
 		if pl.nook == kind:
 			tested[kind]=true
 			await _use(lvl,at)
-	check(tested.size()==2,"bed and table")
+	check(tested.size()==1 and not tested.has("bed"),"only tables")
 	for door in y.doors:
 		pl.teleport(door[0]+Vector3(0,-1.25,1.3),0)
 		await create_timer(0.35).timeout
@@ -136,7 +132,7 @@ func _run() -> void:
 	check(hub.departed and hub.trail.visible and not hub.survivor.visible,"return")
 	cam.look_at_from_position(spot+Vector3(-0.49,1.52,-2.2),spot+Vector3(0.88,0,-0.85))
 	await _shot("trail")
-	var screen = hub.screens[1]
+	var screen = hub.screens[-1]
 	var guard = lvl._saints[0]
 	pl.teleport(screen.global_position,0)
 	pl.locked = true
@@ -145,17 +141,24 @@ func _run() -> void:
 	await physics_frame
 	pl.locked = false
 	pl.process_mode = Node.PROCESS_MODE_DISABLED
-	guard.global_position = screen.to_global(Vector3(0,0,-1.45))
-	guard.rotation.y = screen.rotation.y+PI
+	guard.global_position = screen.to_global(Vector3(0,0,1.45))
+	guard.rotation.y = screen.rotation.y
+	guard.patrol.assign([lvl.cell_point(21,54)])
 	guard.state = guard.State.SEARCH
 	guard._search_left = 5
 	guard.process_mode = Node.PROCESS_MODE_INHERIT
 	await create_timer(1.15).timeout
 	check(guard._bow > 0.5,"saint listening")
-	cam.look_at_from_position(screen.to_global(Vector3(2.4,1.21,-1.5)),screen.to_global(Vector3(0,1,-0.7)))
+	cam.look_at_from_position(screen.to_global(Vector3(2.4,1.21,1.5)),screen.to_global(Vector3(0,1,-0.7)))
 	await _shot("listen")
+	await create_timer(6.7).timeout
+	check(guard.state == guard.State.WANDER and guard.global_position.distance_to(pl.global_position)>2.5,"saint leaves cover")
 	print("FAILED ",failed)
 	unload_current_scene()
+	var audio = root.get_node("AudioManager")
+	audio.stop_one_shots()
+	for key in audio._layers.keys():
+		audio.clear_layer(key, 0.01)
 	await create_timer(3.0).timeout
 	quit(int(failed>0))
 
@@ -174,7 +177,7 @@ func _throw(lvl, at: Vector3, dir: Vector3) -> void:
 	rock.queue_free()
 
 
-func _use(lvl,point: Vector3,drag := 0) -> void:
+func _use(lvl,point: Vector3) -> void:
 	await physics_frame
 	await physics_frame
 	var pl = lvl._player
@@ -188,10 +191,5 @@ func _use(lvl,point: Vector3,drag := 0) -> void:
 		root.push_input(click)
 	else:
 		lvl._keys.interact()
-	if drag:
-		var event := InputEventMouseMotion.new()
-		event.relative = Vector2(0,drag)
-		event.screen_relative = event.relative
-		root.push_input(event)
 	click.pressed = false
 	root.push_input(click)

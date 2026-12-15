@@ -1,11 +1,10 @@
 extends SceneTree
-## Уровень 1: три ключа заставы — прохождение цепочки скриптом (CLAUDE.md §3, scripts/key_chain.gd).
+## Уровень 1: четыре ключа заставы — прохождение цепочки скриптом (CLAUDE.md §3, scripts/key_chain.gd).
 ## Запуск: <godot> --headless --path . --fixed-fps 60 -s tools/tests/key_chain_check.gd
 ## Шаги: решётка заперта и не пускает → ключ 1 у тела на рынке → кувшин с крестом разбит камнем, ключ 2 из черепков →
 ## лестница: взять, нести (скорость, без бега), поставить у обвала → подъём по лестнице → по балкам сгоревшего дома
 ## (полировка демо 12, только шагом) к мосткам → ключ 3 на крыше →
-## засов изнутри не открыть, снаружи — открыть и пройти → три замка, решётка открыта, пройти → смерть: замки,
-## лестница и засов на месте → конец демо у ворот Антонии.
+## четвёртый ключ в ведре → четыре замка → решётка открыта → конец демо.
 ## Ключи в кармане при смерти теряются (этап «меню демо»): смерть с ключом 1 → он снова у тела; смерть с ключами 1–2 →
 ## оба на местах, кувшин с крестом снова цел; один замок снят и смерть → замок цел (снят), ключи 2–3 снова на местах.
 ## Итог — строка «ЦЕПОЧКА: ошибок N» (должно быть 0).
@@ -127,7 +126,7 @@ func _run() -> void:
 	print("── 1. Застава заперта")
 	await _put(_cell(gate.from + 1, gate.row + 1), gc)
 	var t: Array = _kc._target()
-	_check(not t.is_empty() and t[2] == "Заперто. Три замка.", "подсказка у решётки: %s" % [t])
+	_check(not t.is_empty() and t[2] == "Заперто. Четыре замка.", "подсказка у решётки: %s" % [t])
 	_kc.interact()
 	await _put(_cell(gate.from + 1, gate.row + 1), gc + Vector3.DOWN * 0.6)
 	await _hold("move_forward", 2.0)
@@ -283,27 +282,24 @@ func _run() -> void:
 	await _frames(10)
 	_check(_gs.current_checkpoint == "descent", "чекпойнт после спуска (%s)" % _gs.current_checkpoint)
 
-	print("── 7. Засов")
-	var dc: Vector3 = _kc._door_center
-	await _put(dc + Vector3.RIGHT * 1.6 + Vector3(0, 0, 0.3), dc + Vector3.UP * 1.1)
+	print("── 7. Колодец")
+	var yard = _lvl._yard
+	yard._break_slats()
+	await _frames(35)
+	yard.use("handle")
+	yard.use("fit")
+	yard.use("turn")
+	await _frames(160)
+	await _put(yard.well.global_position + Vector3(0,0,-1.35), yard.key.global_position)
 	_kc.interact()
-	await _frames(20)
-	_check(not _gs.bolt_open, "изнутри засов не открыть")
-	await _put(dc + Vector3.LEFT * 1.4, dc + Vector3.UP * 1.1)
-	_kc.interact()
-	await _frames(120)
-	_check(_gs.bolt_open, "снаружи засов открыт")
-	await _put(dc + Vector3.LEFT * 1.4, dc + Vector3.RIGHT * 3.0 + Vector3.UP * 1.0)
-	await _hold("move_forward", 2.5)
-	_check(_pl.global_position.x > dc.x + 0.8, "через дверь в дом (x %.2f, дверь %.2f)" % [_pl.global_position.x, dc.x])
-
-	print("── 8. Три замка (сначала один — и смерть)")
+	_check(_gs.keys == 4 and _gs.keys_taken[3], "ключ из ведра")
+	print("── 8. Четыре замка (сначала один — и смерть)")
 	await _put(_cell(gate.from + 1, gate.row + 1), gc)
 	_kc.interact()
 	await _frames(20)
 	_check(_gs.locks_open == 1, "снят один замок")
 	await _die()
-	_check(_gs.locks_open == 1 and _gs.keys == 1, "замок остался снят, ключей 1 из 3 (%d)" % _gs.keys)
+	_check(_gs.locks_open == 1 and _gs.keys == 1, "замок остался снят, ключей 1 из 4 (%d)" % _gs.keys)
 	_check(_kc._key_nodes[2] != null and _jar() != null and _kc._key_nodes[0] == null,
 		"ключ 3 снова на крыше, кувшин с крестом снова цел, ключ 1 (в замке) не вернулся")
 	_kc._take_key(2)
@@ -316,21 +312,25 @@ func _run() -> void:
 	_kc._take_key(1)
 	_check(_gs.keys == 3, "ключи 2 и 3 снова взяты (%d)" % _gs.keys)
 	await _put(_cell(gate.from + 1, gate.row + 1), gc)
-	for i in 2:
+	_check(yard.key.visible and not _gs.keys_taken[3], "ключ возвращён в ведро")
+	await _put(yard.well.global_position + Vector3(0,0,-1.35), yard.key.global_position)
+	_kc.interact()
+	await _put(_cell(gate.from + 1, gate.row + 1), gc)
+	for i in 3:
 		_kc.interact()
 		await _frames(20)
-		if i < 1:
+		if i < 2:
 			t = _kc._target()
-			_check(not t.is_empty() and t[2] == "Осталось замков: %d" % (1 - i), "подсказка: %s" % [t])
+			_check(not t.is_empty() and t[2] == "Осталось замков: %d" % (2 - i), "подсказка: %s" % [t])
 	await _frames(150)
-	_check(_gs.gate_open and _gs.locks_open == 3, "решётка открыта")
+	_check(_gs.gate_open and _gs.locks_open == 4, "решётка открыта")
 	await _put(_cell(gate.from + 1, gate.row + 1), _cell(gate.from + 1, gate.row - 5))
 	await _hold("move_forward", 3.0)
 	_check(_pl.global_position.z < gz - 1.0, "прошёл решётку (z %.2f)" % _pl.global_position.z)
 
 	print("── 9. Смерть: сделанное остаётся")
 	await _die()
-	_check(_gs.keys == 3 and _gs.gate_open and _gs.bolt_open and _gs.ladder_state == "placed", "после смерти ключи, решётка, засов, лестница на месте")
+	_check(_gs.keys == 4 and _gs.gate_open and _gs.ladder_state == "placed", "после смерти ключи, решётка, лестница на месте")
 	_check(_kc.ladder_info().size() > 0 and _pl.ladders.size() == 1, "лестница по-прежнему подъём")
 
 	print("── 10. Конец демо у ворот Антонии")

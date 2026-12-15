@@ -1040,16 +1040,34 @@ static func _make_sandals() -> Mesh:
 # ─── Зелень ──────────────────────────────────────────────────────────────────
 
 ## Олива: кривой ствол и низкая серо-зелёная крона из нескольких комков.
+static func _branch(b: PB, start: Vector3, end: Vector3, radius: float) -> void:
+	var d := end - start
+	b.lathe([Vector2(radius, -radius*0.25), Vector2(radius*0.58, d.length()+radius*0.2)],
+		6, Tile.BARK, start, Basis(Quaternion(Vector3.UP, d.normalized())))
+
+
 static func _make_olive_tree() -> Mesh:
 	var b := PB.new()
-	b.lathe([Vector2(0.18, 0), Vector2(0.14, 0.8), Vector2(0.1, 1.5)], 6, Tile.BARK)
-	b.lathe([Vector2(0.1, 0), Vector2(0.06, 0.8)], 5, Tile.BARK, Vector3(0, 1.4, 0), Basis(Vector3.BACK, 0.6))
-	b.lathe([Vector2(0.09, 0), Vector2(0.05, 0.7)], 5, Tile.BARK, Vector3(0, 1.3, 0), Basis(Vector3.BACK, -0.5))
 	var rng := _rng(21)
-	for i in 5:
-		var c := Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(1.8, 2.5), rng.randf_range(-0.9, 0.9))
-		var r := rng.randf_range(0.5, 0.8)
-		b.lathe([Vector2(0, -r * 0.6), Vector2(r, -r * 0.2), Vector2(r * 0.8, r * 0.4), Vector2(0, r * 0.6)], 6, Tile.LEAF, c)
+	var bend := Vector3(-0.15, 0.61, 0.04)
+	var fork := Vector3(0.06, 1.21, 0)
+	_branch(b, Vector3.ZERO, bend, 0.235)
+	_branch(b, bend, fork, 0.17)
+	for i in 7:
+		var a := i * 2.4
+		var dir := Vector3(cos(a), 0, sin(a))
+		var side := dir.cross(Vector3.UP)
+		_branch(b, bend * 0.42, dir * 0.42 + Vector3.UP*0.025, 0.095)
+		var elbow := fork + dir * rng.randf_range(0.38,0.68) + Vector3.UP * rng.randf_range(0.23,0.74)
+		_branch(b, fork.lerp(bend, rng.randf()*0.32), elbow, 0.092)
+		for hand in [-1,1]:
+			var tip: Vector3 = elbow + dir*0.29 + side*hand*0.24 + Vector3.UP*rng.randf_range(0.2,0.49)
+			_branch(b, elbow, tip, 0.052)
+			var r := rng.randf_range(0.39,0.63)
+			_lump(b, tip-Vector3.UP*0.11, r, r*0.78, r*0.7, Tile.LEAF, 30+i*3+hand, 7)
+			for k in 4:
+				var p := tip + dir*r*0.68 + side*(k-1.5)*0.084
+				b.box(p,Vector3(0.24,0.018,0.067),Tile.LEAF,Basis(Vector3.UP,-a+0.29*(k-1.5))*Basis(Vector3.BACK,-0.45))
 	return b.commit()
 
 
@@ -1233,6 +1251,18 @@ static func _make_quern() -> Mesh:
 ## Устье цистерны: каменный круглый бортик (снаружи, сверху и изнутри — до тёмной воды), без крышки.
 ## Полировка демо 12: раньше внутренней стенки почти не было (8 см под краем) и сквозь кольцо было видно насквозь —
 ## теперь кольцо замкнуто: внешняя стенка, верх, внутренняя стенка до воды, вода — тёмный диск.
+static func _make_cedar_lining() -> Mesh:
+	var b := PB.new()
+	b.box(Vector3(0, -0.003, -0.45), Vector3(1.38, 0.016, 0.84), Tile.WOOD_DARK)
+	return b.commit()
+
+
+static func _make_well_dark() -> Mesh:
+	var b := PB.new()
+	b.lathe([Vector2(0.49,0), Vector2(0,0.002)], 16, Tile.SOOT)
+	return b.commit()
+
+
 static func _make_well_line() -> Mesh:
 	var b := PB.new()
 	b.box(Vector3.DOWN * 0.5, Vector3(0.018,1,0.018), Tile.SACK)
@@ -2747,7 +2777,7 @@ static func _make_hearth_embers() -> Mesh:
 	_blob(b, Vector3(0, 0.01, 0), 0.32, 0.32, Tile.BASALT, 117, 9)
 	for i in 9:
 		var a := TAU * i / 9.0
-		b.box(Vector3(cos(a) * 0.38, 0.06, sin(a) * 0.38), Vector3(0.16, 0.12, 0.13), Tile.STONE, Basis(Vector3.UP, a))
+		_lump(b, Vector3(cos(a)*0.33, 0, sin(a)*0.33), 0.13, 0.12, 0.085 + 0.023*sin(a*3), Tile.BASALT, 200+i, 6)
 	var rng := _rng(118)
 	for i in 8:
 		b.box(Vector3(rng.randf_range(-0.2, 0.2), 0.035, rng.randf_range(-0.2, 0.2)), Vector3(0.07, 0.05, 0.05),

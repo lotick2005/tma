@@ -29,18 +29,17 @@ var wakes: int = 0
 ## Режим бога (полировка демо 11, отладка — клавиша 7 и кнопка в панели 0): полёт сквозь стены, святые героя
 ## не слышат и не видят, смерти нет. Переключает Player.set_god().
 var god_mode: bool = false
-## Цепочка ключей заставы (уровень 1, CLAUDE.md §3): сколько ключей найдено (0–3), какие взяты (номер — порядок в
-## data/level_1_western_street.gd KEY_CHAIN.keys), сколько замков снято, где лестница ("yard" — во дворе торговца,
-## "placed" — поставлена у обвала), открыт ли засов шорткута и решётка (scripts/key_chain.gd).
+## Цепочка ключей заставы (уровень 1, CLAUDE.md §3): сколько ключей найдено (0–4), какие взяты (номер — порядок в
+## data/level_1_western_street.gd KEY_CHAIN.keys и четвёртый из колодца), сколько замков снято, где лестница ("yard" — во дворе торговца,
+## "placed" — поставлена у обвала), открыта ли решётка (scripts/key_chain.gd).
 ## keys — сколько найдено всего (снятые замки + ключи в кармане), keys_order — номера ключей в порядке находки:
 ## первые locks_open из них ушли в замки, остальные — в кармане. Ключи в кармане при смерти теряются (возвращаются
-## на места), снятые замки, лестница, засов и решётка — остаются.
+## на места), снятые замки, лестница и решётка — остаются.
 var keys: int = 0
-var keys_taken: Array[bool] = [false, false, false]
+var keys_taken: Array[bool] = [false, false, false, false]
 var keys_order: Array[int] = []
 var locks_open: int = 0
 var ladder_state: String = "yard"
-var bolt_open: bool = false
 var gate_open: bool = false
 ## Игрок уже кликнул по странице (браузер разрешил звук): после «В главное меню» экран «Кликни» не нужен.
 var clicked_once: bool = false
@@ -64,11 +63,10 @@ func reset_run() -> void:
 	wakes = 0
 	hints_shown.clear()
 	keys = 0
-	keys_taken = [false, false, false]
+	keys_taken = [false, false, false, false]
 	keys_order.clear()
 	locks_open = 0
 	ladder_state = "yard"
-	bolt_open = false
 	gate_open = false
 
 

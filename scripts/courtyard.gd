@@ -1,7 +1,7 @@
 extends Node3D
-## Необязательная цепочка гончара. Не меняет ни один из ключей заставы.
+## Колодец гончара. Четвёртый ключ хранится в поднятом ведре.
 const SPEC := preload("res://data/level_1_western_street.gd").COURTYARD
-enum Stage { SEALED, LOOSE, CARRIED, FITTED, RAISED, KEY, UNLOCKED }
+enum Stage { SEALED, LOOSE, CARRIED, FITTED, RAISED, KEY }
 var stage := Stage.SEALED
 var well: MeshInstance3D
 var slats: MeshInstance3D
@@ -20,23 +20,24 @@ var furniture := []
 var doors := []
 var raised := 0.0
 var winding := false
-var _sound := 0.0
+
 var _tick := 0.0
 var _exit: Transform3D
 var _pitch: float
+var _key_registered := false
 var _lid_motion: Tween
 
 
 func build(level: Node3D, placer: PropPlacer) -> void:
 	for e in placer.placed:
-		if e[0] == "table" or e[0] == "bed":
+		if e[0] == "table":
 			furniture.append([e[0], e[1]])
 	for d in SPEC.doors:
 		doors.append([level.cell_point(d[0],d[1]) + Vector3.UP*1.25, d[2], 0.0])
 	var c: Vector2i = SPEC.well
 	well = placer.place_node("draw_well", level.cell_point(c.x,c.y), 0, self)
 	c = SPEC.chest
-	chest = placer.place_node("cedar_chest", level.cell_point(c.x,c.y), 0, self)
+	chest = placer.place_node("cedar_chest", level.cell_point(c.x,c.y)+Vector3(-0.23,0,0.12), PI, self)
 	c = SPEC.boards
 	slats = placer.place_node("rotting_slats", level.cell_point(c.x,c.y), NAN, self, {"side":Vector3.LEFT})
 	if not well or not chest or not slats:
@@ -50,13 +51,18 @@ func build(level: Node3D, placer: PropPlacer) -> void:
 		if jar:
 			pottery.append(jar)
 			_solid(jar,Vector3(0.4,0.64,0.4), Vector3.UP*0.32, _shatter.bind(jar))
-	lid = _part(placer, chest, "cedar_lid", Vector3(0,0.875,0.45))
+	lid = _part(placer, chest, "cedar_lid", Vector3(0,0.822,0.45))
+	# Расстановщик задаёт мировой поворот. Петля должна наследовать поворот сундука.
+	lid.basis = Basis.IDENTITY
+	_part(placer, lid, "cedar_lining", Vector3.ZERO).basis = Basis.IDENTITY
 	wheel = _part(placer, well, "winch", Vector3.UP*1.56)
 	handle = _part(placer, slats, "handle", Vector3(-0.15,1.35,-0.091))
 	handle.rotation.y = PI / 2
 	pail = _part(placer, well, "pail", Vector3.UP*0.055)
 	key = _part(placer, pail, "key", Vector3.UP*0.216)
 	key.scale = Vector3.ONE*1.65
+	# В глубине шахты ни ведра, ни блика ключа не видно.
+	_part(placer, well, "well_dark", Vector3.UP*0.16)
 	line = _part(placer, well, "well_line", Vector3.UP*1.46)
 	_lift()
 
@@ -113,7 +119,9 @@ func _shatter(jar: MeshInstance3D) -> void:
 
 func _lift() -> void:
 	wheel.rotation.x = -raised * TAU * 1.15
-	pail.position.y = 0.055 + raised * 0.786
+	pail.position.y = lerpf(-2.85, 0.841, raised)
+	pail.visible = pail.position.y > -0.22
+	key.visible = stage == Stage.RAISED and not GameState.keys_taken[3]
 	line.scale.y = 1.46 - pail.position.y - 0.42
 
 
@@ -135,23 +143,19 @@ func target(eye: Vector3, look: Vector3) -> Array:
 		return ["yard","handle","ПКМ — взять рукоять"]
 	if stage == Stage.SEALED and _aim(eye,look,slats.to_global(Vector3(0,1.2,-0.2))):
 		return ["yard","boards","Гнилые доски"]
-	if stage <= Stage.RAISED and _aim(eye,look,well.global_position + Vector3.UP*1.18, 38):
+	if not GameState.keys_taken[3] and stage <= Stage.RAISED and _aim(eye,look,well.global_position + Vector3.UP*1.18, 38):
 		match stage:
 			Stage.CARRIED: return ["yard","fit","ПКМ — вставить рукоять"]
-			Stage.FITTED: return ["yard","turn","ПКМ + мышь ↑ — тянуть"]
+			Stage.FITTED: return ["yard","turn","Поднимаю…" if winding else "ПКМ — крутить ворот"]
 			Stage.RAISED: return ["yard","key","ПКМ — взять ключ"]
 			_: return ["yard","missing","Нет рукояти"]
 	if _aim(eye,look,chest.global_position + Vector3.UP*0.67, 32):
-		if stage < Stage.KEY:
-			return ["yard","lock","Сундук заперт"]
-		if stage == Stage.KEY:
-			return ["yard","unlock","ПКМ — отпереть сундук"]
 		return ["yard","chest","ПКМ — залезть в сундук"]
 	for i in furniture.size():
 		var entry: Array = furniture[i]
 		var xf: Transform3D = entry[1]
 		if _aim(eye,look,xf.origin + Vector3.UP*0.42, 22):
-			return ["yard",i,"ПКМ — под стол" if entry[0] == "table" else "ПКМ — за кровать"]
+			return ["yard",i,"ПКМ — под стол"]
 	return []
 
 
@@ -160,15 +164,11 @@ func use(action: Variant) -> void:
 		var e: Array = furniture[action]
 		var xf: Transform3D = e[1]
 		var at := xf.origin
-		if e[0] == "bed":
-			# В обоих домах кровать стоит вдоль наружной стены.
-			at.x += 0.74 if at.x > get_parent().cell_point(21,112).x else -0.74
-		_enter(e[0], at, 0.38 if e[0] == "table" else 0.32)
+		_enter("table", at, 0.38)
 		return
 	match action:
 		"boards": chain._message("Ударить бы камнем…",1.7)
-		"missing": chain._message("За досками что-то блестит.",2)
-		"lock": chain._message("На замке знак колодца.",1.8)
+		"missing": chain._message("Кладовая за рынком…",2)
 		"handle":
 			handle.hide()
 			AudioManager.play_3d("wood_clack",handle.global_position)
@@ -180,17 +180,25 @@ func use(action: Variant) -> void:
 			glints.weaken(handle)
 			AudioManager.play_3d("bolt_clank", wheel.global_position)
 			stage = Stage.FITTED
-		"turn": winding = true
+		"turn":
+			if not winding:
+				winding = true
+				AudioManager.play_3d("wood_strain",wheel.global_position)
+				NoiseSystem.make_noise(wheel.global_position,8,"impact",self)
+				var tw := create_tween()
+				tw.tween_method(_wind,0.0,1.0,2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				tw.tween_callback(restore_key)
 		"key":
-			key.hide()
-			stage = Stage.KEY
-			AudioManager.play_3d("bolt_clank",pail.global_position)
-			chain._message("Ключ от сундука на рынке",2.4)
-		"unlock":
-			stage = Stage.UNLOCKED
-			AudioManager.play_3d("bolt_clank",chest.global_position)
-			_open(true)
-		"chest": _enter("chest",chest.global_position,0.85)
+			if stage == Stage.RAISED and not GameState.keys_taken[3]:
+				key.hide()
+				stage = Stage.KEY
+				GameState.keys_taken[3] = true
+				GameState.keys_order.append(3)
+				GameState.keys += 1
+				chain._checkpoint("key4",SPEC.checkpoint)
+				AudioManager.play_3d("key_pickup",pail.global_position)
+				chain._message("Ключ от решётки (%d/4)" % GameState.keys,2.0)
+		"chest": _enter("chest",chest.global_position,0.71)
 		"exit": leave()
 
 
@@ -198,7 +206,7 @@ func _open(on: bool) -> void:
 	if _lid_motion:
 		_lid_motion.kill()
 	_lid_motion = create_tween()
-	_lid_motion.tween_property(lid,"rotation:x",1.35 if on else 0.0,0.42)
+	_lid_motion.tween_property(lid,"rotation:x",0.045 if on else 0.0,0.42)
 
 
 func _enter(kind: String, at: Vector3, height: float) -> void:
@@ -207,54 +215,45 @@ func _enter(kind: String, at: Vector3, height: float) -> void:
 		return
 	_exit = hero.global_transform
 	_pitch = hero.get_look().y
-	var side := (_exit.origin-at).normalized()
+	var side := -chest.global_basis.z if kind == "chest" else (_exit.origin-at).normalized()
 	hero.nook = kind
 	hero.nook_eye = height
 	hero.global_position = at
 	hero.set_body_visible(false)
 	hero.set_look(atan2(-side.x,-side.z),0)
 	if kind == "chest":
-		_open(false)
-	AudioManager.play_3d("wood_strain",at,{"db":-11.0})
+		_open(true)
+	chain._msg_t = 0.0
 
 
 func leave() -> void:
 	if not hero or hero.nook == "":
 		return
 	if hero.nook == "chest":
-		_open(true)
+		_open(false)
 	hero.nook = ""
 	hero.set_body_visible(true)
 	hero.teleport(_exit.origin,_exit.basis.get_euler().y,_pitch)
 
 
-func _input(event: InputEvent) -> void:
-	if not winding:
-		return
-	if event.is_action_released("interact") or hero.locked:
-		winding = false
-	elif event is InputEventMouseMotion:
-		var drag: Vector2 = event.screen_relative if event.screen_relative != Vector2.ZERO else event.relative
-		raised = clampf(raised-drag.y/510.0,0,1)
-		_lift()
-		get_viewport().set_input_as_handled()
-		if _sound <= 0.0 and absf(drag.y)>0:
-			AudioManager.play_3d("wood_strain",wheel.global_position)
-			NoiseSystem.make_noise(wheel.global_position,8,"impact",self)
-			_sound = 0.48
-		if raised >= 1.0:
-			winding = false
-			stage = Stage.RAISED
-			glints.add(key,false,true)
-			AudioManager.play_3d("bolt_clank",pail.global_position)
+func _wind(progress: float) -> void:
+	raised = progress
+	_lift()
+
+
+func restore_key() -> void:
+	winding = false
+	stage = Stage.RAISED
+	_lift()
+	if not _key_registered:
+		_key_registered = true
+		glints.add(key,false,true)
+		AudioManager.play_3d("bolt_clank",pail.global_position)
 
 
 func _physics_process(delta: float) -> void:
 	if not hero:
 		return
-	_sound -= delta
-	if winding and (hero.locked or not Input.is_action_pressed("interact") or hero.global_position.distance_to(well.global_position)>2.35):
-		winding = false
 	_tick -= delta
 	if _tick > 0 or hero.locked:
 		return

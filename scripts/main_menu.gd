@@ -117,7 +117,7 @@ func _build_crypt() -> void:
 	glows.commit(_crypt)
 	for i in _m.saints.size():
 		var a := CutsceneActor.new()
-		a.model = "saint_a" if i % 2 == 0 else "saint_b"
+		a.model = "saint_a" if i != 1 else "saint_b"
 		a.anim = "pray_kneel"
 		a.steps = false
 		a.position = _point(_m.saints[i])

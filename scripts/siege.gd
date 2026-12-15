@@ -9,7 +9,7 @@ var leaf: StaticBody3D
 var box: StaticBody3D
 var hero: Player
 var keys: KeyChain
-var grip: StaticBody3D
+var pushes := 0
 var visitor: CutsceneActor
 var swing: Tween
 var elapsed := -1.0
@@ -17,7 +17,7 @@ var knocks := 0
 var held := false
 var finished := false
 var _park: float
-var _sound := 0.0
+
 
 
 func build(level: Node3D, placer: PropPlacer) -> void:
@@ -60,7 +60,7 @@ func start(player: Player, chain: KeyChain) -> void:
 func reset() -> void:
 	if swing:
 		swing.kill()
-	grip = null
+	pushes = 0
 	if visitor:
 		visitor.queue_free()
 		visitor = null
@@ -82,58 +82,44 @@ func _aim() -> StaticBody3D:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_released("interact"):
-		grip = null
 	if not hero or hero.nook != "" or hero.locked or hero.carrying or get_tree().paused or Cutscenes.playing:
 		return
 	if global_position.distance_squared_to(hero.global_position) > 15.0:
 		return
-	if event.is_action_pressed("interact"):
-		grip = _aim()
-		if grip:
-			get_viewport().set_input_as_handled()
-	elif grip and event is InputEventMouseMotion:
-		var v: Vector2 = event.screen_relative
-		if v == Vector2.ZERO:
-			v = event.relative
-		_drag(v)
-		get_viewport().set_input_as_handled()
-
-
-func _drag(v: Vector2) -> void:
-	var p := to_local(hero.global_position)
-	var inside := p.z > 0.42
-	if grip == leaf:
-		var swing := (v.y + v.x) * (1.0 if inside else -1.0)
-		var angle := clampf(pivot.rotation.y + swing * 0.008, 0, OPEN)
-		# Ограничить дугу сундуком и ногами игрока.
-		if chest.position.x > -0.75 and angle > 0.23:
+	if not event.is_action_pressed("interact") or to_local(hero.global_position).z < 1.4:
+		return
+	var aimed := _aim()
+	if not aimed:
+		return
+	get_viewport().set_input_as_handled()
+	if aimed == leaf:
+		if pushes > 0 or (swing and swing.is_running()):
 			return
-		var tip := pivot.position + Basis(Vector3.UP, angle) * Vector3.LEFT * 0.94
-		if Geometry3D.get_closest_point_to_segment(p, pivot.position, tip).distance_to(p) < 0.32:
-			return
-		pivot.rotation.y = angle
-	elif grip == box:
-		var x := clampf(chest.position.x + v.x * (0.005 if inside else -0.005), _park, 0)
-		if (pivot.rotation.y > 0.23 and x > -0.75) or (absf(p.x-x)<0.73 and absf(p.z-chest.position.z)<0.55):
-			return
-		chest.position.x = x
-	if _sound <= 0.0 and v.length() > 2:
-		AudioManager.play_3d("wood_drag" if grip == box else "wood_strain", grip.global_position, {"db": -10.0})
-		_sound = 0.8
+		swing = create_tween()
+		swing.tween_property(pivot, "rotation:y", 0.0 if pivot.rotation.y > 0.1 else OPEN, 0.32)
+		AudioManager.play_3d("wood_strain", global_position)
+	elif pivot.rotation.y <= 0.1:
+		if pushes == 3:
+			pushes = 0
+		else:
+			pushes += 1
+		chest.position.x = lerpf(_park,0.0,pushes/3.0)
+		AudioManager.play_3d("wood_drag",chest.global_position,{"db":-9.0})
+	else:
+		keys._message("Сначала закрой дверь", 0.8)
 
 
 func _physics_process(delta: float) -> void:
 	if not hero:
 		return
-	_sound -= delta
 	var p := to_local(hero.global_position)
-	if hero.locked or p.length_squared() > 15.0 or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		grip = null
-	if not hero.locked and p.length_squared() < 12.0 and not hero.carrying:
-		var aimed := grip if grip else _aim()
-		if aimed and keys._msg_t <= 0.0:
-			keys._message("ПКМ + мышь — дверь" if aimed == leaf else "ПКМ + мышь — сундук", 0.12)
+	if not hero.locked and hero.nook == "" and p.length_squared() < 12.0 and p.z >= 1.4 and not hero.carrying:
+		var aimed := _aim()
+		if aimed and keys._msg_t <= 0.15:
+			var prompt := "ПКМ — убрать сундук" if pushes == 3 else "Жми ПКМ — толкать %d/3" % pushes
+			if aimed == leaf:
+				prompt = "ПКМ — закрыть" if pivot.rotation.y > 0.1 else "ПКМ — открыть"
+			keys._message(prompt, 0.12)
 	if finished or hero.locked:
 		return
 	if elapsed < 0:
@@ -142,25 +128,27 @@ func _physics_process(delta: float) -> void:
 		elapsed = 0
 		visitor = CutsceneActor.new()
 		visitor.model = "saint_a"
-		visitor.anim = "idle"
-		visitor.position = Vector3(0, 0, -2.35)
+		visitor.anim = "walk_slow"
+		visitor.position = Vector3(-2.2, 0, -5.0)
 		visitor.rotation.y = PI
 		add_child(visitor)
 		AudioManager.play_3d("saint_growl", visitor.global_position)
-		keys._message("ПКМ + мышь — дверь, потом сундук", 2.2)
+		keys._message("ПКМ — дверь, затем сундук", 1.0)
 	elapsed += delta
 	if p.z < -0.1 or p.length() > 8:
 		reset()
 		finished = true
 		return
-	if elapsed < 11.6:
-		visitor.position.z = move_toward(visitor.position.z, -0.18, delta * 0.46)
-	if elapsed >= 8.0 + knocks * 1.4 and knocks < 3:
+	if elapsed < 13.6:
+		var goal := Vector3(0,0,-0.18)
+		visitor.position = visitor.position.move_toward(goal,delta * 0.58)
+	if elapsed >= 10.0 + knocks * 1.4 and knocks < 3:
 		knocks += 1
-		held = chest.position.x > -0.44 and pivot.rotation.y <= 0.23
+		held = pushes == 3 and pivot.rotation.y <= 0.23
 		visitor.anim = "push_heavy"
 		AudioManager.play_3d("gate_rattle", global_position)
 		if not held:
+			pushes = 0
 			chest.position.x = _park
 			NoiseSystem.make_noise(global_position, 14.0, "impact", self)
 		var angle := minf(OPEN, pivot.rotation.y + (0.04 if held else 0.58))
@@ -168,11 +156,11 @@ func _physics_process(delta: float) -> void:
 		swing.tween_property(pivot, "rotation:y", angle, 0.14)
 		if held:
 			swing.tween_property(pivot, "rotation:y", 0.0, 0.25)
-	elif elapsed >= 11.6:
+	elif elapsed >= 13.6:
 		visitor.anim = "idle"
 		visitor.rotation.y = 0
 		visitor.position.z -= delta * 1.45
-		if elapsed >= 13.0:
+		if elapsed >= 15.0:
 			visitor.queue_free()
 			visitor = null
 			finished = true

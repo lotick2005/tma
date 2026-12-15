@@ -1,15 +1,8 @@
 class_name KeyChain
 extends Node3D
-## Уровень 1: три ключа заставы (CLAUDE.md §3, данные — data/level_1_western_street.gd KEY_CHAIN).
-## Солдаты перегородили дорогу у площадки J3 решёткой на трёх замках. Ключи — у трёх погибших стражников:
-##  1) рынок — у тела, над ним молится святой (отвлечь броском);
-##  2) кладовая торговца горшками — в кувшине с охряным крестом (разбить: PhysProps.prop_broken);
-##  3) крыша над обвалом — по лестнице из двора торговца (взять ПКМ, нести на плече, поставить у обвала).
-## Ещё: дверь на засове в доме у обвала (открывается только снаружи, с севера — шорткут назад), чекпойнты после
-## каждого ключа, постановки лестницы и спуска с крыш (только место пробуждения). Снятые замки, поставленная лестница
-## и засов — в GameState и после смерти не теряются; ключи в кармане (ещё не в замке) — теряются: пока герой «мёртв»,
-## святые возвращают их мёртвым (ключ 1 и 3 — снова у тел, ключ 2 — в новом кувшине с крестом на том же месте).
-## Предметы (ключи, лестница, замки) ставит расстановщик (place_node); решётка и створка двери — архитектура.
+## Четыре ключа заставы. Первые три размещены по KEY_CHAIN (тело на рынке,
+## кувшин в кладовой и крыша), ведро и четвёртый ключ находятся в Courtyard.
+## Снятые замки сохраняются. Остальные ключи при смерти возвращаются на места.
 
 const D := preload("res://data/level_1_western_street.gd")
 ## Подсказка «ПКМ — …»: предмет не дальше, м (от глаз), и не дальше угла от взгляда, °.
@@ -17,13 +10,12 @@ const REACH := 2.0
 const REACH_ANGLE := 22.0
 ## Лестница: взять — герой не дальше, м от неё.
 const LADDER_REACH := 1.5
-## Решётка и засов: герой не дальше, м.
+## Решётка: герой не дальше, м.
 const GATE_REACH := 1.8
-const DOOR_REACH := 1.8
 ## Створка решётки: ширина (половина прохода), толщина рамы.
 const LEAF_T := 0.08
 ## Замки на цепи: высоты над землёй, м.
-const LOCK_HEIGHTS := [0.95, 1.12, 1.29]
+const LOCK_HEIGHTS := [0.87, 1.06, 1.25, 1.44]
 
 var _lvl: Node3D
 ## Блик на ключах (полировка демо 12, ставит уровень со стелсом).
@@ -47,10 +39,6 @@ var _gate_y := 0.0
 var _leaves: Array[Node3D] = []
 var _gate_bodies: Array[StaticBody3D] = []
 var _locks: Array = []
-var _door_pivot: Node3D
-var _door_bar: MeshInstance3D
-var _door_center := Vector3.ZERO
-var _door_out := Vector3.LEFT
 var _prompt: Label
 var _msg := ""
 var _msg_t := 0.0
@@ -70,7 +58,6 @@ func build(lvl: Node3D, placer: PropPlacer) -> void:
 		_spawn_key(i)
 	_spawn_ladder()
 	_build_gate()
-	_build_door()
 	_layer = CanvasLayer.new()
 	_layer.layer = 6
 	add_child(_layer)
@@ -290,7 +277,7 @@ func _build_gate() -> void:
 	if GameState.gate_open:
 		_open_gate(true)
 	else:
-		for i in range(GameState.locks_open, 3):
+		for i in range(GameState.locks_open, LOCK_HEIGHTS.size()):
 			_spawn_lock(i)
 
 
@@ -331,8 +318,8 @@ func _spawn_lock(i: int) -> void:
 
 func _gate_text() -> String:
 	if GameState.locks_open == 0:
-		return "Заперто. Три замка."
-	return "Осталось замков: %d" % (3 - GameState.locks_open)
+		return "Заперто. Четыре замка."
+	return "Осталось замков: %d" % (LOCK_HEIGHTS.size() - GameState.locks_open)
 
 
 func _use_gate() -> void:
@@ -346,7 +333,7 @@ func _use_gate() -> void:
 	if n:
 		n.queue_free()
 	AudioManager.play_3d("padlock_open", at)
-	if GameState.locks_open >= 3:
+	if GameState.locks_open >= LOCK_HEIGHTS.size():
 		GameState.gate_open = true
 		_open_gate(false)
 
@@ -371,87 +358,6 @@ func _open_gate(instant: bool) -> void:
 
 func gate_closed() -> bool:
 	return not GameState.gate_open
-
-
-# ─── Дверь на засове (дом у обвала) ─────────────────────────────────────────
-
-func _build_door() -> void:
-	var bd: Dictionary = D.KEY_CHAIN.bolt
-	var c: Vector2i = bd.cell
-	_door_center = _cell(c)
-	var sd: Vector2i = QuarterBuilder.SIDE_DIRS[bd.open_from]
-	_door_out = Vector3(sd.x, 0.0, sd.y)
-	var inn := -_door_out
-	var side := Vector3(-inn.z, 0.0, inn.x)
-	var leaf := Vector3(0.94, 2.06, 0.07)
-	_door_pivot = Node3D.new()
-	_door_pivot.name = "BoltDoor"
-	add_child(_door_pivot)
-	# Створка у внутренней грани проёма (как у других дверей), петли — с одной стороны
-	_door_pivot.global_position = _door_center + inn * 0.42 + side * 0.47
-	_door_pivot.global_basis = Basis(Vector3.UP, atan2(inn.x, inn.z))
-	var mi := MeshInstance3D.new()
-	mi.mesh = PsxMesh.box(leaf, 1.0, 1.0)
-	mi.material_override = _lvl._m.door
-	mi.position = Vector3(0.47, leaf.y * 0.5 + 0.02, 0.0)
-	_door_pivot.add_child(mi)
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = leaf
-	cs.shape = box
-	cs.position = mi.position
-	body.add_child(cs)
-	body.add_to_group("moving_doors")
-	_door_pivot.add_child(body)
-	# Засов снаружи: брус поперёк створки в двух скобах
-	_door_bar = MeshInstance3D.new()
-	var pb := PropLibrary.PB.new()
-	pb.box(Vector3.ZERO, Vector3(1.05, 0.09, 0.07), PropLibrary.Tile.WOOD_DARK)
-	for x in [-0.32, 0.32]:
-		pb.box(Vector3(x, 0.0, -0.035), Vector3(0.05, 0.14, 0.03), PropLibrary.Tile.IRON)
-	_door_bar.mesh = pb.commit()
-	_door_bar.material_override = PropLibrary.material()
-	add_child(_door_bar)
-	_door_bar.global_basis = _door_pivot.global_basis
-	_door_bar.global_position = _door_center + inn * 0.42 - inn * 0.09 + Vector3.UP * 1.05
-	if GameState.bolt_open:
-		_open_door(true)
-
-
-func _open_door(instant: bool) -> void:
-	var target := _door_pivot.rotation.y - deg_to_rad(95.0)
-	var bar_to := _door_bar.global_position + (_door_pivot.global_basis * Vector3.RIGHT) * 0.45
-	if instant:
-		_door_pivot.rotation.y = target
-		_door_bar.global_position = bar_to
-		return
-	var tw := create_tween()
-	tw.tween_property(_door_bar, "global_position", bar_to, 0.35)
-	tw.tween_interval(0.25)
-	tw.tween_property(_door_pivot, "rotation:y", target, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-
-
-func _use_door() -> void:
-	var at := _door_center + Vector3.UP * 1.1
-	var outside := (_player.global_position - _door_center).dot(_door_out) > 0.0
-	if not outside:
-		# Рукой изнутри не достать. Бросок по стопору обрабатывает Refuge.
-		AudioManager.play_3d("gate_rattle", at, {"db": -6.0, "pitch": 1.2})
-		NoiseSystem.make_noise(at, 5.0, "impact", self)
-		_message("Стопор с крестом… сбить бы его.", 2.5)
-		return
-	release_bolt()
-
-
-func release_bolt() -> void:
-	if GameState.bolt_open:
-		return
-	var at := _door_center + Vector3.UP * 1.1
-	GameState.bolt_open = true
-	AudioManager.play_3d("bolt_clank", at)
-	AudioManager.play_3d("wood_strain", at, {"db": -10.0, "pitch": 1.2})
-	_open_door(false)
 
 
 # ─── ПКМ и подсказки ─────────────────────────────────────────────────────────
@@ -491,10 +397,6 @@ func _target() -> Array:
 		if _player.global_position.z > _gate_z and _sees(eye, look, gc, GATE_REACH + 0.6, 40.0) \
 				and absf(_player.global_position.z - _gate_z) < GATE_REACH:
 			return ["gate", 0, _gate_text()]
-	if not GameState.bolt_open:
-		var dc := _door_center + Vector3.UP * 1.1
-		if _sees(eye, look, dc, DOOR_REACH, 35.0):
-			return ["door", 0, ""]
 	return []
 
 
@@ -522,8 +424,6 @@ func interact() -> bool:
 			pass   # с лестницей на плече руки заняты
 		"gate":
 			_use_gate()
-		"door":
-			_use_door()
 		"jar":
 			_shake_jar()
 	return true
@@ -638,6 +538,9 @@ func _return_pocket_keys() -> void:
 	for i: int in pocket:
 		GameState.keys_taken[i] = false
 		GameState.keys -= 1
+		if i == 3:
+			_lvl._yard.restore_key()
+			continue
 		var e: Dictionary = D.KEY_CHAIN.keys[i]
 		if e.has("jar"):
 			_respawn_jar(String(e.jar))
@@ -657,13 +560,15 @@ func _respawn_jar(kind: String) -> void:
 	push_warning("KeyChain: нет места кувшина %s" % kind)
 
 
-## Отладка (панель 0): выдать все три ключа.
+## Отладка (панель 0): выдать все четыре ключа.
 func debug_give_keys() -> void:
-	for i in 3:
+	for i in GameState.keys_taken.size():
 		if not GameState.keys_taken[i]:
 			GameState.keys_taken[i] = true
 			GameState.keys += 1
 			GameState.keys_order.append(i)
-			if _key_nodes[i] != null:
+			if i == 3:
+				_lvl._yard.key.hide()
+			elif _key_nodes[i] != null:
 				(_key_nodes[i] as Node).queue_free()
 				_key_nodes[i] = null

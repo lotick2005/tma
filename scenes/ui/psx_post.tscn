@@ -4,8 +4,8 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_post"]
 shader = ExtResource("1_post")
-shader_parameter/color_bits = 5.0
-shader_parameter/dither_strength = 1.0
+shader_parameter/color_bits = 6.0
+shader_parameter/dither_strength = 0.32
 
 [node name="PsxPost" type="CanvasLayer"]
 
