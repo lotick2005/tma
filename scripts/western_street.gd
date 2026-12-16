@@ -314,6 +314,8 @@ func _build_props() -> void:
 	_siege.build(self, _placer)
 	add_child(_refuge)
 	_refuge.build(self, _placer)
+	add_child(_voice)
+	_voice.build(self, _placer)
 	CorpsePlacer.free_models()
 	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
 	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
@@ -627,32 +629,7 @@ func _build_navigation() -> void:
 var _yard := preload("res://scripts/courtyard.gd").new()
 var _siege := preload("res://scripts/siege.gd").new()
 var _refuge := preload("res://scripts/refuge.gd").new()
-var _survivor: CutsceneActor
-
-func _spawn_survivor() -> void:
-	var spec := D.SURVIVOR
-	_survivor = CutsceneActor.new()
-	_survivor.name = "Survivor"
-	_survivor.model = spec.model
-	_survivor.anim = "crouch_idle"
-	_survivor.steps = false
-	var at := cell_point(spec.cell.x, spec.cell.y)
-	at.y = _placer.world.floor_at(at)
-	_survivor.position = at
-	add_child(_survivor)
-	_survivor.face(cell_point(spec.door.x, spec.door.y))
-	BlobShadow.attach(_survivor, Vector2(0.66, 0.74))
-	var body := StaticBody3D.new()
-	var collision := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.29
-	shape.height = 1.06
-	collision.shape = shape
-	collision.position.y = shape.height * 0.5
-	body.add_child(collision)
-	_survivor.add_child(body)
-	_refuge.start(_player, _survivor, body, _keys)
-	_siege.start(_player, _keys)
+var _voice := preload("res://scripts/voice_house.gd").new()
 
 
 ## После тьмы: предметы с физикой, святые, чекпойнты (один раз).
@@ -660,7 +637,8 @@ func _start_stealth() -> void:
 	if _stealth:
 		return
 	_stealth = true
-	_spawn_survivor()
+	_refuge.player = _player
+	_siege.start(_player, _keys)
 	_phys = PhysProps.new()
 	_phys.name = "PhysProps"
 	add_child(_phys)
@@ -711,6 +689,7 @@ func _start_stealth() -> void:
 	_place_first_saint()
 	_keys.start(_player, _phys)
 	_yard.start(_player, _keys, _glints)
+	_voice.start(_player, _keys)
 	for e in D.CHECKPOINTS:
 		var area := Area3D.new()
 		area.name = "Checkpoint_" + e[0]
@@ -888,6 +867,7 @@ func _on_caught(saint: Saint) -> void:
 
 ## В черноте после «поймали»: герой — к последнему чекпойнту, святые — по местам.
 func _respawn() -> void:
+	_voice.interrupt()
 	_yard.leave()
 	_pending_checkpoint = []
 	_restore_snapshot()

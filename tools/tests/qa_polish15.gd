@@ -120,17 +120,6 @@ func _run() -> void:
 		pl.teleport(eye - Vector3.UP*1.3, PI)
 		await _shot("hide%d" % idx)
 		idx += 1
-	var spot: Vector3 = lvl._survivor.global_position
-	cam.look_at_from_position(spot + Vector3(0.83,1.15,-1.62), spot + Vector3.UP * 0.64)
-	pl.teleport(spot + Vector3(0.83,0,-1.62),0)
-	await create_timer(0.7).timeout
-	check(hub._speaks, "survivor notices player")
-	await _shot("survivor")
-	gs.lamp_out = true
-	await create_timer(0.7).timeout
-	check(lvl._survivor.anim == "kneel_inspect", "survivor fears light")
-	await _shot("fear")
-	gs.lamp_out = false
 	for kind in hub.targets.keys():
 		var disc = hub.targets[kind]
 		var at: Vector3 = disc.global_position
@@ -154,5 +143,5 @@ func _run() -> void:
 	audio.stop_one_shots()
 	for key in audio._layers.keys():
 		audio.clear_layer(key, 0.01)
-	await create_timer(0.5).timeout
+	await create_timer(3.0).timeout
 	quit(int(failed > 0))

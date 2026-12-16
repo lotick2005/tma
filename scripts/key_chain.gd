@@ -377,6 +377,10 @@ func _target() -> Array:
 	var extra: Array = _lvl._yard.target(eye, look)
 	if not extra.is_empty():
 		return extra
+	# Дом с голосом использует обычную подсказку взаимодействия.
+	extra = _lvl._voice.target(eye, look)
+	if not extra.is_empty():
+		return extra
 	for i in 3:
 		var n: Node3D = _key_nodes[i]
 		if n and is_instance_valid(n) and _sees(eye, look, n.global_position + Vector3.UP * 0.02, REACH, REACH_ANGLE):
@@ -412,6 +416,8 @@ func interact() -> bool:
 	if t.is_empty():
 		return false
 	match t[0]:
+		"voice":
+			_lvl._voice.use(t[1])
 		"yard":
 			_lvl._yard.use(t[1])
 		"key":
