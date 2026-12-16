@@ -244,6 +244,9 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	var lad_mid := lad.global_position + lad.global_basis * Vector3(0, 0, -1.9)
 	print("── Цепочка 1: всё закрыто")
 	var a := _flood([start], _shape_r, "c1")
+	# При закрытой передней двери добраться до ложа можно только через двор.
+	bad += _expect(a, "пролом во двор", _lvl.cell_point(D.VOICE_HOUSE.escape.x,D.VOICE_HOUSE.escape.y), 0.4, true)
+	bad += _expect(a, "дальняя комната с ложем", _lvl._voice.bed, 1.25, true)
 	bad += _expect(a, "колодец", _lvl._yard.well.global_position, 1.6, true)
 	bad += _expect(a, "рукоять", _lvl._yard.slats.global_position, 1.6, true)
 	bad += _expect(a, "сундук", _lvl._yard.chest.global_position, 1.6, true)

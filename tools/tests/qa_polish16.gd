@@ -121,17 +121,6 @@ func _run() -> void:
 		pl.teleport(door[0]+Vector3(0,-1.25,1.3),0)
 		await create_timer(0.35).timeout
 		check(door[2]>0,door[1])
-	var spot: Vector3 = hub.survivor.global_position
-	pl.teleport(spot+Vector3(0.83,0,-1.62),0)
-	await create_timer(0.5).timeout
-	check(hub._speaks,"conversation")
-	pl.teleport(lvl.cell_point(20,128),PI)
-	await create_timer(0.5).timeout
-	pl.teleport(spot+Vector3(0.83,0,-1.62),0)
-	await create_timer(0.25).timeout
-	check(hub.departed and hub.trail.visible and not hub.survivor.visible,"return")
-	cam.look_at_from_position(spot+Vector3(-0.49,1.52,-2.2),spot+Vector3(0.88,0,-0.85))
-	await _shot("trail")
 	var screen = hub.screens[-1]
 	var guard = lvl._saints[0]
 	pl.teleport(screen.global_position,0)

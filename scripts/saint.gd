@@ -297,6 +297,8 @@ func setup(at: Vector3, yaw: float, points: Array, first_state: State) -> void:
 
 ## Полностью вернуть к началу: место, состояние, слух, зрение, таймеры, цель, поза, звук.
 func reset() -> void:
+	_repeat_left = 0.0
+	_distracted = false
 	global_position = home
 	_near_cover = 0.0
 	_listen = 0.0
@@ -392,6 +394,11 @@ func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> vo
 	# кувшина патруль может сделать шаг от точки броска.
 	var margin := 0.2 / NoiseSystem.S.WALL_FACTOR if source == "impact" else 0.0
 	if not _hears(pos, radius * hearing + margin):
+		return
+	if _repeat_left > 0.0:
+		if source != "step":
+			_distracted = true
+			_target = pos
 		return
 	if source == "step":
 		_step_heard = Time.get_ticks_msec() / 1000.0
@@ -582,7 +589,28 @@ func _listening(delta: float) -> bool:
 	return _listen > 0.0
 
 
+var _repeat_left := 0.0
+var _distracted := false
+
+
+func imitate(seconds: float, last_seen: Vector3) -> void:
+	_repeat_left = seconds
+	_target = last_seen
+	_voice("silent")
+
+
 func _physics_process(delta: float) -> void:
+	if _repeat_left > 0:
+		_repeat_left -= delta
+		if _repeat_left > 0:
+			return
+		# Запоминает бросок во время фразы. Спрятавшегося ищет в последней известной точке.
+		if _distracted or _player_hidden():
+			_enter(State.INVESTIGATE)
+		else:
+			if _player and _clear_to(_player.global_position + Vector3.UP):
+				_target = _player.global_position
+			_enter(State.CHASE)
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
 	else:
@@ -1318,6 +1346,9 @@ func _process(delta: float) -> void:
 
 ## Из модификатора скелета, поверх анимации: рывок головы и плеч; удар камнем (катсцена).
 func _apply_pose() -> void:
+	if _repeat_left > 0.0:
+		var forward := (character.skeleton.global_basis.inverse()*global_basis.z).normalized()
+		_rotate_bone(_head,Basis(forward,0.36*minf(1.0,_repeat_left*4)))
 	if _bow > 0.001:
 		var axis := (character.skeleton.global_basis.inverse()*global_basis.x).normalized()
 		_rotate_bone(_bones.Spine,Basis(axis,-0.43*_bow))

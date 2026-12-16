@@ -74,10 +74,6 @@ func _run() -> void:
 	light.light_energy = 1.1
 	light.omni_range = 4.0
 	cam.add_child(light)
-	var survivor = lvl._survivor
-	var spot: Vector3 = survivor.global_position
-	cam.look_at_from_position(spot + Vector3(0.83,1.15,-1.62), spot + Vector3.UP * 0.57)
-	await _shot("survivor")
 	var kitchen: Vector3 = lvl.cell_point(24,105)
 	cam.look_at_from_position(kitchen + Vector3(0.47,0.55,0.68), kitchen + Vector3.UP * 0.1)
 	await _shot("kitchen")

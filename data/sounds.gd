@@ -275,6 +275,10 @@ const SOUNDS := {
 	"stone_drop": {"file": _STONE_DROP, "bus": "SFX", "db": -1.0, "unit": 2.5, "range": 35.0},
 	"wood_clack": {"file": _WOOD_CLACK, "bus": "SFX", "db": -4.0, "unit": 2.5, "range": 30.0},
 	## Цепочка ключей: лестница на плече скребёт и стукает при ходьбе (шум 6 м — data/level_1 KEY_CHAIN.carry_noise)
+	# Запись моно .ogg вместо synth. Один и тот же дубль у двери и за спиной.
+	# Έι… Είσαι εκεί; Βοήθησέ με… / Άνοιξε… Σε παρακαλώ…
+	"mimic_call": {"synth":"mimic_call","bus":"Voices","unit":3.0,"range":8.0,"occl_db":-4.0},
+	"mimic_open": {"synth":"mimic_open","bus":"Voices","unit":3.0,"range":8.0,"occl_db":-4.0},
 	"door_prayer": {"file":"res://audio/door_prayer.ogg", "bus":"Voices", "db":-13.0, "unit":1.8, "range":7.0},
 	"door_sob": {"file":"res://audio/door_sob.ogg", "bus":"Voices", "db":-9.0, "unit":1.8, "range":7.0},
 	"wood_drag": {"file": "res://audio/wood_drag_01.ogg", "bus": "SFX", "db": -4.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.06},
