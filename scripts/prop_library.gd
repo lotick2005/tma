@@ -1039,38 +1039,6 @@ static func _make_sandals() -> Mesh:
 
 # ─── Зелень ──────────────────────────────────────────────────────────────────
 
-## Олива: кривой ствол и низкая серо-зелёная крона из нескольких комков.
-static func _branch(b: PB, start: Vector3, end: Vector3, radius: float) -> void:
-	var d := end - start
-	b.lathe([Vector2(radius, -radius*0.25), Vector2(radius*0.58, d.length()+radius*0.2)],
-		6, Tile.BARK, start, Basis(Quaternion(Vector3.UP, d.normalized())))
-
-
-static func _make_olive_tree() -> Mesh:
-	var b := PB.new()
-	var rng := _rng(21)
-	var bend := Vector3(-0.15, 0.61, 0.04)
-	var fork := Vector3(0.06, 1.21, 0)
-	_branch(b, Vector3.ZERO, bend, 0.235)
-	_branch(b, bend, fork, 0.17)
-	for i in 7:
-		var a := i * 2.4
-		var dir := Vector3(cos(a), 0, sin(a))
-		var side := dir.cross(Vector3.UP)
-		_branch(b, bend * 0.42, dir * 0.42 + Vector3.UP*0.025, 0.095)
-		var elbow := fork + dir * rng.randf_range(0.38,0.68) + Vector3.UP * rng.randf_range(0.23,0.74)
-		_branch(b, fork.lerp(bend, rng.randf()*0.32), elbow, 0.092)
-		for hand in [-1,1]:
-			var tip: Vector3 = elbow + dir*0.29 + side*hand*0.24 + Vector3.UP*rng.randf_range(0.2,0.49)
-			_branch(b, elbow, tip, 0.052)
-			var r := rng.randf_range(0.39,0.63)
-			_lump(b, tip-Vector3.UP*0.11, r, r*0.78, r*0.7, Tile.LEAF, 30+i*3+hand, 7)
-			for k in 4:
-				var p := tip + dir*r*0.68 + side*(k-1.5)*0.084
-				b.box(p,Vector3(0.24,0.018,0.067),Tile.LEAF,Basis(Vector3.UP,-a+0.29*(k-1.5))*Basis(Vector3.BACK,-0.45))
-	return b.commit()
-
-
 ## Смоковница: короткий ствол и широкая плоская крона.
 static func _make_fig_tree() -> Mesh:
 	var b := PB.new()
@@ -1211,20 +1179,6 @@ static func _make_table() -> Mesh:
 	for p in [Vector2(-0.48, -0.26), Vector2(0.48, -0.26), Vector2(0.48, 0.26), Vector2(-0.48, 0.26)]:
 		b.box(Vector3(p.x, 0.33, p.y), Vector3(0.06, 0.66, 0.06), Tile.WOOD_DARK)
 	b.box(Vector3(0, 0.15, 0), Vector3(0.96, 0.04, 0.04), Tile.WOOD_DARK)
-	return b.commit()
-
-
-## Вертикальный ткацкий станок с грузилами: стойки, навой, полотно, глиняные грузила внизу.
-static func _make_loom() -> Mesh:
-	var b := PB.new()
-	for x in [-0.65, 0.65]:
-		b.box(Vector3(x, 0.9, 0), Vector3(0.08, 1.8, 0.08), Tile.WOOD, Basis(Vector3.RIGHT, -0.12))
-	b.box(Vector3(0, 1.72, 0.1), Vector3(1.4, 0.07, 0.07), Tile.WOOD_DARK)
-	b.quad(Vector3(-0.55, 1.68, 0.12), Vector3(0.55, 1.68, 0.12), Vector3(0.55, 0.55, -0.02), Vector3(-0.55, 0.55, -0.02),
-		Tile.LINEN, true)
-	for i in 8:
-		var x := -0.5 + i * 0.143
-		b.lathe([Vector2(0, 0), Vector2(0.03, 0.01), Vector2(0.03, 0.06), Vector2(0, 0.07)], 4, Tile.CLAY, Vector3(x, 0.45, -0.03))
 	return b.commit()
 
 
@@ -1411,16 +1365,6 @@ static func _make_coins() -> Mesh:
 
 
 # ─── Пасхальная трапеза ──────────────────────────────────────────────────────
-
-## Ложе для трапезы: деревянное основание, тюфяк, валик.
-static func _make_couch() -> Mesh:
-	var b := PB.new()
-	b.box(Vector3(0, 0.2, 0), Vector3(2.0, 0.4, 0.8), Tile.WOOD_DARK)
-	b.box(Vector3(0, 0.45, 0), Vector3(1.95, 0.1, 0.76), Tile.CLOTH_RED)
-	b.lathe([Vector2(0, -0.36), Vector2(0.09, -0.36), Vector2(0.09, 0.36), Vector2(0, 0.36)], 6, Tile.LINEN,
-		Vector3(-0.85, 0.58, 0), Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5))
-	return b.commit()
-
 
 ## Подушка, сброшенная на пол.
 static func _make_cushion() -> Mesh:
@@ -2747,27 +2691,6 @@ static func _make_bucket() -> Mesh:
 		Vector3(0.0, 0.15, 0.0), Basis(Vector3.BACK, PI * 0.5 - 0.1))
 	b.box(Vector3(0.28, 0.16, 0), Vector3(0.02, 0.02, 0.32), Tile.IRON)
 	b.box(Vector3(0.6, 0.012, 0.1), Vector3(0.5, 0.02, 0.02), Tile.SACK, Basis(Vector3.UP, 0.3))
-	return b.commit()
-
-
-## Детская глиняная свистулька-птичка.
-static func _make_toy_bird() -> Mesh:
-	var b := PB.new()
-	_ball(b, Vector3(0, 0.04, 0), 0.04, Tile.CLAY, Vector2(0.8, 1.5))
-	_ball(b, Vector3(0, 0.08, -0.05), 0.025, Tile.CLAY)
-	b.box(Vector3(0, 0.085, -0.08), Vector3(0.012, 0.01, 0.03), Tile.CLAY_DARK)
-	b.box(Vector3(0, 0.055, 0.07), Vector3(0.05, 0.01, 0.05), Tile.CLAY, Basis(Vector3.RIGHT, -0.4))
-	return b.commit()
-
-
-## Детская глиняная повозочка на двух колёсах с верёвочкой.
-static func _make_toy_cart() -> Mesh:
-	var b := PB.new()
-	b.box(Vector3(0, 0.07, 0), Vector3(0.12, 0.06, 0.2), Tile.CLAY)
-	for x in [-0.075, 0.075]:
-		b.lathe([Vector2(0, -0.01), Vector2(0.045, -0.01), Vector2(0.045, 0.01), Vector2(0, 0.01)], 7, Tile.CLAY_DARK,
-			Vector3(x, 0.045, 0.02), Basis(Vector3.BACK, PI * 0.5))
-	b.box(Vector3(0.02, 0.006, -0.25), Vector3(0.008, 0.008, 0.32), Tile.SACK, Basis(Vector3.UP, 0.2))
 	return b.commit()
 
 

@@ -184,7 +184,7 @@ const PROPS := {
 	"lamb_pen": {"collide": Vector3(2.2, 0.9, 1.6)},
 	# Прерванная пасхальная трапеза: низкий стол, ложа, опресноки, чаши, горькие травы, кости ягнёнка
 	"table_feast": {"collide": Vector3(1.2, 0.38, 0.77), "surface": "table", "top": 0.37, "model": "prop_low_table"},
-	"couch": {"collide": Vector3(2.0, 0.5, 0.8)},
+	"couch": {"model": "prop_couch", "model_yaw": 90.0, "collide": Vector3(1.9, 0.83, 0.88)},
 	"cushion": {"collide": Vector3.ZERO, "low": true, "settle": true},
 	"matzah": {"collide": Vector3.ZERO, "mm": true, "on": ["table"]},
 	"cup": {"collide": Vector3.ZERO, "mm": true, "on": ["table"]},
@@ -269,8 +269,8 @@ const PROPS := {
 	"graffiti_greek": {"collide": Vector3.ZERO, "on": ["wall"], "rot": "wall"},
 	"rope_cut": {"collide": Vector3.ZERO, "on": ["over"]},
 	"bucket": {"collide": Vector3.ZERO, "low": true},
-	"toy_bird": {"collide": Vector3.ZERO, "low": true},
-	"toy_cart": {"collide": Vector3.ZERO, "low": true},
+	"toy_bird": {"model": "prop_toy_bird", "collide": Vector3.ZERO, "low": true},
+	"toy_cart": {"model": "prop_toy_cart", "collide": Vector3.ZERO, "low": true},
 	"hearth_embers": {"low": true, "collide": Vector3.ZERO,
 		"smoke": [[Vector3(0, 0.13, 0), 0.23]],
 		"glow": [[Vector3(0.05, 0.08, 0.0), 0.1, 0.8], [Vector3(-0.1, 0.07, 0.08), 0.07, 0.6], [Vector3(0.0, 0.1, -0.1), 0.06, 0.5]]},
@@ -290,7 +290,7 @@ const PROPS := {
 	"bush_small": {"collide": Vector3.ZERO},
 	"herb_pot": {"collide": Vector3.ZERO, "on": ["roof"]},
 	# Зелень
-	"olive_tree": {"collide": Vector3(0.5, 2.0, 0.5), "size": Vector3(0.25, 2.0, 0.25)},
+	"olive_tree": {"model": "prop_olive_tree", "collide": Vector3(0.6, 3.0, 0.6), "size": Vector3(0.6, 3.0, 0.6)},
 	"fig_tree": {"collide": Vector3(0.5, 2.0, 0.5), "size": Vector3(0.7, 2.0, 0.7)},
 	"pergola": {"collide": Vector3.ZERO},
 	# Римское
@@ -344,7 +344,7 @@ const PROPS := {
 		"upright_only": true},
 	# Интерьер
 	"stool": {"stable": true, "collide": Vector3.ZERO, "model": "prop_stool", "phys": true},
-	"loom": {"collide": Vector3(1.4, 1.8, 0.5)},
+	"loom": {"model": "prop_loom", "model_yaw": 180.0, "model_at": Vector3(0, 0, -0.22), "collide": Vector3(1.41, 1.75, 0.44), "collide_at": Vector3(0, 0, -0.22), "on": ["wall"], "rot": "wall"},
 	"oven": {"model": "prop_oven", "collide": Vector3(0.8, 0.6, 0.8)},
 	"quern": {"model": "prop_quern", "collide": Vector3.ZERO},
 	"draw_well": {"model":"prop_draw_well", "stable":true, "collide":Vector3(1.16,0.68,1.16)},
