@@ -100,20 +100,30 @@ func _run() -> void:
 	await _use(door + Vector3.UP*1.1)
 	await create_timer(0.6).timeout
 	check(house.phase == house.Phase.OPEN and house.caption.text == "" and not is_instance_valid(src),"silence")
-	pl.teleport(door+Vector3.FORWARD*0.8,0.65,-0.65)
-	await create_timer(0.12).timeout
+	pl.set_look(0,-0.5)
+	Input.action_press("move_forward")
+	for i in 180:
+		await physics_frame
+		if pl.global_position.z < house.passage.z+0.18:
+			break
+	Input.action_release("move_forward")
 	await _shot("linen")
-	pl.teleport(house.passage+Vector3.RIGHT*3.4,PI/2,-0.85)
-	await create_timer(0.12).timeout
+	check(house.crossed,"walk through door")
 	check(house.saint == null,"empty passage")
+	pl.set_look(PI/2,-0.5)
 	await _shot("trail")
-	pl.teleport(house.passage+Vector3.LEFT*2.35,PI/2,-0.36)
-	await create_timer(0.12).timeout
+	Input.action_press("move_forward")
+	for i in 300:
+		await physics_frame
+		if pl.global_position.x < house.passage.x-2.0:
+			break
+	Input.action_release("move_forward")
+	check(house.phase == house.Phase.DELAY,"walk into back room")
 	await _shot("exit")
 	pl.set_look(-PI/2,0)
-	await create_timer(3.1).timeout
+	await create_timer(maxf(0.01, house.timer-0.25)).timeout
 	check(house.saint == null,"silent first three seconds")
-	await create_timer(0.55).timeout
+	await create_timer(0.45).timeout
 	if not house.saint:
 		check(false,"reveal")
 		quit(1)
@@ -144,6 +154,22 @@ func _run() -> void:
 	await create_timer(0.68).timeout
 	check(sn.state == sn.State.INVESTIGATE and sn._noise == impact,"distracted by impact")
 	check(house.phase == house.Phase.DONE,"one encounter")
+	sn.process_mode = Node.PROCESS_MODE_DISABLED
+	var siege = lvl._siege
+	pl.teleport(siege.global_position + Vector3.BACK*2.0,0)
+	await create_timer(0.3).timeout
+	check(is_instance_valid(siege.visitor),"supper visitor")
+	pl.teleport(siege.global_position + Vector3.BACK*4.4,0)
+	await create_timer(15.0).timeout
+	check(siege.knocks == 3 and is_instance_valid(siege.visitor),"visitor retreats after three knocks")
+	if is_instance_valid(siege.visitor):
+		await _shot("retreat")
+		pl.teleport(siege.global_position + Vector3.FORWARD*0.8,0)
+		await create_timer(0.25).timeout
+		check(is_instance_valid(siege.visitor),"crossing threshold keeps visitor")
+		pl.set_look(PI,0)
+		await create_timer(7.0).timeout
+		check(siege.finished and not is_instance_valid(siege.visitor),"offscreen departure")
 	print("FAILED ",failed)
 	unload_current_scene()
 	var audio = root.get_node("AudioManager")

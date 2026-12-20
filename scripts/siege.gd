@@ -136,9 +136,8 @@ func _physics_process(delta: float) -> void:
 		keys._message("ПКМ — дверь, затем сундук", 1.0)
 	elapsed += delta
 	if p.z < -0.1 or p.length() > 8:
-		reset()
-		finished = true
-		return
+		elapsed = maxf(elapsed, 13.6)
+		knocks = 3
 	if elapsed < 13.6:
 		var goal := Vector3(0,0,-0.18)
 		visitor.position = visitor.position.move_toward(goal,delta * 0.58)
@@ -157,10 +156,22 @@ func _physics_process(delta: float) -> void:
 		if held:
 			swing.tween_property(pivot, "rotation:y", 0.0, 0.25)
 	elif elapsed >= 13.6:
+		# Отходит к выходу из двора. Не удаляем на глазах у игрока.
+		var goal := Vector3(-1.6,0,-5.0)
+		var dir := goal - visitor.position
+		if dir.length() > 0.05:
+			visitor.anim = "walk_slow"
+			visitor.rotation.y = atan2(-dir.x,-dir.z)
+			visitor.position = visitor.position.move_toward(goal,delta * 0.85)
+			return
 		visitor.anim = "idle"
-		visitor.rotation.y = 0
-		visitor.position.z -= delta * 1.45
-		if elapsed >= 15.0:
-			visitor.queue_free()
-			visitor = null
-			finished = true
+		var cam := hero.eye_camera()
+		for h in [0.2,0.9,1.65]:
+			var pt: Vector3 = visitor.global_position + Vector3.UP*h
+			if cam.is_position_in_frustum(pt):
+				var ray := PhysicsRayQueryParameters3D.create(cam.global_position,pt,1,[hero.get_rid()])
+				if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+					return
+		visitor.queue_free()
+		visitor = null
+		finished = true
