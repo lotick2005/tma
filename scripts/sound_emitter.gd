@@ -31,6 +31,8 @@ var one_shot := true
 var volume_db := 0.0
 ## Доля звука, идущая в эхо зоны (1 — как у звуков мира; свои шаги героя — почти сухие).
 var reverb_gain := 1.0
+## Приглушение в толпе голосов (AudioManager._update_crowd), дБ.
+var crowd_db := 0.0
 ## 0 — слышно напрямую, 1 — за углом, 2 — за несколькими стенами.
 var occlusion := 0.0
 var occlusion_target := 0.0
@@ -196,12 +198,12 @@ func apply() -> void:
 	var loss := absf(_occl_db) * (first + 0.8 * deep)
 	var cutoff := lerpf(CUTOFF_CLEAR, CUTOFF_OCCLUDED, first) - 600.0 * deep
 	var filter_db := lerpf(FILTER_DB_CLEAR, FILTER_DB_OCCLUDED, first) - 4.0 * deep
-	main.volume_db = _base_db + volume_db - loss
+	main.volume_db = _base_db + volume_db + crowd_db - loss
 	main.attenuation_filter_cutoff_hz = cutoff
 	main.attenuation_filter_db = filter_db
 	if twin:
 		# Отражения огибают препятствие и сохраняют разборчивость согласных.
-		twin.volume_db = _base_db + volume_db + linear_to_db(maxf(reverb_gain, 1e-4)) - loss * 0.4
+		twin.volume_db = _base_db + volume_db + crowd_db + linear_to_db(maxf(reverb_gain, 1e-4)) - loss * 0.4
 		twin.attenuation_filter_cutoff_hz = lerpf(CUTOFF_CLEAR, cutoff, 0.4)
 		twin.attenuation_filter_db = filter_db * 0.5
 

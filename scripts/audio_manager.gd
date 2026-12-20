@@ -17,7 +17,11 @@ signal debug_visible_changed(on: bool)
 
 const REG := preload("res://data/sounds.gd")
 ## Шины (CLAUDE.md §5). Шины эха — Reverb_*, на них звук попадает через зоны (SoundZones).
-const BUSES := ["Master", "Ambience", "SFX", "Voices", "Angel", "Music"]
+const BUSES := ["Master", "Ambience", "SFX", "Voices", "Angel", "Music", "World"]
+## Голоса святых: ближние CROWD_CLEAR звучат как есть, следующие — тише на CROWD_DB (микс 21.12: хор не забивает всё).
+const CROWD_VOICES := ["saint_chant_01", "saint_chant_02", "saint_chant_03", "saint_mumble", "saint_drone"]
+const CROWD_CLEAR := 2
+const CROWD_DB := [-4.0, -8.0]
 ## Как часто проверять стены между слушателем и источниками, с.
 const OCCLUSION_INTERVAL := 0.15
 ## Слой физики стен (геометрия уровня).
@@ -286,7 +290,7 @@ func _make_emitter(sound_name: String, e: Dictionary, opts: Dictionary) -> Sound
 	em.sound_name = sound_name
 	em.occlude = opts.get("occlude", true)
 	em.volume_db = opts.get("db", 0.0)
-	em.reverb_gain = opts.get("reverb_gain", 1.0)
+	em.reverb_gain = opts.get("reverb_gain", e.get("reverb_gain", 1.0))
 	# Фон дня (шина Ambience) — без эха: его гасит угроза и «заглушить фон», а шины эха — нет
 	var reverb: bool = opts.get("reverb", e.get("bus", "SFX") != "Ambience")
 	em.setup(e, reverb)
@@ -310,6 +314,7 @@ func _update_occlusion() -> void:
 	var space := cam.get_world_3d().direct_space_state
 	var from := cam.global_position
 	var exclude := _listener_exclusions()
+	_update_crowd(from)
 	for em in _emitters:
 		if not is_instance_valid(em) or not em.occlude or not em.is_inside_tree():
 			continue
@@ -317,6 +322,28 @@ func _update_occlusion() -> void:
 		if from.distance_to(to) > em.hearing_range():
 			continue
 		em.occlusion_target = _obstruction(space, from, to, exclude)
+
+
+## Голоса святых по расстоянию: два ближних — как есть, третий тише, остальные ещё тише.
+## Так ближний святой всегда читается, а дальние не сливаются в сплошной хор.
+func _update_crowd(from: Vector3) -> void:
+	var voices: Array[SoundEmitter] = []
+	for em in _emitters:
+		if is_instance_valid(em) and em.is_inside_tree() and em.sound_name in CROWD_VOICES:
+			voices.append(em)
+	voices.sort_custom(func(a: SoundEmitter, b: SoundEmitter) -> bool:
+		return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
+	# У одного святого бывает два слоя (напев и низкая нота в погоне) — считаем по святым, а не по плеерам
+	var owners: Array[Node] = []
+	for em in voices:
+		var who := em.get_parent()
+		if not who in owners:
+			owners.append(who)
+		var rank := owners.find(who)
+		var target: float = 0.0 if rank < CROWD_CLEAR else CROWD_DB[mini(rank - CROWD_CLEAR, CROWD_DB.size() - 1)]
+		if not is_equal_approx(em.crowd_db, target):
+			em.crowd_db = move_toward(em.crowd_db, target, 1.0)
+			em.apply()
 
 
 func _listener_exclusions() -> Array[RID]:
