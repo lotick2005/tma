@@ -13,6 +13,15 @@ func _run() -> void:
 	intro.panic()
 	var crowd = intro._crowd
 	var bad := {}
+	var pts: Dictionary = intro._points()
+	var start: Vector3 = intro._messenger.global_position
+	for corner in [pts.m_corner, lvl.map_point(intro._d.messenger.corner)]:
+		var last := start
+		for point in intro._detour(start, PackedVector3Array([pts.m_path,corner,pts.m_stop,pts.m_flee])):
+			if not intro._clear_path(Vector2(last.x,last.z), Vector2(point.x,point.z)):
+				print("Вестник ", last, " → ", point)
+				bad["messenger"] = true
+			last = point
 	var count := 0
 	for i in crowd.count():
 		var person = crowd._people[i]

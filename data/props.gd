@@ -290,7 +290,7 @@ const PROPS := {
 	"bush_small": {"collide": Vector3.ZERO},
 	"herb_pot": {"collide": Vector3.ZERO, "on": ["roof"]},
 	# Зелень
-	"olive_tree": {"model": "prop_olive_tree", "collide": Vector3(0.6, 3.0, 0.6), "size": Vector3(0.6, 3.0, 0.6)},
+	"olive_tree": {"model": "prop_olive_tree", "collide": Vector3(0.845, 0.45, 0.845), "parts": [[Vector3(0.42, 2.0, 0.42), Vector3.ZERO]], "size": Vector3(0.845, 3.0, 0.845)},
 	"fig_tree": {"collide": Vector3(0.5, 2.0, 0.5), "size": Vector3(0.7, 2.0, 0.7)},
 	"pergola": {"collide": Vector3.ZERO},
 	# Римское

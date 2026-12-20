@@ -1,7 +1,7 @@
 extends Node3D
 ## Однократная встреча. Дверь и выход остаются открыты после смерти.
 const H := preload("res://data/level_1_western_street.gd").VOICE_HOUSE
-enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN, REPEAT, DONE }
+enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN, DELAY, REPEAT, DONE }
 var phase := Phase.QUIET
 var hero: Player
 var pivot := StaticBody3D.new()
@@ -76,6 +76,8 @@ func interrupt() -> void:
 	timer = 0.0
 	if phase < Phase.OPEN:
 		phase = Phase.QUIET
+	elif phase == Phase.DELAY:
+		phase = Phase.OPEN
 	elif phase == Phase.REPEAT:
 		phase = Phase.DONE
 	crossed = false
@@ -126,6 +128,14 @@ func _physics_process(delta: float) -> void:
 			crossed = true
 		var local := p-passage
 		if crossed and local.x < -1.25 and local.x > -4.5 and absf(local.z) < 1.5 and absf(local.y) < 0.6:
+			phase = Phase.DELAY
+			timer = H.delay
+	elif phase == Phase.DELAY:
+		var local := p-passage
+		if local.x >= -0.5 or local.x < -4.5 or absf(local.z) > 1.5:
+			phase = Phase.OPEN
+			crossed = false
+		elif timer <= 0:
 			phase = Phase.REPEAT
 			saint = get_parent()._spawn_saint(H.variant,passage,PI/2,[global_position+Vector3.BACK*2,global_position+Vector3(-3,0,2)],Saint.State.WANDER)
 			saint.imitate(H.pause,p)

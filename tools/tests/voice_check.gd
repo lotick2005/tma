@@ -111,7 +111,9 @@ func _run() -> void:
 	await create_timer(0.12).timeout
 	await _shot("exit")
 	pl.set_look(-PI/2,0)
-	await create_timer(0.25).timeout
+	await create_timer(3.1).timeout
+	check(house.saint == null,"silent first three seconds")
+	await create_timer(0.55).timeout
 	if not house.saint:
 		check(false,"reveal")
 		quit(1)

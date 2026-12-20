@@ -167,7 +167,7 @@ static func pose_mesh(model: String, pose_name: String) -> Dictionary:
 	var m := _skel(model)
 	var skel: Skeleton3D = m[1]
 	var variant: int = pz.variant
-	var g := _resting_pose(skel, variant, pose_name)
+	var g := _resting_pose(skel, variant, pose_name, model in ["townswoman", "matron"])
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var c: Vector3 = turn * (g[skel.find_bone("Hips")] as Transform3D).origin
 	turn.origin = Vector3(-c.x, 0.0, -c.z)
@@ -249,7 +249,7 @@ const LIMBS := [
 	[8, 40, 10, 5, 36, 76, 8, 9], [6, 9, 3, 4, 7, 10, 4, 2],
 ]
 
-static func _resting_pose(sk: Skeleton3D, variant: int, pose: String) -> Array:
+static func _resting_pose(sk: Skeleton3D, variant: int, pose: String, skirt: bool) -> Array:
 	var angles: Array = LIMBS[variant]
 	var prone := pose in ["collapse", "fallen", "doorway", "hit_collapse"]
 	var base := Basis(Vector3.RIGHT, PI * (0.5 if prone else -0.5))
@@ -263,11 +263,15 @@ static func _resting_pose(sk: Skeleton3D, variant: int, pose: String) -> Array:
 				var end := sk.find_bone(side + chain[i+1])
 				var from := sk.get_bone_global_rest(end).origin - sk.get_bone_global_rest(b).origin
 				var angle := deg_to_rad(angles[j]) * sign_x
+				if skirt and chain[2] == "Foot":
+					angle *= 0.36
 				var to := Vector3(sin(angle), -cos(angle), 0)
-				var roll := 0.0
-				if chain[2] == "Foot":
-					roll = sign_x * (1.38 if prone else 0.78)
-				rotations[b] = base * Basis(to, -roll) * Basis(Quaternion(from.normalized(), to))
+				# Не скручиваем бедро и подол вместе со стопой.
+				var align := base * Basis(Quaternion(from.normalized(), to))
+				rotations[b] = align
+				if i == 1:
+					var roll := (1.24 if prone else 0.69) if chain[2] == "Foot" else 1.06
+					rotations[end] = base * Basis(to, -sign_x * roll) * base.inverse() * align
 				j += 1
 	var twist := (1.04 if prone else 0.26 + 0.11 * (variant % 5)) * (1 if variant % 2 else -1)
 	rotations[sk.find_bone("Neck")] = base * Basis(Vector3.UP, twist * 0.45)
@@ -293,6 +297,9 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 	for b in skin.get_bind_count():
 		var bone := skel.find_bone(skin.get_bind_name(b)) if skin.get_bind_bone(b) < 0 else skin.get_bind_bone(b)
 		bind[b] = (g[bone] as Transform3D) * skin.get_bind_pose(b)
+	# Носок сандалии у солдата сужается в остриё. Скругляем в исходной
+	# позе до скиннинга, одинаково для всех весов, не трогая пятку и голень.
+	var ankle := skel.get_bone_global_rest(skel.find_bone("LeftFoot")).origin
 	var out := ArrayMesh.new()
 	for s in mi.mesh.get_surface_count():
 		var arr := mi.mesh.surface_get_arrays(s)
@@ -301,40 +308,19 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 		var bi: PackedInt32Array = arr[Mesh.ARRAY_BONES]
 		var bw: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
 		var per := bi.size() / v.size()
-		var ends := {}
-		var toes := {}
-		var joints := {"l_hand":"LeftHand","r_hand":"RightHand","l_foot":"LeftFoot","r_foot":"RightFoot"}
-		for part: String in joints:
-			var joint: String = joints[part]
-			ends[part] = g[skel.find_bone(joint)].origin
-			if part.ends_with("foot"):
-				var toe := skel.find_bone(joint.replace("Foot","Toes"))
-				if toe >= 0:
-					toes[part] = (g[toe].origin - ends[part]).normalized()
 		for i in v.size():
+			var point := v[i]
+			if point.y < ankle.y + 0.04 and point.z > ankle.z + 0.105:
+				var tip := point.z - ankle.z - 0.105
+				point.z -= (tip - 0.08*tanh(tip/0.08)) * (1.0-smoothstep(ankle.y, ankle.y+0.04, point.y))
 			var pv := Vector3.ZERO
 			var pn := Vector3.ZERO
 			for k in per:
 				var w := bw[i * per + k]
 				if w > 0.0:
 					var bx: Transform3D = bind[bi[i * per + k]]
-					pv += (bx * v[i]) * w
+					pv += (bx * point) * w
 					pn += (bx.basis * n[i]) * w
-			# Плавно ограничиваем вытянутые концы после переноса позы.
-			var limb: String = m[3][i]
-			if ends.has(limb):
-				var offset: Vector3 = pv - ends[limb]
-				if toes.has(limb):
-					var axis: Vector3 = toes[limb]
-					var along := offset.dot(axis)
-					if along > 0.094:
-						var tip := 0.094 + 0.042*tanh((along-0.094)/0.042)
-						offset = axis*tip + (offset-axis*along)*(1.0+0.24*smoothstep(0.094,0.14,along))
-						pv = ends[limb]+offset
-				var start := 0.15 if limb.ends_with("foot") else 0.115
-				if offset.length() > start:
-					var cap := 0.065 if limb.ends_with("foot") else 0.045
-					pv = ends[limb] + offset.normalized() * (start + cap * tanh((offset.length()-start)/cap))
 			v[i] = turn * pv
 			n[i] = (turn.basis * pn).normalized()
 		# Подводим опорные поверхности к полу, распределяя поправку через веса

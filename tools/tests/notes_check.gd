@@ -73,6 +73,8 @@ func _run() -> void:
 				_check(paused and ui.is_open() and ui._orig_box.is_visible_in_tree() and ui._text.text == DATA.NOTES.get(id, DATA.SIGNS.get(id, {})).text, id + " открыть")
 				if not ui.is_open():
 					continue
+				await process_frame
+				_check(ui._orig.size.x <= ui._body_w and ui._orig.size.y <= ui._body_h, id + " оригинал внутри поля")
 				if skip:
 					_press()
 				else:
