@@ -55,7 +55,7 @@ extends Node
 ##   {"actor": "messenger", "anim": "panic"}                      — анимация (CutsceneActor.anim);
 ##   {"actor": "messenger", "place": "p1", "face": "hero"}        — мгновенно поставить в точку / повернуть лицом;
 ##   {"actor": "messenger", "show": false}                        — показать / спрятать;
-##   {"say": "Гробы открылись…", "who": "messenger", "sound": "voice_messenger", "time": 3.0} — реплика:
+##   {"say": "Гробы открылись…", "who": "messenger", "sound": "voice_messenger_2", "time": 3.0} — реплика:
 ##       субтитры time секунд, звук — 3D из головы who (без who — не из точки);
 ##   {"sound": "shard_break", "at": "p1"}                         — разовый звук (без "at" — не из точки);
 ##   {"layer": "bg", "sound": "ambient_drone", "fade": 3.0}       — фон (AudioManager.set_layer); "clear": true — убрать;

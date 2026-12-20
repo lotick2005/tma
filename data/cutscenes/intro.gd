@@ -30,7 +30,7 @@ const STEPS := [
 		{"shot": "over_shoulder", "of": "messenger", "background": true},
 		{"steps": [
 			{"pause": 1.2},
-			{"say": "Солдат!.. Солдат!", "who": "messenger", "sound": "voice_messenger", "time": 2.2},
+			{"say": "Солдат!.. Солдат!", "who": "messenger", "sound": "voice_messenger_1", "time": 3.9},
 		]},
 	]},
 	{"actor": "messenger", "anim": "yell", "face": "hero_feet"},
@@ -38,22 +38,22 @@ const STEPS := [
 
 	# ── Его слова — крупно лицо, камера медленно наезжает; в середине — лицо героя ──
 	{"parallel": [
-		{"shot": "close", "of": "messenger", "side": 25.0, "dist": 1.1, "time": 6.6, "push": 0.4, "roll": 3.0},
+		{"shot": "close", "of": "messenger", "side": 25.0, "dist": 1.1, "time": 7.6, "push": 0.4, "roll": 3.0},
 		{"steps": [
 			{"pause": 0.3},
-			{"say": "Гробы… гробы открылись…", "who": "messenger", "sound": "voice_messenger", "time": 3.0},
+			{"say": "Гробы… гробы открылись…", "who": "messenger", "sound": "voice_messenger_2", "time": 2.9},
 			{"actor": "messenger", "anim": "point"},
-			{"say": "Мёртвые ходят. Я сам видел — ходят…", "who": "messenger", "sound": "voice_messenger", "time": 3.2},
+			{"say": "Мёртвые ходят. Я сам видел — ходят…", "who": "messenger", "sound": "voice_messenger_3", "time": 4.3},
 		]},
 	]},
 	{"shot": "close", "of": "hero", "side": -30.0, "dist": 1.0, "time": 1.4, "push": 0.1},
 	{"parallel": [
-		{"shot": "close", "of": "messenger", "side": -15.0, "dist": 0.75, "time": 5.6, "push": 0.2, "roll": -5.0},
+		{"shot": "close", "of": "messenger", "side": -15.0, "dist": 0.75, "time": 7.0, "push": 0.2, "roll": -5.0},
 		{"steps": [
 			{"actor": "messenger", "anim": "yell_out"},
-			{"say": "Святые… они встали. Они идут в город.", "who": "messenger", "sound": "voice_messenger", "time": 3.5},
+			{"say": "Святые… они встали. Они идут в город.", "who": "messenger", "sound": "voice_messenger_4", "time": 3.1},
 			{"actor": "messenger", "anim": "point_angry"},
-			{"say": "Беги… слышишь? Беги!", "who": "messenger", "sound": "voice_messenger", "time": 2.0},
+			{"say": "Беги… слышишь? Беги!", "who": "messenger", "sound": "voice_messenger_5", "time": 3.8},
 		]},
 	]},
 
