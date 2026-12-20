@@ -146,10 +146,10 @@ const _ANGEL_FEAR_NOT := ["res://audio/angel_fear_not_01.ogg", "res://audio/ange
 const SOUNDS := {
 	# ─── Фон (не 3D, слой с плавным фейдом) ───────────────────────────────────────
 	## Фон тьмы: 10 мин, стерео. Паузы почти тишины — фича, не трогать.
-	"ambient_drone": {"file": "res://audio/ambient_drone.ogg", "bus": "Ambience", "db": -8.0},
+	"ambient_drone": {"file": "res://audio/ambient_drone.ogg", "bus": "Ambience", "db": -16.0},
 	## Ветер во тьме: 24 с, стерео, бесшовная петля — второй, тихий слой под ambient_drone (слой "wind").
 	## Гаснет вместе с фоном перед ангелом (шина Ambience). Тише гула: ровная подложка под его волнами.
-	"wind_drone": {"file": "res://audio/wind_drone.ogg", "bus": "Ambience", "db": -13.0, "loop": true},
+	"wind_drone": {"file": "res://audio/wind_drone.ogg", "bus": "Ambience", "db": -16.0, "loop": true},
 	## Дневной фон площади: гомон базара (вступление; «день» в панели 0). 74 с, бесшовная петля.
 	## Не громче пения святого с 6 м. Заглушка (synth "day_crowd") оставлена в sound_synth.gd.
 	"ambience_day_crowd": {"file": "res://audio/market_crowd.ogg", "bus": "Ambience", "db": -10.0, "loop": true},
@@ -224,14 +224,14 @@ const SOUNDS := {
 	## range 50 м (уход в ноль далеко, без отсечки на 12–15 м). Фраза у слушателя: 15 м −38, 12 м −35 (тихо, на фоне тьмы),
 	## 6 м −28 (ясно), 2,5 м −20, вплотную −16 (громко; в погоне +2; пик −3 дБFS — ниже лимитера).
 	## За одним углом напев и шаги теряют 3,5 дБ, звуки мира — 6 дБ.
-	"saint_chant_01": {"file": "res://audio/saint_chant_01.ogg", "bus": "Voices", "db": 0.0, "loop": true,
+	"saint_chant_01": {"file": "res://audio/saint_chant_01.ogg", "bus": "Voices", "db": 3.0, "loop": true,
 		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
-	"saint_chant_02": {"file": "res://audio/saint_chant_02.ogg", "bus": "Voices", "db": 0.0, "loop": true,
+	"saint_chant_02": {"file": "res://audio/saint_chant_02.ogg", "bus": "Voices", "db": 3.0, "loop": true,
 		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
-	"saint_chant_03": {"file": "res://audio/saint_chant_03.ogg", "bus": "Voices", "db": 0.0, "loop": true,
+	"saint_chant_03": {"file": "res://audio/saint_chant_03.ogg", "bus": "Voices", "db": 3.0, "loop": true,
 		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
 	## Ищет: быстрый монотонный речитатив обрывками; принюхивается.
-	"saint_mumble": {"file": "res://audio/saint_mumble_01.ogg", "bus": "Voices", "db": -2.0, "loop": true,
+	"saint_mumble": {"file": "res://audio/saint_mumble_01.ogg", "bus": "Voices", "db": 1.0, "loop": true,
 		"unit": 2.5, "range": 40.0, "occl_db": -3.5},
 	"saint_sniff": {"file": _SAINT_SNIFF, "bus": "Voices", "db": -10.0, "unit": 2.5, "range": 24.0, "pitch": 0.05,
 		"occl_db": -3.5},
@@ -242,7 +242,7 @@ const SOUNDS := {
 		"pitch": 0.05, "occl_db": -3.5},
 	## Шаги босиком и шорох погребальной ткани (на каждом 2–3-м шаге, тихо). Шарканье слышно с 8 м (−42),
 	## на 3 м −31, вплотную −27 (полировка демо 3; было: с 6 м уже −47 — не слышно).
-	"steps_barefoot": {"file": _STEPS_BAREFOOT, "bus": "SFX", "db": 0.0, "db_rand": 2.0, "unit": 3.0, "range": 24.0,
+	"steps_barefoot": {"file": _STEPS_BAREFOOT, "bus": "SFX", "db": 2.5, "db_rand": 2.0, "unit": 3.0, "range": 24.0,
 		"pitch": 0.05, "occl_db": -3.5},
 	"cloth_rustle": {"file": _CLOTH_RUSTLE, "bus": "SFX", "db": -11.0, "db_rand": 2.0, "unit": 2.0, "range": 12.0,
 		"pitch": 0.05, "occl_db": -3.5},

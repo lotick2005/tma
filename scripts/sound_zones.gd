@@ -16,10 +16,10 @@ const PLAZA := 4
 
 ## Тип зоны: шина эха, сколько звука отправлять в эхо, цвет отладки.
 const KINDS := {
-	ROOM: ["Reverb_Room", 0.5, Color(0.3, 0.5, 1.0, 0.18)],
-	CELLAR: ["Reverb_Cellar", 0.85, Color(0.7, 0.3, 1.0, 0.22)],
-	ALLEY: ["Reverb_Alley", 0.6, Color(1.0, 0.8, 0.2, 0.12)],
-	PLAZA: ["Reverb_Plaza", 0.55, Color(0.2, 1.0, 0.6, 0.12)],
+	ROOM: ["Reverb_Room", 0.7, Color(0.3, 0.5, 1.0, 0.18)],
+	CELLAR: ["Reverb_Cellar", 0.95, Color(0.7, 0.3, 1.0, 0.22)],
+	ALLEY: ["Reverb_Alley", 0.8, Color(1.0, 0.8, 0.2, 0.12)],
+	PLAZA: ["Reverb_Plaza", 0.75, Color(0.2, 1.0, 0.6, 0.12)],
 }
 const CELLAR_CELLS := "mM\\"
 const ROOM_CELLS := "_:"
