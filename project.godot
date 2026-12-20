@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Тьма по всей земле"
+config/name="Descensus"
 run/main_scene="res://scenes/levels/level_1_western_street.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
