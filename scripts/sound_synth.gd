@@ -837,36 +837,3 @@ func blackout_montage() -> AudioStreamWAV:
 			b[i] *= pow(sin(PI * float(i) / b.size()), 0.6)
 		_mix(out, b, part[2], int(float(part[1]) * _rate))
 	return _wav(_normalize(_edges(out, 0.05), 0.8))
-
-
-# Черновая фонетика греческих фраз. Ударные гласные длиннее, паузы между словами.
-func mimic_call() -> AudioStreamWAV:
-	return _murmur("ee  iesiekii   voiiisimee")
-
-func mimic_open() -> AudioStreamWAV:
-	return _murmur("aaniikse   seeparakaloo")
-
-func _murmur(phrase: String) -> AudioStreamWAV:
-	_rate = RATE_LOW
-	var vowels := {"a":[730,1120], "e":[510,1830], "i":[280,2250], "o":[460,840]}
-	var b := _buf(phrase.length()*0.13)
-	var phase := 0.0
-	for i in b.size():
-		var t := float(i)/_rate
-		var k := t/0.13
-		var ch := phrase[int(k)]
-		if ch == " ":
-			continue
-		var env := minf(1, minf(fposmod(k,1),1-fposmod(k,1))*8)
-		var pitch := 108+9*sin(4*t)-6*t
-		phase = fposmod(phase+pitch/_rate,1)
-		var noise := _rng.randf_range(-1,1)
-		var f: Array = vowels.get(ch,[255,1100])
-		var age := phase/pitch
-		var v := (sin(TAU*f[0]*age)+0.4*sin(TAU*f[1]*age))*exp(-age*345)
-		if ch in "skp":
-			v = noise*(0.2 if ch=="s" else 0.35*exp(-fposmod(k,1)*18))
-		elif not vowels.has(ch):
-			v *= 0.32
-		b[i] = env*(0.48*v+0.02*noise)
-	return _wav(_lp(b,2600))

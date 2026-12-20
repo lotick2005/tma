@@ -139,6 +139,9 @@ const _BEAM_CREAK := ["res://audio/beam_creak_01.ogg", "res://audio/beam_creak_0
 const _GRILLE_OPEN := ["res://audio/grille_open_01.ogg", "res://audio/grille_open_02.ogg"]
 const _BOOTS_FAR := ["res://audio/boots_stairs_far_01.ogg", "res://audio/boots_stairs_far_02.ogg"]
 
+const _ANGEL_FEAR_NOT := ["res://audio/angel_fear_not_01.ogg", "res://audio/angel_fear_not_02.ogg",
+	"res://audio/angel_fear_not_03.ogg", "res://audio/angel_fear_not_04.ogg"]
+
 const SOUNDS := {
 	# ─── Фон (не 3D, слой с плавным фейдом) ───────────────────────────────────────
 	## Фон тьмы: 10 мин, стерео. Паузы почти тишины — фича, не трогать.
@@ -186,12 +189,12 @@ const SOUNDS := {
 	"gasp_wake": {"file": _GASP_WAKE, "bus": "SFX", "db": -8.0},
 	"wake_groan": {"file": _WAKE_GROAN, "bus": "SFX", "db": -10.0, "pitch": 0.03},
 	## Вестник во вступлении — пять реплик по-арамейски (§5 «Языки голосов»), русский — субтитрами.
-	## Запись: ElevenLabs Eleven v3, голос Niraj (audio/CREDITS.md). Звучит из его головы.
-	"voice_messenger_1": {"file": "res://audio/voice_messenger_01.ogg", "bus": "Voices", "db": -10.0, "unit": 2.0, "range": 25.0},
-	"voice_messenger_2": {"file": "res://audio/voice_messenger_02.ogg", "bus": "Voices", "db": -6.0, "unit": 2.0, "range": 25.0},
-	"voice_messenger_3": {"file": "res://audio/voice_messenger_03.ogg", "bus": "Voices", "db": -12.0, "unit": 2.0, "range": 25.0},
-	"voice_messenger_4": {"file": "res://audio/voice_messenger_04.ogg", "bus": "Voices", "db": -7.0, "unit": 2.0, "range": 25.0},
-	"voice_messenger_5": {"file": "res://audio/voice_messenger_05.ogg", "bus": "Voices", "db": -9.0, "unit": 2.0, "range": 25.0},
+	## Запись: ElevenLabs Eleven v4, голос «Вестник» (Voice Design, тариф Starter — audio/CREDITS.md). Звучит из его головы.
+	"voice_messenger_1": {"file": "res://audio/voice_messenger_01.ogg", "bus": "Voices", "db": -7.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_2": {"file": "res://audio/voice_messenger_02.ogg", "bus": "Voices", "db": -4.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_3": {"file": "res://audio/voice_messenger_03.ogg", "bus": "Voices", "db": -7.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_4": {"file": "res://audio/voice_messenger_04.ogg", "bus": "Voices", "db": -8.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_5": {"file": "res://audio/voice_messenger_05.ogg", "bus": "Voices", "db": -7.0, "unit": 2.0, "range": 25.0},
 
 	# ─── Хор (только главное меню и молельная комната уровня 1) ──────────────────
 	## Стерео — для главного меню (этап 10).
@@ -204,6 +207,9 @@ const SOUNDS := {
 	## Чистый мажорный аккорд, который по мере звучания расстраивается.
 	"angel_chord": {"synth": "angel_chord", "bus": "Angel", "db": -6.0, "unit": 4.0, "range": 60.0},
 	## Крылья: медленные волны шума, как огромный парус на ветру.
+	## «Не бойся» шёпотом на четырёх языках сразу (иврит, греческий, арамейский, латынь), §4 «Ангел»: 4 варианта
+	## слоями из четырёх голосов ElevenLabs v4. Подключить на этапе 6.
+	"angel_fear_not": {"file": _ANGEL_FEAR_NOT, "bus": "Angel", "db": -7.0, "unit": 3.0, "range": 20.0},
 	"angel_wings": {"file": "res://audio/angel_wings_loop.ogg", "bus": "Angel", "db": -6.0, "loop": true, "unit": 5.0, "range": 50.0},
 	## Звон в ушах: высокий синус с биением.
 	"tinnitus": {"synth": "tinnitus", "bus": "Angel", "db": -18.0, "loop": true},
@@ -280,8 +286,9 @@ const SOUNDS := {
 	## Цепочка ключей: лестница на плече скребёт и стукает при ходьбе (шум 6 м — data/level_1 KEY_CHAIN.carry_noise)
 	# Запись моно .ogg вместо synth. Один и тот же дубль у двери и за спиной.
 	# Έι… Είσαι εκεί; Βοήθησέ με… / Άνοιξε… Σε παρακαλώ…
-	"mimic_call": {"synth":"mimic_call","bus":"Voices","unit":3.0,"range":8.0,"occl_db":-4.0},
-	"mimic_open": {"synth":"mimic_open","bus":"Voices","unit":3.0,"range":8.0,"occl_db":-4.0},
+	"mimic_call": {"file": "res://audio/mimic_call.ogg", "bus": "Voices", "db": -8.0, "unit": 3.0, "range": 8.0, "occl_db": -4.0},
+	"centurion_last_words": {"file": "res://audio/centurion_last_words.ogg", "bus": "Voices", "db": -6.0, "unit": 2.0, "range": 12.0},
+	"mimic_open": {"file": "res://audio/mimic_open.ogg", "bus": "Voices", "db": -8.0, "unit": 3.0, "range": 8.0, "occl_db": -4.0},
 	"door_prayer": {"file":"res://audio/door_prayer.ogg", "bus":"Voices", "db":-13.0, "unit":1.8, "range":7.0},
 	"door_sob": {"file":"res://audio/door_sob.ogg", "bus":"Voices", "db":-9.0, "unit":1.8, "range":7.0},
 	"wood_drag": {"file": "res://audio/wood_drag_01.ogg", "bus": "SFX", "db": -4.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.06},
