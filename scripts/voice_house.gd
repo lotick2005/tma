@@ -1,28 +1,21 @@
 extends Node3D
-## Однократная встреча. Дверь и выход остаются открыты после смерти.
+## Однократная встреча: голос и стук за закрытой дверью. Открыл — тишина, внутри никого живого, только тело.
+## Дверь остаётся открытой и после смерти.
 const H := preload("res://data/level_1_western_street.gd").VOICE_HOUSE
-enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN, DELAY, APPROACH, REPEAT, DONE }
+enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN }
 var phase := Phase.QUIET
 var hero: Player
 var pivot := StaticBody3D.new()
 var passage: Vector3
 var bed: Vector3
-var saint: Saint
 var caption: Label
 var emitter: SoundEmitter
 var timer := 0.0
-var crossed := false
-## Где святой входит в дом (снаружи у входной двери) и где встаёт перед проходом.
-var outside: Vector3
-var stand: Vector3
-var _walk_t := 0.0
 
 
 func build(level: Node3D, placer: PropPlacer) -> void:
 	global_position = level.cell_point(H.door.x,H.door.y)
 	passage = level.cell_point(H.passage.x,H.passage.y)
-	outside = global_position + Vector3.BACK*float(H.outside)
-	stand = passage + Vector3.RIGHT*float(H.stand)
 	var expected: Vector3 = level.cell_point(H.bed.x,H.bed.y)
 	for entry in placer.placed:
 		if entry[0] == "bed" and entry[1].origin.distance_to(expected) < 1.5:
@@ -82,11 +75,6 @@ func interrupt() -> void:
 	timer = 0.0
 	if phase < Phase.OPEN:
 		phase = Phase.QUIET
-	elif phase == Phase.DELAY:
-		phase = Phase.OPEN
-	elif phase in [Phase.APPROACH, Phase.REPEAT]:
-		phase = Phase.DONE
-	crossed = false
 
 
 func _say(call_first: bool, at: Vector3) -> void:
@@ -97,7 +85,7 @@ func _say(call_first: bool, at: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not hero or phase == Phase.DONE or hero.locked or Awaken.busy:
+	if not hero or phase == Phase.OPEN or hero.locked or Awaken.busy:
 		return
 	var p := hero.global_position
 	var d := p-global_position
@@ -118,48 +106,21 @@ func _physics_process(delta: float) -> void:
 				caption.text = ""
 				if d.length_squared() <= 12.25:
 					phase = Phase.KNOCK
-					emitter = AudioManager.play_3d("wood_clack",behind,{"pitch":0.65})
-					timer = 0.55
+					_knock(behind)
+					timer = 1.2
 			Phase.KNOCK:
 				phase = Phase.PLEA
 				_say(false,behind)
 			Phase.PLEA:
 				caption.text = ""
 				phase = Phase.WAIT
-	elif phase in [Phase.OPEN, Phase.DELAY]:
-		# Обе комнаты занимают ряды 15–17. Запоминаем вход, пока герой
-		# не вышел наружу. Шаг обратно в проход не отключает встречу.
-		var local := p-passage
-		var inside := absf(local.y) < 0.6 and absf(local.z) <= 1.5
-		if not inside or local.x < -4.5 or local.x > 6.5:
-			crossed = false
-			phase = Phase.OPEN
+
+
+## Стук изнутри: три удара ладонью по створке.
+func _knock(at: Vector3) -> void:
+	for i in 3:
+		AudioManager.play_3d("thud_far",at,{"db":2.0})
+		AudioManager.play_3d("wood_clack",at,{"db":0.0,"pitch":0.6})
+		await get_tree().create_timer(0.3).timeout
+		if not is_inside_tree():
 			return
-		if local.x > 0.5:
-			crossed = true
-		if local.x > -0.5:
-			phase = Phase.OPEN
-		elif crossed and phase == Phase.OPEN:
-			phase = Phase.DELAY
-			timer = H.delay
-		elif phase == Phase.DELAY and timer <= 0 and local.x < -0.9:
-			# Святой не возникает из воздуха: входит с улицы через открытую дверь.
-			# Скрип двери и шорох пелен, потом его напев и босые шаги всё ближе.
-			phase = Phase.APPROACH
-			timer = H.approach_limit
-			saint = get_parent()._spawn_saint(H.variant,outside,0.0,[stand],Saint.State.WANDER)
-			AudioManager.play_3d("alarm_door_creak",global_position+Vector3.UP*1.2,{"db":-2.0})
-			AudioManager.play_3d("cloth_rustle",outside+Vector3.UP,{"db":6.0})
-	elif phase == Phase.APPROACH:
-		if not is_instance_valid(saint):
-			phase = Phase.DONE
-			return
-		# Дошёл до прохода (или уже услышал героя и идёт к нему) — замолкает и говорит человеческим голосом.
-		var near := saint.global_position.distance_to(stand) < 0.7 or saint.global_position.distance_to(passage) < 1.2
-		if near or timer <= 0:
-			phase = Phase.REPEAT
-			saint.imitate(H.pause,p)
-			_say(false,saint.head_point())
-	elif timer <= 0:
-		caption.text = ""
-		phase = Phase.DONE
