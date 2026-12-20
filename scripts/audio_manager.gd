@@ -218,9 +218,9 @@ func play_3d(sound_name: String, pos: Vector3, opts := {}) -> SoundEmitter:
 	# За стеной — сразу глухо: короткий звук иначе успевал отзвучать в полную силу, пока дойдёт очередь окклюзии
 	if em.occlude:
 		var cam := get_viewport().get_camera_3d()
-		if cam and cam.global_position.distance_to(pos) <= em.hearing_range() and not _line_clear(cam.global_position, pos):
-			em.occlusion = 1.0
-			em.occlusion_target = 1.0
+		if cam and cam.global_position.distance_to(pos) <= em.hearing_range():
+			em.occlusion = _obstruction(cam.get_world_3d().direct_space_state, cam.global_position, pos, _listener_exclusions())
+			em.occlusion_target = em.occlusion
 	# Громкость с разбросом (и окклюзией) — до первого отсчёта, а не при первой смене окклюзии
 	em.apply()
 	var pitch: float = opts.get("pitch", 1.0 + randf_range(-1.0, 1.0) * float(e.get("pitch", 0.0)))
@@ -309,18 +309,37 @@ func _update_occlusion() -> void:
 		return
 	var space := cam.get_world_3d().direct_space_state
 	var from := cam.global_position
-	var exclude: Array[RID] = []
-	for p in get_tree().get_nodes_in_group("player"):
-		if p is CollisionObject3D:
-			exclude.append((p as CollisionObject3D).get_rid())
+	var exclude := _listener_exclusions()
 	for em in _emitters:
 		if not is_instance_valid(em) or not em.occlude or not em.is_inside_tree():
 			continue
 		var to := em.global_position
 		if from.distance_to(to) > em.hearing_range():
 			continue
-		var q := PhysicsRayQueryParameters3D.create(from, to, WALL_MASK, exclude)
-		em.occlusion_target = 0.0 if space.intersect_ray(q).is_empty() else 1.0
+		em.occlusion_target = _obstruction(space, from, to, exclude)
+
+
+func _listener_exclusions() -> Array[RID]:
+	var exclude: Array[RID] = []
+	for p in get_tree().get_nodes_in_group("player"):
+		if p is CollisionObject3D:
+			exclude.append((p as CollisionObject3D).get_rid())
+	return exclude
+
+
+# Стены квартала могут быть частями одного тела. Обратный луч даёт
+# дальнюю границу, даже если у двух стен совпадает RID.
+func _obstruction(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, exclude: Array[RID]) -> float:
+	var near_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,WALL_MASK,exclude))
+	if near_hit.is_empty():
+		return 0.0
+	var far_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(b,a,WALL_MASK,exclude))
+	if not far_hit.is_empty():
+		var span: Vector3 = far_hit.position - near_hit.position
+		# Учитываем угол луча к метровой стене.
+		if absf(span.dot(near_hit.normal)) > 1.45 or absf(span.dot(far_hit.normal)) > 1.45:
+			return 2.0
+	return 1.0
 
 
 ## Слышно ли напрямую (без стены) точку pos — для ложных тревог.
@@ -328,10 +347,7 @@ func _line_clear(from: Vector3, to: Vector3) -> bool:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return true
-	var exclude: Array[RID] = []
-	for p in get_tree().get_nodes_in_group("player"):
-		if p is CollisionObject3D:
-			exclude.append((p as CollisionObject3D).get_rid())
+	var exclude := _listener_exclusions()
 	var q := PhysicsRayQueryParameters3D.create(from, to, WALL_MASK, exclude)
 	return cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 

@@ -8,16 +8,16 @@ extends Node3D
 ##    движок отправляет его на шину эха этой зоны (Reverb_Alley…), а вне зон — на заглушённую Reverb_None.
 ##    Почему так: в Godot 4 звук внутри Area3D с эхом уходит ТОЛЬКО на шину эха, своя шина пропадает.
 ## Окклюзия: AudioManager раз в OCCLUSION_INTERVAL с проверяет луч от слушателя; если между ними стена —
-## occlusion_target = 1, и звук плавно становится тише и глуше (ФНЧ встроенного фильтра затухания).
+## occlusion_target = 1 или 2, и звук плавно становится тише и глуше (ФНЧ встроенного фильтра затухания).
 
 ## Слой физики, на котором лежат зоны эха (Area3D). Больше на нём ничего нет.
 const ZONE_LAYER := 20
 ## Без стены / за стеной: срез фильтра, Гц; сила фильтра, дБ; приглушение, дБ.
 const CUTOFF_CLEAR := 5000.0
-const CUTOFF_OCCLUDED := 600.0
+const CUTOFF_OCCLUDED := 1800.0
 const FILTER_DB_CLEAR := -24.0
-const FILTER_DB_OCCLUDED := -60.0
-const OCCLUDED_DB := -12.0
+const FILTER_DB_OCCLUDED := -18.0
+const OCCLUDED_DB := -6.0
 ## За сколько секунд звук полностью «уходит за стену» или возвращается.
 const OCCLUSION_FADE := 0.3
 
@@ -31,7 +31,7 @@ var one_shot := true
 var volume_db := 0.0
 ## Доля звука, идущая в эхо зоны (1 — как у звуков мира; свои шаги героя — почти сухие).
 var reverb_gain := 1.0
-## 0 — слышно напрямую, 1 — за стеной.
+## 0 — слышно напрямую, 1 — за углом, 2 — за несколькими стенами.
 var occlusion := 0.0
 var occlusion_target := 0.0
 
@@ -185,19 +185,25 @@ func _process(delta: float) -> void:
 		apply()
 	if _debug_mesh:
 		var mat := _debug_mesh.material_override as StandardMaterial3D
-		mat.albedo_color = Color(0.2, 1.0, 0.3).lerp(Color(1.0, 0.2, 0.2), occlusion)
+		mat.albedo_color = Color(0.2, 1.0, 0.3).lerp(Color(1.0, 0.2, 0.2), minf(occlusion, 1.0))
 		_debug_mesh.visible = _active
 
 
 ## Пересчитать громкость и фильтр плееров (после смены volume_db, occlusion снаружи).
 func apply() -> void:
-	var db := _base_db + volume_db - absf(_occl_db) * occlusion
-	var cutoff := lerpf(CUTOFF_CLEAR, CUTOFF_OCCLUDED, occlusion)
-	var filter_db := lerpf(FILTER_DB_CLEAR, FILTER_DB_OCCLUDED, occlusion)
-	for p in _players():
-		p.volume_db = db + (linear_to_db(maxf(reverb_gain, 1e-4)) if p == twin else 0.0)
-		p.attenuation_filter_cutoff_hz = cutoff
-		p.attenuation_filter_db = filter_db
+	var first := minf(occlusion, 1.0)
+	var deep := maxf(occlusion - 1.0, 0.0)
+	var loss := absf(_occl_db) * (first + 0.8 * deep)
+	var cutoff := lerpf(CUTOFF_CLEAR, CUTOFF_OCCLUDED, first) - 600.0 * deep
+	var filter_db := lerpf(FILTER_DB_CLEAR, FILTER_DB_OCCLUDED, first) - 4.0 * deep
+	main.volume_db = _base_db + volume_db - loss
+	main.attenuation_filter_cutoff_hz = cutoff
+	main.attenuation_filter_db = filter_db
+	if twin:
+		# Отражения огибают препятствие и сохраняют разборчивость согласных.
+		twin.volume_db = _base_db + volume_db + linear_to_db(maxf(reverb_gain, 1e-4)) - loss * 0.4
+		twin.attenuation_filter_cutoff_hz = lerpf(CUTOFF_CLEAR, cutoff, 0.4)
+		twin.attenuation_filter_db = filter_db * 0.5
 
 
 ## Отладка (панель 0, «показать звуковые зоны и источники»): шарик — зелёный, если слышно напрямую, красный — за стеной.

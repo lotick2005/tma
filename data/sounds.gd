@@ -16,7 +16,7 @@ extends RefCounted
 ##   range    — дальше этого, м, 3D-звук не слышен;
 ##   pitch    — случайный разброс высоты при проигрывании (0,05 = ±5 %);
 ##   db_rand  — случайный разброс громкости, ±дБ;
-##   occl_db  — насколько тише за стеной, дБ (по умолчанию SoundEmitter.OCCLUDED_DB, −12).
+##   occl_db  — насколько тише за стеной, дБ (по умолчанию SoundEmitter.OCCLUDED_DB, −6).
 ## Варианты берутся случайно, но один и тот же не звучит дважды подряд.
 ##
 ## Баланс (доделка 5-5) — по замерам, а не на слух: docs/audio_levels.md (громкость файлов) и
@@ -215,36 +215,36 @@ const SOUNDS := {
 	"tinnitus": {"synth": "tinnitus", "bus": "Angel", "db": -18.0, "loop": true},
 
 	# ─── Святые (этап 5) ──────────────────────────────────────────────────────────
-	"saint_chant": {"synth": "saint_chant", "bus": "Voices", "db": -20.0, "loop": true, "unit": 6.0, "range": 40.0},
+	"saint_chant": {"synth": "saint_chant", "bus": "Voices", "db": -20.0, "loop": true, "unit": 6.0, "range": 40.0, "occl_db": -3.5},
 	## Напев — Пс 113 (115) на иврите, голос Нестора (декабрь 2026) поверх тихого хора Low chant, моно-петли: у каждого святого свой — 01 (низкий, 52 с),
 ## 02 (глухой, ниже, 46 с) или 03 (41 с),
 	## свой случайный старт и своя высота (Saint). Позиционный 3D: по нему игрок понимает, где святой.
 	## Полировка демо 3: плавная кривая по расстоянию — unit 2,5 м (обратное расстояние, −6 дБ на удвоение),
 	## range 50 м (уход в ноль далеко, без отсечки на 12–15 м). Фраза у слушателя: 15 м −38, 12 м −35 (тихо, на фоне тьмы),
 	## 6 м −28 (ясно), 2,5 м −20, вплотную −16 (громко; в погоне +2; пик −3 дБFS — ниже лимитера).
-	## За стеной — "occl_db" −7 (а не общие −12): святого за углом слышно, но глухо.
+	## За одним углом напев и шаги теряют 3,5 дБ, звуки мира — 6 дБ.
 	"saint_chant_01": {"file": "res://audio/saint_chant_01.ogg", "bus": "Voices", "db": 0.0, "loop": true,
-		"unit": 2.5, "range": 50.0, "occl_db": -7.0},
+		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
 	"saint_chant_02": {"file": "res://audio/saint_chant_02.ogg", "bus": "Voices", "db": 0.0, "loop": true,
-		"unit": 2.5, "range": 50.0, "occl_db": -7.0},
+		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
 	"saint_chant_03": {"file": "res://audio/saint_chant_03.ogg", "bus": "Voices", "db": 0.0, "loop": true,
-		"unit": 2.5, "range": 50.0, "occl_db": -7.0},
+		"unit": 2.5, "range": 50.0, "occl_db": -3.5},
 	## Ищет: быстрый монотонный речитатив обрывками; принюхивается.
 	"saint_mumble": {"file": "res://audio/saint_mumble_01.ogg", "bus": "Voices", "db": -2.0, "loop": true,
-		"unit": 2.5, "range": 40.0, "occl_db": -7.0},
+		"unit": 2.5, "range": 40.0, "occl_db": -3.5},
 	"saint_sniff": {"file": _SAINT_SNIFF, "bus": "Voices", "db": -10.0, "unit": 2.5, "range": 24.0, "pitch": 0.05,
-		"occl_db": -7.0},
+		"occl_db": -3.5},
 	## Погоня: низкая ровная нота под напевом; хрип-рык раз в 3–6 с (и когда схватил).
 	"saint_drone": {"file": "res://audio/saint_drone_01.ogg", "bus": "Voices", "db": -8.0, "loop": true,
 		"unit": 2.5, "range": 40.0, "occl_db": -7.0},
 	"saint_growl": {"file": _SAINT_GROWL, "bus": "Voices", "db": -7.0, "db_rand": 2.0, "unit": 2.0, "range": 30.0,
-		"pitch": 0.05, "occl_db": -7.0},
+		"pitch": 0.05, "occl_db": -3.5},
 	## Шаги босиком и шорох погребальной ткани (на каждом 2–3-м шаге, тихо). Шарканье слышно с 8 м (−42),
 	## на 3 м −31, вплотную −27 (полировка демо 3; было: с 6 м уже −47 — не слышно).
 	"steps_barefoot": {"file": _STEPS_BAREFOOT, "bus": "SFX", "db": 0.0, "db_rand": 2.0, "unit": 3.0, "range": 24.0,
-		"pitch": 0.05, "occl_db": -7.0},
+		"pitch": 0.05, "occl_db": -3.5},
 	"cloth_rustle": {"file": _CLOTH_RUSTLE, "bus": "SFX", "db": -11.0, "db_rand": 2.0, "unit": 2.0, "range": 12.0,
-		"pitch": 0.05},
+		"pitch": 0.05, "occl_db": -3.5},
 	## Первый святой бьёт камнем мёртвого: мокрые тупые удары (слышно издалека — ведёт к переулку).
 	"hit_wet": {"file": _HIT_WET, "bus": "SFX", "db": -2.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0, "pitch": 0.06},
 	## Схватил: захват, борьба, дыхание героя, удушье (не из точки — это сам герой).

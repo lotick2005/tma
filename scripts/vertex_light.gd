@@ -30,7 +30,7 @@ const AO_MAX := 0.45
 const AO_FULL := 0.4
 ## Радиус тёплого пятна: огонёк в нише и жаровня, м.
 const WARM_NEAR := 2.5
-const WARM_FAR := 5.0
+const WARM_FAR := 8.0
 ## Жаровни площади у ворот Антонии на подножии скалы: радиус, м, и доля силы (только материал скалы).
 const WARM_ROCK := 10.0
 const WARM_ROCK_K := 0.7
