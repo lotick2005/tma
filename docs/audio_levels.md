@@ -13,6 +13,10 @@
 | Файл | Звук в реестре | Кан. | Длина, с | Громк. | LUFS | RMS | Пик | Начало, мс | Петля: стык |
 |---|---|---|---|---|---|---|---|---|---|
 | ambient_drone.ogg | ambient_drone | 2 | 622,04 | -13,5 | -24,5 | -26,4 | -3,0 | 3561 | — |
+| angel_fear_not_01.ogg | angel_fear_not | 1 | 1,47 | -14,3 | -20,2 | -20,0 | -2,5 | 0 | — |
+| angel_fear_not_02.ogg | angel_fear_not | 1 | 1,43 | -17,7 | -20,2 | -22,2 | -6,2 | 0 | — |
+| angel_fear_not_03.ogg | angel_fear_not | 1 | 1,33 | -14,5 | -20,4 | -20,1 | -2,4 | 0 | — |
+| angel_fear_not_04.ogg | angel_fear_not | 1 | 1,50 | -16,3 | -21,0 | -22,8 | -2,3 | 0 | — |
 | angel_wings_loop.ogg | angel_wings | 1 | 12,25 | -18,8 | -28,2 | -27,2 | -3,2 | 0 | ×0,3, 4,1 дБ |
 | beam_creak_01.ogg | beam_creak | 1 | 1,54 | -24,4 | -28,3 | -31,4 | -2,4 | 4 | — |
 | beam_creak_02.ogg | beam_creak | 1 | 2,07 | -25,5 | -28,4 | -30,1 | -9,2 | 0 | — |
@@ -44,6 +48,7 @@
 | breath_tired_05.ogg | breath_tired | 1 | 1,08 | -17,8 | -19,7 | -22,5 | -4,8 | 4 | — |
 | breath_tired_06.ogg | breath_tired | 1 | 1,32 | -17,9 | -19,6 | -22,1 | -7,3 | 5 | — |
 | breath_tired_07.ogg | breath_tired | 1 | 1,08 | -17,5 | -19,0 | -21,7 | -5,6 | 4 | — |
+| centurion_last_words.ogg | centurion_last_words | 1 | 4,43 | -12,0 | -17,7 | -19,7 | -2,0 | 0 | — |
 | choke_01.ogg | choke | 1 | 1,49 | -16,1 | -26,5 | -25,2 | -6,6 | 4 | — |
 | choke_02.ogg | choke | 1 | 2,11 | -16,3 | -20,4 | -22,1 | -4,0 | 4 | — |
 | choke_03.ogg | choke | 1 | 1,83 | -16,3 | -23,6 | -23,5 | -1,6 | 3 | — |
@@ -122,6 +127,8 @@
 | key_pickup_02.ogg | key_pickup | 1 | 0,70 | -20,0 | — | -26,5 | -5,7 | 1 | — |
 | ladder_drag_01.ogg | ladder_drag | 1 | 1,77 | -15,9 | -21,6 | -23,8 | -3,1 | 4 | — |
 | market_crowd.ogg | ambience_day_crowd | 2 | 74,00 | -22,8 | -24,1 | -26,8 | -10,4 | 2 | ×2,1, -1,2 дБ |
+| mimic_call.ogg | mimic_call | 1 | 3,05 | -13,0 | -16,7 | -20,1 | -1,1 | 0 | — |
+| mimic_open.ogg | mimic_open | 1 | 2,62 | -13,2 | -19,7 | -21,8 | -2,0 | 0 | — |
 | padlock_open_01.ogg | padlock_open | 1 | 1,12 | -21,2 | -25,3 | -28,6 | -1,8 | 4 | — |
 | parchment_01.ogg | parchment | 1 | 1,21 | -23,9 | -27,5 | -29,8 | -1,5 | 4 | — |
 | parchment_02.ogg | parchment | 1 | 1,98 | -24,1 | -29,8 | -31,2 | -3,4 | 4 | — |
@@ -233,11 +240,11 @@
 | thud_far_01.ogg | thud_far | 1 | 2,38 | -14,1 | -25,1 | -25,8 | -6,4 | 0 | — |
 | thud_far_02.ogg | thud_far | 1 | 2,99 | -15,0 | -26,9 | -27,5 | -7,1 | 0 | — |
 | toll_low_01.ogg | *нет* | 1 | 6,88 | -16,1 | -21,7 | -21,2 | -6,9 | 8 | — |
-| voice_messenger_01.ogg | voice_messenger_1 | 1 | 3,67 | -8,8 | -15,5 | -16,8 | -2,2 | 0 | — |
-| voice_messenger_02.ogg | voice_messenger_2 | 1 | 2,61 | -13,0 | -18,0 | -18,3 | -3,9 | 0 | — |
-| voice_messenger_03.ogg | voice_messenger_3 | 1 | 3,94 | -7,1 | -15,8 | -16,6 | -1,9 | 0 | — |
-| voice_messenger_04.ogg | voice_messenger_4 | 1 | 2,89 | -11,8 | -18,0 | -18,2 | -6,8 | 0 | — |
-| voice_messenger_05.ogg | voice_messenger_5 | 1 | 3,56 | -10,0 | -17,0 | -18,1 | -5,1 | 0 | — |
+| voice_messenger_01.ogg | voice_messenger_1 | 1 | 3,64 | -11,1 | -17,2 | -19,8 | -1,7 | 0 | — |
+| voice_messenger_02.ogg | voice_messenger_2 | 1 | 2,90 | -13,8 | -21,4 | -23,3 | -2,2 | 0 | — |
+| voice_messenger_03.ogg | voice_messenger_3 | 1 | 3,85 | -10,6 | -15,9 | -17,0 | -1,7 | 0 | — |
+| voice_messenger_04.ogg | voice_messenger_4 | 1 | 3,53 | -9,6 | -15,9 | -18,0 | -1,7 | 0 | — |
+| voice_messenger_05.ogg | voice_messenger_5 | 1 | 2,30 | -11,3 | -18,0 | -19,6 | -2,4 | 0 | — |
 | wake_groan_01.ogg | wake_groan | 1 | 1,65 | -17,0 | -22,9 | -22,6 | -7,3 | 2 | — |
 | wake_groan_02.ogg | wake_groan | 1 | 0,77 | -17,3 | — | -21,5 | -6,6 | 0 | — |
 | wake_groan_03.ogg | wake_groan | 1 | 0,75 | -17,1 | — | -19,9 | -4,7 | 0 | — |
@@ -286,13 +293,14 @@
 | thud_far | SFX | −15 | -4 | 6 / 60 |  | −16 | −16 | −19 | −26 | −29 | −36 |
 | gasp_wake | SFX | −15 | -8 | — | −23 |  |  |  |  |  |  |
 | wake_groan | SFX | −17 | -10 | — | −27 |  |  |  |  |  |  |
-| voice_messenger_1 | Voices | −9 | -10 | 2 / 25 |  | −17 | −23 | −31 | −40 | −44 | · |
-| voice_messenger_2 | Voices | −13 | -6 | 2 / 25 |  | −17 | −24 | −31 | −40 | −44 | · |
-| voice_messenger_3 | Voices | −7 | -12 | 2 / 25 |  | −17 | −24 | −31 | −40 | −45 | · |
-| voice_messenger_4 | Voices | −12 | -7 | 2 / 25 |  | −17 | −23 | −31 | −40 | −44 | · |
-| voice_messenger_5 | Voices | −10 | -9 | 2 / 25 |  | −17 | −24 | −31 | −40 | −44 | · |
+| voice_messenger_1 | Voices | −11 | -7 | 2 / 25 |  | −16 | −23 | −30 | −39 | −44 | · |
+| voice_messenger_2 | Voices | −14 | -4 | 2 / 25 |  | −16 | −22 | −30 | −39 | −43 | · |
+| voice_messenger_3 | Voices | −11 | -7 | 2 / 25 |  | −16 | −22 | −30 | −39 | −43 | · |
+| voice_messenger_4 | Voices | −10 | -8 | 2 / 25 |  | −16 | −22 | −30 | −39 | −43 | · |
+| voice_messenger_5 | Voices | −11 | -7 | 2 / 25 |  | −16 | −23 | −30 | −40 | −44 | · |
 | prayer_choir | Music | −34 / −28 | -6 | — | −40 (до −34) |  |  |  |  |  |  |
 | prayer_choir_3d | Voices | −33 / −27 | -2 | 2.5 / 32 |  | −32…−26 | −37…−31 | −44…−38 | −52…−46 | −56…−50 | −68…−62 |
+| angel_fear_not | Angel | −15 | -7 | 3 / 20 |  | −20 | −24 | −32 | −42 | −48 | · |
 | angel_wings | Angel | −28 / −24 | -6 | 5 / 50 |  | −31…−27 | −31…−28 | −36…−33 | −44…−40 | −46…−43 | −54…−50 |
 | saint_chant_01 | Voices | −25 / −21 | 0 | 2.5 / 50 |  | −23…−19 | −27…−23 | −34…−30 | −41…−37 | −44…−40 | −51…−47 |
 | saint_chant_02 | Voices | −25 / −21 | 0 | 2.5 / 50 |  | −22…−18 | −27…−23 | −34…−30 | −41…−37 | −44…−40 | −51…−47 |
@@ -321,6 +329,9 @@
 | pot_wobble | SFX | −21 | -3 | 2.5 / 30 |  | −21 | −26 | −33 | −42 | −45 | −59 |
 | stone_drop | SFX | −25 | -1 | 2.5 / 35 |  | −24 | −29 | −35 | −43 | −47 | −57 |
 | wood_clack | SFX | −24 | -4 | 2.5 / 30 |  | −25 | −30 | −37 | −46 | −49 | −63 |
+| mimic_call | Voices | −13 | -8 | 3 / 8 |  | −20 | −25 | −39 | · | · | · |
+| centurion_last_words | Voices | −12 | -6 | 2 / 12 |  | −17 | −24 | −34 | · | · | · |
+| mimic_open | Voices | −13 | -8 | 3 / 8 |  | −20 | −25 | −39 | · | · | · |
 | wood_drag | SFX | −14 | -4 | 2.5 / 25 |  | −16 | −21 | −28 | −38 | −42 | · |
 | parchment | SFX | −24 | -4 | — | −28 |  |  |  |  |  |  |
 | gate_rattle | SFX | −18 | -6 | 3 / 30 |  | −22 | −25 | −32 | −41 | −44 | −58 |
@@ -348,6 +359,4 @@
 | whisper *(заглушка)* | Voices | −14 | -4 | 2 / 25 |  | −16 | −22 | −30 | −39 | −43 | · |
 | step_earth *(заглушка)* | SFX | −13 | -16 | 1.5 / 18 |  | −30 | −37 | −45 | −57 | −65 | · |
 | step_wood *(заглушка)* | SFX | −12 | -17 | 1.5 / 18 |  | −30 | −37 | −45 | −57 | −65 | · |
-| mimic_call *(заглушка)* | Voices | — | 0 | 3 / 8 |  | · | · | · | · | · | · |
-| mimic_open *(заглушка)* | Voices | — | 0 | 3 / 8 |  | · | · | · | · | · | · |
 | alarm_distant_thud *(заглушка)* | SFX | −6 | -18 | 6 / 60 |  | −22 | −22 | −25 | −32 | −35 | −42 |

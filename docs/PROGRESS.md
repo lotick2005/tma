@@ -635,3 +635,8 @@
 - `audio/voice_messenger_01…05.ogg` — пять реплик вестника (ElevenLabs v3, голос Niraj), реестр `voice_messenger_1…5` вместо заглушки `voice_babble` (функция удалена из `sound_synth.gd`).
 - `data/cutscenes/intro.gd`: `time` реплик под длину записей (3,9 / 2,9 / 4,3 / 3,1 / 3,8 с), крупные планы вестника 7,6 и 7,0 с.
 - Известно: лицензия ElevenLabs бесплатного тарифа — некоммерческая, перед продажей перегенерировать.
+
+## Голоса ElevenLabs, Starter (20.12.2026)
+- Вестник перезаписан голосом «Вестник» (v4, Voice Design); тайминги intro.gd 4,0 / 3,2 / 4,2 / 3,8 / 2,6 с.
+- Голос за дверью: `mimic_call.ogg`, `mimic_open.ogg` вместо синтеза (функции `mimic_call`, `mimic_open`, `_murmur` удалены из `sound_synth.gd`).
+- Новые в реестре: `centurion_last_words` (уровень 2), `angel_fear_not` (4 варианта, этап 6) — пока нигде не звучат.
