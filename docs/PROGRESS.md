@@ -653,3 +653,10 @@
 - Голос за дверью громче: `mimic_call/open` db +2, дальность 12 м (был −8 — тонул в фоне).
 - `siege.gd`: гость звучит — шорох и хрип при появлении, напев `saint_chant_02` и босые шаги, у двери напев обрывается; стук — три глухих удара по дереву (`thud_far` + `wood_clack`) вместо железной решётки; стоит в 0,5 м от порога (`STAND_Z`), руки не проходят сквозь створку.
 - Тени: светильник `shadow_opacity` 0,89 → 0,5, ближайшая жаровня 0,78 → 0,42; свет жаровни поднят над чашей (1,8 / 1,6 м) — чёрный круг под жаровней стал маленьким.
+
+## Двери, заход 2 (21.12.2026, Claude)
+- `scripts/voice_house.gd`: святой больше не появляется. Голос зовёт → три удара изнутри (`thud_far` + `wood_clack`, `_knock`) → просьба; открыл дверь — фаза `OPEN`, дальше тишина. Фазы `DELAY/APPROACH/REPEAT/DONE` и `outside/stand/approach_limit` в `VOICE_HOUSE` убраны.
+- `data/level_1_western_street.gd CORPSES`: тело «голос за дверью» (townsman, sprawled) в дальней комнате (8, 17), запечено в `data/corpse_bake.gd`.
+- `scripts/siege.gd`: гость стучит анимацией без root motion (`point_angry` вместо `push_heavy`, который нёс +3 м вперёд и протаскивал его сквозь дверь), позиция прижата к `STAND_Z`. Дверь: `alarm_door_creak` при повороте, `door_slam` при закрытии; сундук `wood_drag` db +4 (было −9).
+- `data/sounds.gd`: новый `door_slam` (`audio/door_slam_01.ogg`).
+- `tools/tests/voice_check.gd`: «nobody inside», «body in the back room», «visitor never passes the door».

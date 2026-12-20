@@ -92,7 +92,7 @@ func _run() -> void:
 	await _shot("door")
 	await create_timer(house.timer+0.12).timeout
 	check(house.phase == house.Phase.KNOCK,"knock")
-	await create_timer(0.65).timeout
+	await create_timer(house.timer+0.12).timeout
 	check(house.phase == house.Phase.PLEA,"plea")
 	var phrase: String = house.caption.text
 	var src = house.emitter
@@ -108,8 +108,8 @@ func _run() -> void:
 			break
 	Input.action_release("move_forward")
 	await _shot("linen")
-	check(house.crossed,"walk through door")
-	check(house.saint == null,"empty passage")
+	check(house.phase == house.Phase.OPEN,"walk through door")
+	var saints_before: int = lvl._saints.size()
 	pl.set_look(PI/2,-0.5)
 	await _shot("trail")
 	Input.action_press("move_forward")
@@ -118,67 +118,31 @@ func _run() -> void:
 		if pl.global_position.x < house.passage.x-2.0:
 			break
 	Input.action_release("move_forward")
-	check(house.phase == house.Phase.DELAY,"walk into back room")
-	await _shot("exit")
-	pl.set_look(-PI/2,0)
-	await create_timer(maxf(0.01, house.timer-0.25)).timeout
-	check(house.saint == null,"silent first three seconds")
-	await create_timer(0.45).timeout
-	if not house.saint:
-		check(false,"saint enters")
-		quit(1)
-		return
-	var sn = house.saint
-	# Входит с улицы через входную дверь: в момент появления его не видно из дальней комнаты.
-	check(house.phase == house.Phase.APPROACH and sn.global_position.distance_to(house.outside) < 0.3,"enters from street")
-	var cam = pl.eye_camera()
-	var seen := false
-	for h in [0.3,1.0,1.6]:
-		var pt: Vector3 = sn.global_position + Vector3.UP*h
-		if cam.is_position_in_frustum(pt):
-			var q := PhysicsRayQueryParameters3D.create(cam.global_position,pt,1,[pl.get_rid()])
-			if cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-				seen = true
-	check(not seen,"no pop-in")
-	check(house.caption.text == "","quiet approach")
-	for i in 60*14:
-		await physics_frame
-		if house.phase == house.Phase.REPEAT:
-			break
-	check(house.phase == house.Phase.REPEAT and sn.global_position.distance_to(house.passage) < 2.0,"reaches passage")
-	var stood: Vector3 = sn.global_position
-	check(house.caption.text == phrase and phrase == house.H.plea,"same words")
-	check(clip != null and is_instance_valid(house.emitter) and house.emitter.main.stream == clip,"one recording")
-	check(not pl.locked and not paused,"free control")
-	await _shot("voice")
-	await create_timer(2.35).timeout
-	check(sn.global_position.distance_to(stood)<0.05,"still")
-	await create_timer(0.55).timeout
-	check(sn.state == sn.State.CHASE,"chase")
-	sn.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot("body")
+	await create_timer(8.0).timeout
+	check(lvl._saints.size() == saints_before and house.caption.text == "","nobody inside, only silence")
+	var body := false
+	for c in lvl.D.CORPSES:
+		if c.back() is Dictionary and c.back().get("label","") == "голос за дверью":
+			body = true
+	check(body,"body in the back room")
 	pl.set_lamp(false,true)
 	pl.teleport(house.bed+Vector3.BACK*1.32,0)
 	await _use(house.bed+Vector3.UP*0.34)
-	check(pl.nook=="bed" and pl.concealed_from(sn.global_position),"under bed")
-	await _shot("bed")
+	check(pl.nook=="bed","under bed")
 	await _use(house.bed)
 	check(pl.nook=="","left bed")
-	pl.teleport(house.passage+Vector3.LEFT*3.3,PI/2)
-	sn.reset()
-	sn.process_mode = Node.PROCESS_MODE_INHERIT
-	sn.imitate(0.5,pl.global_position)
-	var impact: Vector3 = house.passage+Vector3.RIGHT*3
-	root.get_node("NoiseSystem").make_noise(impact,14.0,"impact",house)
-	await create_timer(0.68).timeout
-	check(sn.state == sn.State.INVESTIGATE and sn._noise == impact,"distracted by impact")
-	check(house.phase == house.Phase.DONE,"one encounter")
-	sn.process_mode = Node.PROCESS_MODE_DISABLED
 	var siege = lvl._siege
 	pl.teleport(siege.global_position + Vector3.BACK*2.0,0)
 	await create_timer(0.3).timeout
 	check(is_instance_valid(siege.visitor),"supper visitor")
 	pl.teleport(siege.global_position + Vector3.BACK*4.4,0)
-	await create_timer(15.0).timeout
+	var deepest := -INF
+	for i in 60*15:
+		await physics_frame
+		if is_instance_valid(siege.visitor):
+			deepest = maxf(deepest, siege.visitor.position.z)
+	check(deepest <= siege.STAND_Z + 0.01,"visitor never passes the door")
 	check(siege.knocks == 3 and is_instance_valid(siege.visitor),"visitor retreats after three knocks")
 	if is_instance_valid(siege.visitor):
 		await _shot("retreat")

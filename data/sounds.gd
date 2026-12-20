@@ -324,6 +324,7 @@ const SOUNDS := {
 
 	# ─── Ложные тревоги ───────────────────────────────────────────────────────────
 	"alarm_stone_fall": {"file": _STONE_FALL, "bus": "SFX", "db": 2.0, "unit": 3.0, "range": 40.0, "pitch": 0.1},
+	"door_slam": {"file": "res://audio/door_slam_01.ogg", "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 35.0, "pitch": 0.05},
 	"alarm_door_creak": {"file": _DOOR_CREAK, "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 40.0, "pitch": 0.08},
 	"alarm_distant_thud": {"synth": "distant_thud", "bus": "SFX", "db": -18.0, "variants": 2, "unit": 6.0, "range": 60.0, "pitch": 0.1},
 	"alarm_shuffle": {"file": _SHUFFLE, "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 30.0, "pitch": 0.06},

@@ -102,15 +102,19 @@ func _input(event: InputEvent) -> void:
 		if pushes > 0 or (swing and swing.is_running()):
 			return
 		swing = create_tween()
-		swing.tween_property(pivot, "rotation:y", 0.0 if pivot.rotation.y > 0.1 else OPEN, 0.32)
-		AudioManager.play_3d("wood_strain", global_position)
+		var closing := pivot.rotation.y > 0.1
+		swing.tween_property(pivot, "rotation:y", 0.0 if closing else OPEN, 0.32)
+		# Скрип петель; закрылась — глухой хлопок створки о косяк.
+		AudioManager.play_3d("alarm_door_creak", global_position + Vector3.UP * 1.2, {"db": 0.0})
+		if closing:
+			swing.tween_callback(func() -> void: AudioManager.play_3d("door_slam", global_position + Vector3.UP * 1.0, {"db": -2.0}))
 	elif pivot.rotation.y <= 0.1:
 		if pushes == 3:
 			pushes = 0
 		else:
 			pushes += 1
 		chest.position.x = lerpf(_park,0.0,pushes/3.0)
-		AudioManager.play_3d("wood_drag",chest.global_position,{"db":-9.0})
+		AudioManager.play_3d("wood_drag",chest.global_position,{"db":4.0})
 	else:
 		keys._message("Сначала закрой дверь", 0.8)
 
@@ -161,7 +165,8 @@ func _physics_process(delta: float) -> void:
 	if elapsed >= 10.0 + knocks * 1.4 and knocks < 3:
 		knocks += 1
 		held = pushes == 3 and pivot.rotation.y <= 0.23
-		visitor.anim = "push_heavy"
+		visitor.anim = "point_angry"
+		visitor.position = Vector3(0, 0, STAND_Z)
 		_knock()
 		if not held:
 			pushes = 0
