@@ -75,7 +75,7 @@ func set_shadows(on: bool) -> void:
 	_light.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	_light.shadow_bias = 0.09
 	_light.shadow_normal_bias = 1.15
-	_light.shadow_opacity = 0.89
+	_light.shadow_opacity = 0.5
 	if is_inside_tree():
 		get_tree().call_group("lamp_shadow_casters", "set_cast_shadows", on)
 

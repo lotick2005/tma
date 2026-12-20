@@ -17,6 +17,11 @@ var knocks := 0
 var held := false
 var finished := false
 var _park: float
+## Звуки гостя: напев, пока идёт (замолкает у двери — «тишина = опасность»), и шаги.
+var _chant: SoundEmitter
+var _step_t := 0.0
+## Стоит у двери, не касаясь створки (полотно на 0,42 м, руки святого тянутся на ~0,5 м).
+const STAND_Z := -0.5
 
 
 
@@ -64,6 +69,7 @@ func reset() -> void:
 	if visitor:
 		visitor.queue_free()
 		visitor = null
+	_chant = null
 	if chest:
 		chest.position.x = _park
 		pivot.rotation.y = OPEN
@@ -132,20 +138,31 @@ func _physics_process(delta: float) -> void:
 		visitor.position = Vector3(-2.2, 0, -5.0)
 		visitor.rotation.y = PI
 		add_child(visitor)
-		AudioManager.play_3d("saint_growl", visitor.global_position)
+		# Появление слышно: шорох пелен и хрип у входа во двор, дальше — напев и босые шаги всё ближе.
+		AudioManager.play_3d("cloth_rustle", visitor.global_position + Vector3.UP, {"db": 8.0})
+		AudioManager.play_3d("saint_growl", visitor.global_position + Vector3.UP * 1.5, {"db": 6.0})
+		_chant = AudioManager.add_emitter("saint_chant_02", visitor, Vector3(0, 1.55, 0), {"db": 4.0})
 		keys._message("ПКМ — дверь, затем сундук", 1.0)
 	elapsed += delta
 	if p.z < -0.1 or p.length() > 8:
 		elapsed = maxf(elapsed, 13.6)
 		knocks = 3
 	if elapsed < 13.6:
-		var goal := Vector3(0,0,-0.18)
+		var goal := Vector3(0,0,STAND_Z)
+		var was := visitor.position
 		visitor.position = visitor.position.move_toward(goal,delta * 0.58)
+		if visitor.position.distance_to(was) > 0.001:
+			_steps(delta)
+		elif visitor.anim == "walk_slow":
+			# Встал у двери: напев обрывается, пауза — и стук.
+			visitor.anim = "idle"
+			if is_instance_valid(_chant):
+				_chant.queue_free()
 	if elapsed >= 10.0 + knocks * 1.4 and knocks < 3:
 		knocks += 1
 		held = pushes == 3 and pivot.rotation.y <= 0.23
 		visitor.anim = "push_heavy"
-		AudioManager.play_3d("gate_rattle", global_position)
+		_knock()
 		if not held:
 			pushes = 0
 			chest.position.x = _park
@@ -163,6 +180,7 @@ func _physics_process(delta: float) -> void:
 			visitor.anim = "walk_slow"
 			visitor.rotation.y = atan2(-dir.x,-dir.z)
 			visitor.position = visitor.position.move_toward(goal,delta * 0.85)
+			_steps(delta)
 			return
 		visitor.anim = "idle"
 		var cam := hero.eye_camera()
@@ -175,3 +193,22 @@ func _physics_process(delta: float) -> void:
 		visitor.queue_free()
 		visitor = null
 		finished = true
+
+
+## Босые шаги гостя, пока он идёт.
+func _steps(delta: float) -> void:
+	_step_t -= delta
+	if _step_t <= 0.0:
+		_step_t = 0.62
+		AudioManager.play_3d("steps_barefoot", visitor.global_position + Vector3.UP * 0.05, {"db": 2.0})
+
+
+## Стук в деревянную дверь: три тяжёлых удара ладонью подряд, по самой створке.
+func _knock() -> void:
+	var at := global_position + Vector3(0, 1.3, 0.42)
+	for i in 3:
+		AudioManager.play_3d("thud_far", at, {"db": 4.0, "occlude": false})
+		AudioManager.play_3d("wood_clack", at, {"db": 2.0, "pitch": 0.55, "occlude": false})
+		await get_tree().create_timer(0.34).timeout
+		if not is_instance_valid(self):
+			return

@@ -397,6 +397,8 @@ const VOICE_HOUSE := {
 	"escape": Vector2i(5,17), "yard": Vector2i(5,19), "jug": Vector2i(9,17),
 	"call": "Эй… Ты там? Помоги мне…", "plea": "Открой… Прошу тебя…",
 	"delay": 3.5, "pause": 3.0, "variant": 0,
+	# Святой входит с улицы: стартует за входной дверью (м к югу), встаёт в первой комнате у прохода (м к востоку).
+	"outside": 1.6, "stand": 1.1, "approach_limit": 14.0,
 }
 const HOUSE_DETAILS := [
 	["shroud_pile", 15, 16, -22.0], ["shroud_strip", 14, 17, 53.0],
