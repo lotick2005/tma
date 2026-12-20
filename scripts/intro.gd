@@ -130,6 +130,7 @@ func setup(level: Node3D, data: Dictionary, player: Player) -> void:
 	_barrier.global_position = Vector3((a.x + b.x) * 0.5, a.y + 3.0, a.z - 0.5)
 
 	_crowd.fell.connect(_on_fell)
+	_build_paths()
 
 	# Утро: светильник убран (достанет во тьме, в конце катсцены)
 	player.set_lamp(false, true)
@@ -212,7 +213,7 @@ func _start() -> void:
 	# Вестник бежит и кричит — часть людей оглядывается
 	_crowd.alert()
 	await Cutscenes.play_file(CUTSCENE, {"actors": {"messenger": _messenger, "double": _double}, "points": _points(),
-		"target": self, "level": _level})
+		"target": self, "level": _level, "route": _detour})
 	state = State.DONE
 	GameState.intro_done = true
 
@@ -280,7 +281,6 @@ func panic() -> void:
 	var side := Vector3(-_fall_dir.z, 0.0, _fall_dir.x)
 	# Кто пробежит мимо лежащего героя: ближайшие из тех, кто не падает; первый из них — сбивает
 	var order := []
-	_build_paths()
 	for person in _crowd._people:
 		_crowd._avoid(person)
 	var pos := _crowd.positions()
@@ -448,9 +448,9 @@ func _build_paths() -> void:
 		var box: AABB = (e[1] as Transform3D) * (e[2] as AABB)
 		if box.size.y < 0.3 or maxf(box.size.x, box.size.z) < 0.55:
 			continue
-		if absf(box.position.y - _player.global_position.y) > 2.0:
+		if absf(box.position.y - _level.map_point(_d.plaza_center).y) > 2.0:
 			continue
-		var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.38)
+		var rect := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(0.68 if e[0] == "public_basin" else 0.38)
 		_crowd.obstacles.append(rect)
 	for rect in _crowd.obstacles:
 		var r := rect.grow(0.08)

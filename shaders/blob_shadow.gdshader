@@ -29,8 +29,9 @@ void vertex() {
 
 void fragment() {
 	// COLOR.a — прозрачность этого пятна (у тел и предметов разная)
-	float d = length(UV * 2.0 - 1.0);
-	float a = 1.0 - smoothstep(0.45, 1.0, d);
+	vec2 p = UV * 2.0 - 1.0;
+	float falloff = max(0.0, 1.0 - dot(p, p));
+	float a = falloff * falloff * 0.68;
 	ALBEDO = vec3(0.0);
 	ALPHA = a * opacity * COLOR.a * psx_blob_strength * (1.0 - fog_k);
 }

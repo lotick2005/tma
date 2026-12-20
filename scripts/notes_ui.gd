@@ -44,7 +44,7 @@ var _page: Control
 var _bg: TextureRect
 var _body_w := 208.0
 var _body_h := 160.0
-var _orig_box: VBoxContainer
+var _orig_box: Control
 var _orig: Label
 var _mat_ru: ShaderMaterial
 var _mat_orig: ShaderMaterial
@@ -243,7 +243,7 @@ func _fill_page(id: String, first := false) -> void:
 	var r: Rect2 = m.rect
 	_body_w = r.size.x
 	_body_h = r.size.y
-	for box: VBoxContainer in [_body, _orig_box]:
+	for box: Control in [_body, _orig_box]:
 		box.position = r.position
 		box.size = r.size
 	for l: Label in [_text, _source, _addendum, _orig]:
@@ -258,6 +258,8 @@ func _fill_page(id: String, first := false) -> void:
 	_addendum.add_theme_color_override("font_color", m.faint)
 	# Оригинал: иврит — справа налево, по правому краю; греческий — как русский текст
 	var orig: String = inf.get("original", "")
+	_orig.size = r.size
+	_orig.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_orig.text = orig
 	_orig.add_theme_color_override("font_color", m.ink)
 	var rtl := _is_hebrew(orig)
@@ -368,7 +370,20 @@ func _fill_list() -> void:
 		var inf := Notes.info(ids[i])
 		var title: String = inf.title if inf.has("title") else _short(inf.get("text", ""))
 		var on := i == _sel
-		_list.add_child(_label(("› " if on else "  ") + title, UIFonts.TEXT, SELECT if on else DIM))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		_list.add_child(row)
+		row.add_child(_label("›" if on else " ", UIFonts.TEXT, SELECT))
+		var icon := TextureRect.new()
+		icon.texture = NoteMaterials.get_material(_material_of(ids[i])).tex
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.custom_minimum_size = Vector2(16, 10)
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		row.add_child(icon)
+		var caption := _label(title, UIFonts.TEXT, SELECT if on else DIM)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_child(caption)
 
 
 func _short(t: String) -> String:
@@ -422,8 +437,7 @@ func _build() -> void:
 	_body.add_child(_gap)
 	_addendum = _note_label()
 	_body.add_child(_addendum)
-	_orig_box = VBoxContainer.new()
-	_orig_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_orig_box = Control.new()
 	_orig_box.visible = false
 	_page.add_child(_orig_box)
 	_orig = _note_label()
@@ -431,12 +445,20 @@ func _build() -> void:
 	_orig_box.add_child(_orig)
 
 	_journal = _panel(Vector2(276, 176))
+	_journal.color = Color.TRANSPARENT
+	var tablet := TextureRect.new()
+	tablet.texture = NoteMaterials.get_material("wax").tex
+	tablet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tablet.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tablet.position = Vector2(-46, -44)
+	tablet.size = Vector2(368, 264)
+	_journal.add_child(tablet)
 	var title := _label("Журнал", UIFonts.HEAD, HEAD_COLOR)
 	title.position = Vector2(14, 8)
 	_journal.add_child(title)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 1)
-	_list.position = Vector2(14, 32)
+	_list.position = Vector2(14, 29)
 	_list.size = Vector2(248, 96)
 	_journal.add_child(_list)
 	# Цепочка ключей (уровень 1): отдельной строкой под записками

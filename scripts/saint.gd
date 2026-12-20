@@ -31,7 +31,7 @@ signal caught_player(saint: Saint)
 signal state_changed(saint: Saint, state: State)
 
 @export_group("Вид")
-## Модель: saint_a — в белом с повязкой. (saint_b ниже на 24 см и не по скелету анимаций — не использовать.)
+## Модель: saint_a — в белом с повязкой. saint_b — сутулый в капюшоне.
 @export var model := "saint_a"
 ## Рост — только общий масштаб модели, 0,95…1,05 (CLAUDE.md §4: модели не искажать).
 @export_range(0.95, 1.05) var height_scale := 1.0

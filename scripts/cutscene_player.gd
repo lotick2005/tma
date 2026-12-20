@@ -685,6 +685,11 @@ func _actor_step(s: Dictionary) -> void:
 		for p in s.walk:
 			var q := _point(p)
 			pts.append(q)
+		if _ctx.has("route"):
+			var route: PackedVector3Array = _ctx.route.call(pts[0], PackedVector3Array(pts.slice(1)))
+			pts.resize(1)
+			for waypoint in route:
+				pts.append(waypoint)
 		var length := 0.0
 		for i in pts.size() - 1:
 			length += pts[i].distance_to(pts[i + 1])

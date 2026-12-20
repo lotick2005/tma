@@ -1518,7 +1518,28 @@ static func _make_table_overturned() -> Mesh:
 static func _make_curtain() -> Mesh:
 	var b := PB.new()
 	b.box(Vector3(0, 2.05, 0), Vector3(1.05, 0.04, 0.04), Tile.WOOD_DARK)
-	_drape(b, 1.0, 2.03, Tile.SACK, 0.26)
+	# Полотнища собраны по бокам, тяжёлая кромка расходится у пола.
+	for side in [-1.0, 1.0]:
+		var last := []
+		for x in 13:
+			var u := x / 12.0
+			var col := []
+			for t in [0.0, 0.05, 0.33, 0.61, 0.84, 0.87, 0.925, 0.95, 1.0]:
+				var gather: float = (0.18 + 0.04 * side) * sin(2.42 * t)
+				var edge := lerpf(0.008 + gather, 0.49, u)
+				var sag: float = sin(PI*u) * (0.045 + t*0.06)
+				var fold := cos(x * 2.1 + t * side)
+				col.append(Vector3(side * edge, 2.03 - 1.87*t - sag + 0.018*t*fold,
+					(0.05 - gather*0.11)*fold + 0.045*sin(t*PI)))
+			if x > 0:
+				for y in 8:
+					var cloth := Tile.CLOTH_OCHRE if side > 0 else Tile.CLOTH_RED
+					if y == 5:
+						cloth = Tile.CLOTH_BLUE
+					elif y in [0, 4, 6] or x == 1:
+						cloth = Tile.CLOTH_RED if side > 0 else Tile.CLOTH_OCHRE
+					b.quad(last[y], col[y], col[y+1], last[y+1], cloth, true)
+			last = col
 	return _wind_mesh(b, 2.03)
 
 

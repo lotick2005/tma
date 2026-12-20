@@ -347,7 +347,7 @@ func _update(delta: float) -> void:
 			(p.shape as CollisionShape3D).position = (p.pos as Vector3) + Vector3.UP * 0.85
 	_separate(delta)
 	for person in _people:
-		if person.has("flee"):
+		if not obstacles.is_empty():
 			_avoid(person)
 	_update_lod(delta)
 

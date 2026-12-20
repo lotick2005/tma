@@ -244,9 +244,9 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	var lad_mid := lad.global_position + lad.global_basis * Vector3(0, 0, -1.9)
 	print("── Цепочка 1: всё закрыто")
 	var a := _flood([start], _shape_r, "c1")
-	# При закрытой передней двери добраться до ложа можно только через двор.
-	bad += _expect(a, "пролом во двор", _lvl.cell_point(D.VOICE_HOUSE.escape.x,D.VOICE_HOUSE.escape.y), 0.4, true)
-	bad += _expect(a, "дальняя комната с ложем", _lvl._voice.bed, 1.25, true)
+	# Переулок с голосом на северной улице доступен только после подъёма.
+	bad += _expect(a, "пролом во двор", _lvl.cell_point(D.VOICE_HOUSE.escape.x,D.VOICE_HOUSE.escape.y), 0.4, false)
+	bad += _expect(a, "дальняя комната с ложем", _lvl._voice.bed, 1.25, false)
 	bad += _expect(a, "колодец", _lvl._yard.well.global_position, 1.6, true)
 	bad += _expect(a, "рукоять", _lvl._yard.slats.global_position, 1.6, true)
 	bad += _expect(a, "сундук", _lvl._yard.chest.global_position, 1.6, true)
@@ -268,6 +268,9 @@ func _chain(kc: Node, start: Vector3) -> Array:
 	top_p.y = li.top
 	bad += _expect(a, "низ лестницы", li.foot + li.n * 1.6, 0.8, true)
 	var b2 := _flood([start, top_p], _shape_r, "c2")
+	# При закрытой передней двери добраться до ложа можно только через двор.
+	bad += _expect(b2, "пролом во двор", _lvl.cell_point(D.VOICE_HOUSE.escape.x,D.VOICE_HOUSE.escape.y), 0.4, true)
+	bad += _expect(b2, "дальняя комната с ложем", _lvl._voice.bed, 1.25, true)
 	bad += _expect(b2, "ключ 3 на крыше (по крышам от лестницы)", k2.global_position, 1.5, true)
 	var ds: Dictionary = kd.descent
 	var back := _flood([_q.cell_center(ds.cell.x, ds.cell.y)], _shape_r, "back")
