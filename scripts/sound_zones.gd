@@ -1,7 +1,7 @@
 class_name SoundZones
 extends Node3D
 ## Зоны эха (Area3D с reverb bus) — размечаются автоматически по символьной карте квартала:
-##  • комната (_ :) — Reverb_Room: сухо и близко;
+##  • комната (_ :) — Reverb_Room: близкое гулкое отражение;
 ##  • подвал и миква (m M \) — Reverb_Cellar: долгое гулкое эхо;
 ##  • переулок, двор, проходы (. + , = / o d x *) — Reverb_Alley: короткое хлёсткое эхо от стен;
 ##  • площадка (открытое место, где вокруг клетки почти всё — улица) — Reverb_Plaza: широко.
@@ -16,10 +16,10 @@ const PLAZA := 4
 
 ## Тип зоны: шина эха, сколько звука отправлять в эхо, цвет отладки.
 const KINDS := {
-	ROOM: ["Reverb_Room", 0.5, Color(0.3, 0.5, 1.0, 0.18)],
-	CELLAR: ["Reverb_Cellar", 0.9, Color(0.7, 0.3, 1.0, 0.22)],
-	ALLEY: ["Reverb_Alley", 0.55, Color(1.0, 0.8, 0.2, 0.12)],
-	PLAZA: ["Reverb_Plaza", 0.6, Color(0.2, 1.0, 0.6, 0.12)],
+	ROOM: ["Reverb_Room", 0.9, Color(0.3, 0.5, 1.0, 0.18)],
+	CELLAR: ["Reverb_Cellar", 1.0, Color(0.7, 0.3, 1.0, 0.22)],
+	ALLEY: ["Reverb_Alley", 0.92, Color(1.0, 0.8, 0.2, 0.12)],
+	PLAZA: ["Reverb_Plaza", 0.88, Color(0.2, 1.0, 0.6, 0.12)],
 }
 const CELLAR_CELLS := "mM\\"
 const ROOM_CELLS := "_:"

@@ -61,6 +61,8 @@ signal state_changed(saint: Saint, state: State)
 @export var startle_min := 2.0
 @export var startle_max := 3.0
 
+const FIRE_SIGHT := 4.5
+
 @export_group("Зрение")
 ## Силуэт вплотную спереди, м, и угол от лица, градусы.
 @export var sight_close := 1.8
@@ -494,11 +496,30 @@ func _look(delta: float) -> void:
 			_enter(State.CHASE)
 		_lose = chase_lose_time
 		return
-	# Горящий светильник
-	if GameState.lamp_out and d < lamp_sight and (ang < lamp_angle or state == State.CHASE) and _lamp_seen_cool <= 0.0 \
-			and _clear_to(_player.global_position + Vector3.UP * 1.3):
+	# Оба вида света прерывают напев одинаково, без двойного срабатывания.
+	if _lamp_seen_cool > 0.0 or (ang >= lamp_angle and state != State.CHASE):
+		return
+	var lamp := GameState.lamp_out and d < lamp_sight
+	if not lamp and d >= FIRE_SIGHT:
+		return
+	var chest := _player.global_position + Vector3.UP * (0.9 if _player.is_crouched() else 1.3)
+	if _clear_to(chest) and (lamp or _in_firelight(chest)):
 		_lamp_seen_cool = 1.2 if state != State.CHASE else 0.3
 		hear(_player.global_position)
+
+
+# Только огонь из реестра предметов. Радиус и положение берём у самого света.
+func _in_firelight(chest: Vector3) -> bool:
+	for node in get_tree().get_nodes_in_group("exposing_fires"):
+		var fire := node as OmniLight3D
+		if not fire.is_visible_in_tree() or fire.light_energy <= 0.0:
+			continue
+		if chest.distance_squared_to(fire.global_position) >= fire.omni_range * fire.omni_range:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(chest, fire.global_position, 1, [_player.get_rid()])
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return true
+	return false
 
 
 ## Укрылся: светильник убран и между головой святого и героем (на высоте груди: стоя или в приседе) — стена,

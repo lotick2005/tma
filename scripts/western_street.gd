@@ -1809,6 +1809,7 @@ func _build_lights() -> void:
 		fl.position = f.light
 		fl.set_script(preload("res://scripts/flicker_light.gd"))
 		add_child(fl)
+		fl.add_to_group("exposing_fires")
 		_fires.append(fl)
 	for e in D.LIGHTS:
 		var light := OmniLight3D.new()

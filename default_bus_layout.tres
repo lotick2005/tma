@@ -6,47 +6,47 @@ ceiling_db = -1.0
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_alley"]
 resource_name = "Reverb"
-predelay_msec = 22.0
-predelay_feedback = 0.45
-room_size = 0.22
-damping = 0.25
-spread = 0.8
-hipass = 0.25
+predelay_msec = 54.0
+predelay_feedback = 0.42
+room_size = 0.29
+damping = 0.34
+spread = 0.88
+hipass = 0.12
 dry = 0.0
-wet = 0.6
+wet = 0.92
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_room"]
 resource_name = "Reverb"
-predelay_msec = 4.0
-predelay_feedback = 0.1
-room_size = 0.1
-damping = 0.85
-spread = 0.5
-hipass = 0.1
+predelay_msec = 24.0
+predelay_feedback = 0.24
+room_size = 0.53
+damping = 0.42
+spread = 0.78
+hipass = 0.08
 dry = 0.0
-wet = 0.35
+wet = 0.84
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_cellar"]
 resource_name = "Reverb"
-predelay_msec = 45.0
-predelay_feedback = 0.3
-room_size = 0.9
-damping = 0.2
+predelay_msec = 47.0
+predelay_feedback = 0.33
+room_size = 0.76
+damping = 0.34
 spread = 1.0
-hipass = 0.05
+hipass = 0.12
 dry = 0.0
-wet = 0.8
+wet = 0.94
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_plaza"]
 resource_name = "Reverb"
-predelay_msec = 90.0
-predelay_feedback = 0.25
-room_size = 0.6
-damping = 0.55
+predelay_msec = 98.0
+predelay_feedback = 0.28
+room_size = 0.68
+damping = 0.38
 spread = 1.0
-hipass = 0.3
+hipass = 0.14
 dry = 0.0
-wet = 0.45
+wet = 0.86
 
 [resource]
 bus/0/name = &"Master"

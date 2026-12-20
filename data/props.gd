@@ -197,7 +197,7 @@ const PROPS := {
 	# Полировка демо 11: огонь в устье топки — тот же, что у жаровен (FIRE), меньше; дым — частицами (Smoke)
 	"kiln": {"collide": Vector3(2.1, 1.3, 1.9), "model": "prop_kiln", "model_scale": 1.45, "model_yaw": 180.0, "stable": true,
 		"upright_only": true,
-		"fire": {"at": Vector3(0.0, 0.26, -0.9), "size": 0.6, "dim": 0.85, "light": [0.35, 0.5, 3.0], "sound": "fire_crackle"},
+		"fire": {"at": Vector3(0.0, 0.26, -0.9), "size": 0.6, "dim": 0.85, "light": [0.35, 0.5, 5.0], "sound": "fire_crackle"},
 		"smoke": [[Vector3(0.0, 1.45, 0.0), 0.6]]},
 	# Гончарный круг — модель prop_potters_wheel: каменный маховик, голова с недотянутым горшком, рама, скамья гончара
 	# (к +Z), миска с водой — в модели; рядом ком глины
@@ -309,9 +309,9 @@ const PROPS := {
 		"also": [["coals_scattered", Vector3(0.0, 0.012, 0.55), 0.0]]},
 	"coals_scattered": {"collide": Vector3.ZERO, "low": true, "flat": true},
 	"brazier_smoldering": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
-		"fire": {"at": Vector3(0.0, 0.79, 0.0), "size": 0.75, "dim": 0.6, "light": [1.6, 0.5, 4.0], "sound": "fire_crackle"}},
+		"fire": {"at": Vector3(0.0, 0.79, 0.0), "size": 0.75, "dim": 0.6, "light": [1.6, 0.5, 6.5], "sound": "fire_crackle"}},
 	"brazier": {"stable": true, "collide": Vector3(0.6, 0.8, 0.6), "model": "prop_brazier", "blob": 0.7,
-		"fire": {"at": Vector3(0.0, 0.8, 0.0), "size": 1.0, "dim": 1.0, "light": [1.8, 1.0, 7.0], "sound": "fire_crackle"}},
+		"fire": {"at": Vector3(0.0, 0.8, 0.0), "size": 1.0, "dim": 1.0, "light": [1.8, 1.0, 11.0], "sound": "fire_crackle"}},
 	# Пост стражи у ворот Антонии (полировка демо 8, п. 7): караулка у стены крепости, скамья, стойка копий, кости на
 	# столе; рогатки (стоят и опрокинуты), коновязь и корыто; щиты стоят стеной. parts — коробки коллизии частями
 	# [размер, центр низа]; shell — внутрь ставят мебель (своя коробка мешает только частями)
