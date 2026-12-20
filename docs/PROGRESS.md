@@ -672,3 +672,4 @@
 - `data/sounds.gd`: `fire_crackle` → World, db −1 (было +5), unit 2,5, range 18, `reverb_gain` 0,3; `embers` → World, −3, `reverb_gain` 0,3. Новый ключ реестра `reverb_gain`.
 - `scripts/audio_manager.gd` `_update_crowd`, `SoundEmitter.crowd_db`: голоса святых по расстоянию — 2 ближних как есть, 3-й −4, дальше −8 дБ (по святым, а не по плеерам).
 - Проверка записью (movie writer): с напевом рядом общий уровень у огня ниже на ~3 дБ, чем без компрессора.
+- Заход 2 (по отзыву: святых еле слышно, фон перебивает, эха мало): `ambient_drone` −8 → −16, `wind_drone` −13 → −16; `saint_chant_01…03` 0 → +3, `saint_mumble` −2 → +1, `steps_barefoot` 0 → +2,5; компрессор Ambience −50 дБ 6:1, World −44 дБ; толпа — 3 ближних без приглушения, дальше −3/−6; эхо wet Alley 0,72, Room 0,6, Cellar 0,8, Plaza 0,65, spread 0,55–0,7, посыл 0,7–0,95. Замер записью: святой в 8 м −36,6 дБ, фон тьмы −43 (на волнах −35), вместе — святой сверху.

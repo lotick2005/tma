@@ -20,8 +20,8 @@ const REG := preload("res://data/sounds.gd")
 const BUSES := ["Master", "Ambience", "SFX", "Voices", "Angel", "Music", "World"]
 ## Голоса святых: ближние CROWD_CLEAR звучат как есть, следующие — тише на CROWD_DB (микс 21.12: хор не забивает всё).
 const CROWD_VOICES := ["saint_chant_01", "saint_chant_02", "saint_chant_03", "saint_mumble", "saint_drone"]
-const CROWD_CLEAR := 2
-const CROWD_DB := [-4.0, -8.0]
+const CROWD_CLEAR := 3
+const CROWD_DB := [-3.0, -6.0]
 ## Как часто проверять стены между слушателем и источниками, с.
 const OCCLUSION_INTERVAL := 0.15
 ## Слой физики стен (геометрия уровня).
