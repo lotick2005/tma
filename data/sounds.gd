@@ -16,6 +16,7 @@ extends RefCounted
 ##   range    — дальше этого, м, 3D-звук не слышен;
 ##   pitch    — случайный разброс высоты при проигрывании (0,05 = ±5 %);
 ##   db_rand  — случайный разброс громкости, ±дБ;
+##   reverb_gain — доля звука в эхо зон (1 по умолчанию; ровный фон вроде огня — меньше, чтобы эхо не гудело);
 ##   occl_db  — насколько тише за стеной, дБ (по умолчанию SoundEmitter.OCCLUDED_DB, −6).
 ## Варианты берутся случайно, но один и тот же не звучит дважды подряд.
 ##
@@ -311,8 +312,10 @@ const SOUNDS := {
 	## в 8–10 м тихо (≈ −37 / −23), дальше 24 м не слышно.
 	## Полировка демо 7: у каждой жаровни (реестр data/props.gd: fire), unit 4 — ясно слышно с 8–10 м.
 	## Полировка демо 11: слишком громко у жаровен — −5 дБ (+10 → +5; замер — docs/audio_levels.md, «у слушателя»).
-	"fire_crackle": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 5.0, "loop": true,
-		"unit": 4.0, "range": 24.0},
+	## Микс (21.12): огонь на шине World — её приглушает компрессор, когда звучат голоса святых (Voices);
+	## тише и ближе (слышно у самого огня, с 10 м — фон), в эхо — треть.
+	"fire_crackle": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "World", "db": -1.0, "loop": true,
+		"unit": 2.5, "range": 18.0, "reverb_gain": 0.3},
 	## Тот же огонь за скалой в конце демо (≈15 м, DemoEnd прибавляет ROCK_DB): обычно ≈ −44, щелчки до −30 дБFS.
 	"fire_crackle_far": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true,
 		"unit": 8.0, "range": 70.0},
@@ -334,7 +337,8 @@ const SOUNDS := {
 	"key_pickup": {"file": _KEY_PICKUP, "bus": "SFX", "db": -4.0, "unit": 2.0, "range": 15.0, "pitch": 0.05},
 	"ladder_drag": {"file": "res://audio/ladder_drag_01.ogg", "bus": "SFX", "db": -2.0, "db_rand": 2.0, "unit": 2.5, "range": 25.0, "pitch": 0.08},
 	"beam_creak": {"file": _BEAM_CREAK, "bus": "SFX", "db": 0.0, "db_rand": 2.0, "unit": 2.0, "range": 15.0, "pitch": 0.06},
-	"embers": {"file": "res://audio/embers_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true, "unit": 1.5, "range": 10.0},
+	"embers": {"file": "res://audio/embers_loop.ogg", "bus": "World", "db": -3.0, "loop": true, "unit": 1.5, "range": 10.0,
+		"reverb_gain": 0.3},
 	"alarm_boots": {"file": _BOOTS_FAR, "bus": "SFX", "db": -2.0, "unit": 4.0, "range": 50.0, "pitch": 0.04},
 }
 

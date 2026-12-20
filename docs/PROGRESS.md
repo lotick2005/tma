@@ -664,3 +664,11 @@
 - `scripts/siege.gd`: гость стучит анимацией без root motion (`point_angry` вместо `push_heavy`, который нёс +3 м вперёд и протаскивал его сквозь дверь), позиция прижата к `STAND_Z`. Дверь: `alarm_door_creak` при повороте, `door_slam` при закрытии; сундук `wood_drag` db +4 (было −9).
 - `data/sounds.gd`: новый `door_slam` (`audio/door_slam_01.ogg`).
 - `tools/tests/voice_check.gd`: «nobody inside», «body in the back room», «visitor never passes the door».
+
+## Микс звука (21.12.2026, Claude)
+- После полировки 20 игра стала громкой: эхо wet 0,84–0,94 при посыле 0,9 почти удваивало каждый звук и размывало направление.
+- `default_bus_layout.tres`: wet эха — Alley 0,5, Room 0,42, Cellar 0,62, Plaza 0,45; spread 0,4–0,6, hipass 0,15–0,22 (predelay из полировки 20 оставлен). Новая шина World (компрессор, сайдчейн Voices, −34 дБ, 6:1, атака 20 мс, отпуск 450 мс); на Ambience — компрессор от Voices (−36 дБ, 3:1).
+- `scripts/sound_zones.gd`: посыл в эхо — комната 0,5, подвал 0,85, переулок 0,6, площадка 0,55.
+- `data/sounds.gd`: `fire_crackle` → World, db −1 (было +5), unit 2,5, range 18, `reverb_gain` 0,3; `embers` → World, −3, `reverb_gain` 0,3. Новый ключ реестра `reverb_gain`.
+- `scripts/audio_manager.gd` `_update_crowd`, `SoundEmitter.crowd_db`: голоса святых по расстоянию — 2 ближних как есть, 3-й −4, дальше −8 дБ (по святым, а не по плеерам).
+- Проверка записью (movie writer): с напевом рядом общий уровень у огня ниже на ~3 дБ, чем без компрессора.

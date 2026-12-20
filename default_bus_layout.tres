@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=6 format=3]
+[gd_resource type="AudioBusLayout" load_steps=8 format=3]
 
 [sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_master"]
 resource_name = "HardLimiter"
@@ -10,10 +10,10 @@ predelay_msec = 54.0
 predelay_feedback = 0.42
 room_size = 0.29
 damping = 0.34
-spread = 0.88
-hipass = 0.12
+spread = 0.45
+hipass = 0.22
 dry = 0.0
-wet = 0.92
+wet = 0.5
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_room"]
 resource_name = "Reverb"
@@ -21,10 +21,10 @@ predelay_msec = 24.0
 predelay_feedback = 0.24
 room_size = 0.53
 damping = 0.42
-spread = 0.78
-hipass = 0.08
+spread = 0.4
+hipass = 0.2
 dry = 0.0
-wet = 0.84
+wet = 0.42
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_cellar"]
 resource_name = "Reverb"
@@ -32,10 +32,10 @@ predelay_msec = 47.0
 predelay_feedback = 0.33
 room_size = 0.76
 damping = 0.34
-spread = 1.0
-hipass = 0.12
+spread = 0.6
+hipass = 0.15
 dry = 0.0
-wet = 0.94
+wet = 0.62
 
 [sub_resource type="AudioEffectReverb" id="AudioEffectReverb_plaza"]
 resource_name = "Reverb"
@@ -43,10 +43,30 @@ predelay_msec = 98.0
 predelay_feedback = 0.28
 room_size = 0.68
 damping = 0.38
-spread = 1.0
-hipass = 0.14
+spread = 0.5
+hipass = 0.22
 dry = 0.0
-wet = 0.86
+wet = 0.45
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_world"]
+resource_name = "Compressor"
+threshold = -34.0
+ratio = 6.0
+gain = 0.0
+attack_us = 20000.0
+release_ms = 450.0
+mix = 1.0
+sidechain = &"Voices"
+
+[sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_ambience"]
+resource_name = "Compressor"
+threshold = -36.0
+ratio = 3.0
+gain = 0.0
+attack_us = 30000.0
+release_ms = 700.0
+mix = 1.0
+sidechain = &"Voices"
 
 [resource]
 bus/0/name = &"Master"
@@ -63,6 +83,8 @@ bus/1/mute = false
 bus/1/bypass_fx = false
 bus/1/volume_db = 0.0
 bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("AudioEffectCompressor_ambience")
+bus/1/effect/0/enabled = true
 bus/2/name = &"SFX"
 bus/2/solo = false
 bus/2/mute = false
@@ -125,3 +147,11 @@ bus/10/mute = true
 bus/10/bypass_fx = false
 bus/10/volume_db = -80.0
 bus/10/send = &"Master"
+bus/11/name = &"World"
+bus/11/solo = false
+bus/11/mute = false
+bus/11/bypass_fx = false
+bus/11/volume_db = 0.0
+bus/11/send = &"Master"
+bus/11/effect/0/effect = SubResource("AudioEffectCompressor_world")
+bus/11/effect/0/enabled = true
