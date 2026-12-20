@@ -1,7 +1,7 @@
 extends Node3D
 ## Однократная встреча. Дверь и выход остаются открыты после смерти.
 const H := preload("res://data/level_1_western_street.gd").VOICE_HOUSE
-enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN, DELAY, REPEAT, DONE }
+enum Phase { QUIET, CALL, KNOCK, PLEA, WAIT, OPEN, DELAY, APPROACH, REPEAT, DONE }
 var phase := Phase.QUIET
 var hero: Player
 var pivot := StaticBody3D.new()
@@ -12,11 +12,17 @@ var caption: Label
 var emitter: SoundEmitter
 var timer := 0.0
 var crossed := false
+## Где святой входит в дом (снаружи у входной двери) и где встаёт перед проходом.
+var outside: Vector3
+var stand: Vector3
+var _walk_t := 0.0
 
 
 func build(level: Node3D, placer: PropPlacer) -> void:
 	global_position = level.cell_point(H.door.x,H.door.y)
 	passage = level.cell_point(H.passage.x,H.passage.y)
+	outside = global_position + Vector3.BACK*float(H.outside)
+	stand = passage + Vector3.RIGHT*float(H.stand)
 	var expected: Vector3 = level.cell_point(H.bed.x,H.bed.y)
 	for entry in placer.placed:
 		if entry[0] == "bed" and entry[1].origin.distance_to(expected) < 1.5:
@@ -78,7 +84,7 @@ func interrupt() -> void:
 		phase = Phase.QUIET
 	elif phase == Phase.DELAY:
 		phase = Phase.OPEN
-	elif phase == Phase.REPEAT:
+	elif phase in [Phase.APPROACH, Phase.REPEAT]:
 		phase = Phase.DONE
 	crossed = false
 
@@ -137,8 +143,21 @@ func _physics_process(delta: float) -> void:
 			phase = Phase.DELAY
 			timer = H.delay
 		elif phase == Phase.DELAY and timer <= 0 and local.x < -0.9:
+			# Святой не возникает из воздуха: входит с улицы через открытую дверь.
+			# Скрип двери и шорох пелен, потом его напев и босые шаги всё ближе.
+			phase = Phase.APPROACH
+			timer = H.approach_limit
+			saint = get_parent()._spawn_saint(H.variant,outside,0.0,[stand],Saint.State.WANDER)
+			AudioManager.play_3d("alarm_door_creak",global_position+Vector3.UP*1.2,{"db":-2.0})
+			AudioManager.play_3d("cloth_rustle",outside+Vector3.UP,{"db":6.0})
+	elif phase == Phase.APPROACH:
+		if not is_instance_valid(saint):
+			phase = Phase.DONE
+			return
+		# Дошёл до прохода (или уже услышал героя и идёт к нему) — замолкает и говорит человеческим голосом.
+		var near := saint.global_position.distance_to(stand) < 0.7 or saint.global_position.distance_to(passage) < 1.2
+		if near or timer <= 0:
 			phase = Phase.REPEAT
-			saint = get_parent()._spawn_saint(H.variant,passage,PI/2,[global_position+Vector3.BACK*2,global_position+Vector3(-3,0,2)],Saint.State.WANDER)
 			saint.imitate(H.pause,p)
 			_say(false,saint.head_point())
 	elif timer <= 0:

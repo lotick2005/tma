@@ -1791,7 +1791,7 @@ func _update_fire_shadow() -> void:
 		chosen.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 		chosen.shadow_bias = 0.11
 		chosen.shadow_normal_bias = 1.4
-		chosen.shadow_opacity = 0.78
+		chosen.shadow_opacity = 0.42
 		chosen.shadow_enabled = true
 
 

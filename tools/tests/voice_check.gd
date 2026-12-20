@@ -125,16 +125,34 @@ func _run() -> void:
 	check(house.saint == null,"silent first three seconds")
 	await create_timer(0.45).timeout
 	if not house.saint:
-		check(false,"reveal")
+		check(false,"saint enters")
 		quit(1)
 		return
 	var sn = house.saint
+	# Входит с улицы через входную дверь: в момент появления его не видно из дальней комнаты.
+	check(house.phase == house.Phase.APPROACH and sn.global_position.distance_to(house.outside) < 0.3,"enters from street")
+	var cam = pl.eye_camera()
+	var seen := false
+	for h in [0.3,1.0,1.6]:
+		var pt: Vector3 = sn.global_position + Vector3.UP*h
+		if cam.is_position_in_frustum(pt):
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position,pt,1,[pl.get_rid()])
+			if cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				seen = true
+	check(not seen,"no pop-in")
+	check(house.caption.text == "","quiet approach")
+	for i in 60*14:
+		await physics_frame
+		if house.phase == house.Phase.REPEAT:
+			break
+	check(house.phase == house.Phase.REPEAT and sn.global_position.distance_to(house.passage) < 2.0,"reaches passage")
+	var stood: Vector3 = sn.global_position
 	check(house.caption.text == phrase and phrase == house.H.plea,"same words")
 	check(clip != null and is_instance_valid(house.emitter) and house.emitter.main.stream == clip,"one recording")
 	check(not pl.locked and not paused,"free control")
 	await _shot("voice")
 	await create_timer(2.35).timeout
-	check(sn.global_position.distance_to(house.passage)<0.05,"still")
+	check(sn.global_position.distance_to(stood)<0.05,"still")
 	await create_timer(0.55).timeout
 	check(sn.state == sn.State.CHASE,"chase")
 	sn.process_mode = Node.PROCESS_MODE_DISABLED
