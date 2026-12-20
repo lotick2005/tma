@@ -45,9 +45,9 @@ def all_entries():
         name, e = m.group(1), m.group(2)
         if name in out or '"synth"' not in e:
             continue
-        num = lambda k: (float(re.search(r'"%s": (-?[\d.]+)' % k, e).group(1)) if re.search(r'"%s": (-?[\d.]+)' % k, e) else None)
-        out[name] = {'synth': True, 'loop': '"loop": true' in e, 'db': num('db'), 'unit': num('unit'), 'range': num('range'),
-                     'bus': re.search(r'"bus": "(\w+)"', e).group(1)}
+        num = lambda k: (float(re.search(r'"%s":\s*(-?[\d.]+)' % k, e).group(1)) if re.search(r'"%s":\s*(-?[\d.]+)' % k, e) else None)
+        out[name] = {'synth': True, 'loop': '"loop": true' in e, 'db': num('db') or 0.0, 'unit': num('unit'), 'range': num('range'),
+                     'bus': re.search(r'"bus":\s*"(\w+)"', e).group(1)}
     return out
 
 

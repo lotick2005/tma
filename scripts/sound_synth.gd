@@ -839,37 +839,6 @@ func blackout_montage() -> AudioStreamWAV:
 	return _wav(_normalize(_edges(out, 0.05), 0.8))
 
 
-## Сбивчивая речь (вестник): быстрые невнятные слоги с придыханием, сбои, паузы. Заглушка — потом запишем голос.
-func voice_babble() -> AudioStreamWAV:
-	_rate = RATE_LOW
-	var vowels := [[300.0, 2300.0], [500.0, 1800.0], [650.0, 1050.0], [720.0, 1250.0], [380.0, 850.0]]
-	var saw := _saw_table(18)
-	var sec := 2.6
-	var out := _buf(sec)
-	var t := 0.08
-	var base := _rng.randf_range(150.0, 175.0)
-	while t < sec - 0.35:
-		var dur := _rng.randf_range(0.09, 0.2)
-		var v: Array = vowels[_rng.randi() % vowels.size()]
-		var src := _buf(dur)
-		var ph := _rng.randf()
-		var f := base * _rng.randf_range(0.95, 1.35)
-		for i in src.size():
-			var k := float(i) / src.size()
-			ph = fmod(ph + f * (1.0 - 0.1 * k) / _rate, 1.0)
-			src[i] = saw[int(ph * 2048.0)] * sin(PI * k)
-		var shaped := _formants(src, [[v[0], 3.0, 1.0], [v[1], 4.0, 0.6]])
-		_mix(out, shaped, 1.0, int(t * _rate))
-		# Придыхание между слогами
-		if _rng.randf() < 0.5:
-			var h := _bp(_noise(0.07), 1800.0, 1.0)
-			for i in h.size():
-				h[i] *= sin(PI * float(i) / h.size())
-			_mix(out, h, 0.25, int((t + dur) * _rate))
-		t += dur + (_rng.randf_range(0.25, 0.45) if _rng.randf() < 0.15 else _rng.randf_range(0.01, 0.05))
-	return _wav(_normalize(_edges(out, 0.01), 0.8))
-
-
 # Черновая фонетика греческих фраз. Ударные гласные длиннее, паузы между словами.
 func mimic_call() -> AudioStreamWAV:
 	return _murmur("ee  iesiekii   voiiisimee")

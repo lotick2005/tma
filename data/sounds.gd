@@ -185,10 +185,13 @@ const SOUNDS := {
 	## Очнулся: судорожный вдох, потом кряхтит и встаёт (wake_groan 07–08 — зевки, не берём).
 	"gasp_wake": {"file": _GASP_WAKE, "bus": "SFX", "db": -8.0},
 	"wake_groan": {"file": _WAKE_GROAN, "bus": "SFX", "db": -10.0, "pitch": 0.03},
-	## Сбивчивая речь вестника — по-арамейски (§5 «Языки голосов»); пока заглушка — невнятные слоги,
-	## русский — субтитрами. Потом — запись голоса. Звучит из его головы.
-	"voice_messenger": {"synth": "voice_babble", "bus": "Voices", "db": -14.0, "variants": 4, "unit": 2.0, "range": 25.0,
-		"pitch": 0.04},
+	## Вестник во вступлении — пять реплик по-арамейски (§5 «Языки голосов»), русский — субтитрами.
+	## Запись: ElevenLabs Eleven v3, голос Niraj (audio/CREDITS.md). Звучит из его головы.
+	"voice_messenger_1": {"file": "res://audio/voice_messenger_01.ogg", "bus": "Voices", "db": -10.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_2": {"file": "res://audio/voice_messenger_02.ogg", "bus": "Voices", "db": -6.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_3": {"file": "res://audio/voice_messenger_03.ogg", "bus": "Voices", "db": -12.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_4": {"file": "res://audio/voice_messenger_04.ogg", "bus": "Voices", "db": -7.0, "unit": 2.0, "range": 25.0},
+	"voice_messenger_5": {"file": "res://audio/voice_messenger_05.ogg", "bus": "Voices", "db": -9.0, "unit": 2.0, "range": 25.0},
 
 	# ─── Хор (только главное меню и молельная комната уровня 1) ──────────────────
 	## Стерео — для главного меню (этап 10).
