@@ -168,7 +168,7 @@ func _build_ui() -> void:
 	add_child(_layer)
 	# Лёгкая виньетка снизу не нужна: пункты с обводкой читаются на тёмной сцене
 	_title = Label.new()
-	_title.text = "ТЬМА ПО ВСЕЙ ЗЕМЛЕ"
+	_title.text = UIFonts.GAME_TITLE
 	_title.add_theme_font_override("font", UIFonts.TITLE_FONT)
 	_title.add_theme_font_size_override("font_size", UIFonts.TITLE_SIZE)
 	_title.add_theme_color_override("font_color", UIFonts.BONE)
@@ -180,6 +180,7 @@ func _build_ui() -> void:
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title.modulate.a = 0.0
 	_layer.add_child(_title)
+	UIFonts.add_subtitle(_title)
 	_list = MenuList.new()
 	_list.left = 24.0
 	_list.setup(["Начать", "Настройки"], 148.0, 26.0)
