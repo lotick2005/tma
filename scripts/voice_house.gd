@@ -120,22 +120,23 @@ func _physics_process(delta: float) -> void:
 			Phase.PLEA:
 				caption.text = ""
 				phase = Phase.WAIT
-	elif phase == Phase.OPEN:
-		# Вход через двор не захлопывает ловушку за спиной.
-		if d.z > 0.5 or d.length_squared() > 121:
-			crossed = false
-		elif absf(d.x) < 0.55 and d.z < -0.5 and d.z > -1.6:
-			crossed = true
+	elif phase in [Phase.OPEN, Phase.DELAY]:
+		# Обе комнаты занимают ряды 15–17. Запоминаем вход, пока герой
+		# не вышел наружу. Шаг обратно в проход не отключает встречу.
 		var local := p-passage
-		if crossed and local.x < -1.25 and local.x > -4.5 and absf(local.z) < 1.5 and absf(local.y) < 0.6:
+		var inside := absf(local.y) < 0.6 and absf(local.z) <= 1.5
+		if not inside or local.x < -4.5 or local.x > 6.5:
+			crossed = false
+			phase = Phase.OPEN
+			return
+		if local.x > 0.5:
+			crossed = true
+		if local.x > -0.5:
+			phase = Phase.OPEN
+		elif crossed and phase == Phase.OPEN:
 			phase = Phase.DELAY
 			timer = H.delay
-	elif phase == Phase.DELAY:
-		var local := p-passage
-		if local.x >= -0.5 or local.x < -4.5 or absf(local.z) > 1.5:
-			phase = Phase.OPEN
-			crossed = false
-		elif timer <= 0:
+		elif phase == Phase.DELAY and timer <= 0 and local.x < -0.9:
 			phase = Phase.REPEAT
 			saint = get_parent()._spawn_saint(H.variant,passage,PI/2,[global_position+Vector3.BACK*2,global_position+Vector3(-3,0,2)],Saint.State.WANDER)
 			saint.imitate(H.pause,p)

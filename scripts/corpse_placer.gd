@@ -13,8 +13,8 @@ const BONES := ["Hips", "Head", "Neck", "LeftHand", "RightHand", "LeftFoot", "Ri
 const GROUPS := {
 	"torso": ["Hips", "Spine", "Chest", "UpperChest", "LeftShoulder", "RightShoulder"],
 	"head": ["Neck", "Head", "Jaw", "LeftEye", "RightEye"],
-	"l_upper_arm": ["LeftUpperArm"], "l_lower_arm": ["LeftLowerArm"], "l_hand": ["LeftHand", "*LeftFingers"],
-	"r_upper_arm": ["RightUpperArm"], "r_lower_arm": ["RightLowerArm"], "r_hand": ["RightHand", "*RightFingers"],
+	"l_upper_arm": ["LeftUpperArm"], "l_lower_arm": ["LeftLowerArm"], "l_hand": ["LeftHand"],
+	"r_upper_arm": ["RightUpperArm"], "r_lower_arm": ["RightLowerArm"], "r_hand": ["RightHand"],
 	"l_upper_leg": ["LeftUpperLeg"], "l_lower_leg": ["LeftLowerLeg"], "l_foot": ["LeftFoot", "LeftToes"],
 	"r_upper_leg": ["RightUpperLeg"], "r_lower_leg": ["RightLowerLeg"], "r_foot": ["RightFoot", "RightToes"],
 }
@@ -167,7 +167,7 @@ static func pose_mesh(model: String, pose_name: String) -> Dictionary:
 	var m := _skel(model)
 	var skel: Skeleton3D = m[1]
 	var variant: int = pz.variant
-	var g := _resting_pose(skel, variant, pose_name, model in ["townswoman", "matron"])
+	var g := _resting_pose(skel, variant, pose_name, model in ["townswoman", "matron", "merchant", "old_man"])
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var c: Vector3 = turn * (g[skel.find_bone("Hips")] as Transform3D).origin
 	turn.origin = Vector3(-c.x, 0.0, -c.z)
@@ -213,6 +213,16 @@ static func _skel(model: String) -> Array:
 		for g: String in GROUPS:
 			for bn: String in GROUPS[g]:
 				by_bone[bn] = g
+		# Mixamo сохраняет конечные кости пальцев и головы со своим
+		# префиксом. Они получают ту же опору, что и родительская кость.
+		var by_bind := PackedStringArray()
+		for b in skin.get_bind_count():
+			var bone := skin.get_bind_bone(b)
+			if bone < 0:
+				bone = skel.find_bone(skin.get_bind_name(b))
+			while bone >= 0 and not by_bone.has(skel.get_bone_name(bone)):
+				bone = skel.get_bone_parent(bone)
+			by_bind.append(by_bone[skel.get_bone_name(bone)] if bone >= 0 else "torso")
 		var group := PackedStringArray()
 		group.resize(v.size())
 		for i in v.size():
@@ -222,17 +232,8 @@ static func _skel(model: String) -> Array:
 				if bw[i * per + k] > best_w:
 					best_w = bw[i * per + k]
 					best_b = bi[i * per + k]
-			var bone_name := skin.get_bind_name(best_b)
-			if skin.get_bind_bone(best_b) >= 0:
-				bone_name = skel.get_bone_name(skin.get_bind_bone(best_b))
-			var gname: String = by_bone.get(bone_name, "")
-			if gname == "":
-				for side in ["Left", "Right"]:
-					if bone_name.begins_with(side) and (bone_name.contains("Thumb") or bone_name.contains("Index")
-							or bone_name.contains("Middle") or bone_name.contains("Ring") or bone_name.contains("Little")):
-						gname = by_bone.get("*" + side + "Fingers", "")
-			group[i] = gname
-		_models[model] = [inst, skel, mi, group]
+			group[i] = by_bind[best_b]
+		_models[model] = [inst, skel, mi, group, by_bind]
 	return _models[model]
 
 
@@ -270,7 +271,7 @@ static func _resting_pose(sk: Skeleton3D, variant: int, pose: String, skirt: boo
 				var align := base * Basis(Quaternion(from.normalized(), to))
 				rotations[b] = align
 				if i == 1:
-					var roll := (1.24 if prone else 0.69) if chain[2] == "Foot" else 1.06
+					var roll := (1.24 if prone else 0.29) if chain[2] == "Foot" else 1.06
 					rotations[end] = base * Basis(to, -sign_x * roll) * base.inverse() * align
 				j += 1
 	var twist := (1.04 if prone else 0.26 + 0.11 * (variant % 5)) * (1 if variant % 2 else -1)
@@ -312,7 +313,7 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 			var point := v[i]
 			if point.y < ankle.y + 0.04 and point.z > ankle.z + 0.105:
 				var tip := point.z - ankle.z - 0.105
-				point.z -= (tip - 0.08*tanh(tip/0.08)) * (1.0-smoothstep(ankle.y, ankle.y+0.04, point.y))
+				point.z -= (tip - 0.067*tanh(tip/0.067)) * (1.0-smoothstep(ankle.y, ankle.y+0.04, point.y))
 			var pv := Vector3.ZERO
 			var pn := Vector3.ZERO
 			for k in per:
@@ -326,22 +327,20 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 		# Подводим опорные поверхности к полу, распределяя поправку через веса
 		# скиннинга. Не обрезаем низ плоскостью и не тянем отдельные вершины.
 		var groups: PackedStringArray = m[3]
-		var by_bind := {}
-		for b in bind:
-			var bn := String(skin.get_bind_name(b))
-			if skin.get_bind_bone(b) >= 0:
-				bn = skel.get_bone_name(skin.get_bind_bone(b))
-			by_bind[b] = "torso"
-			for part: String in GROUPS:
-				if bn in GROUPS[part]:
-					by_bind[b] = part
-			if bn.contains("Index") or bn.contains("Thumb") or bn.contains("Middle") or bn.contains("Ring") or bn.contains("Little"):
-				by_bind[b] = "l_hand" if bn.begins_with("Left") else "r_hand"
+		var by_bind: PackedStringArray = m[4]
 		var shifts := {}
-		for step in 6:
+		var offsets := {}
+		# Один край плаща, привязанный к плечу, не должен поднимать
+		# весь корпус. Ограничиваем высоту опоры, остаток ткани ложится на пол.
+		for step in 10:
 			var low := {}
 			for i in v.size():
 				low[groups[i]] = minf(low.get(groups[i], INF), v[i].y)
+			for part in low:
+				var limit := 0.145 if part == "torso" else 0.115
+				var offset: float = offsets.get(part,0.0)
+				low[part] = maxf(low[part],offset-limit)
+				offsets[part] = offset-low[part]
 			for i in v.size():
 				var dy := 0.0
 				for k in per:
@@ -355,7 +354,7 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 			g[bone].origin.y += shifts[b]
 		# Подол между ногами и складки в местах смешения весов смягчаются о камень.
 		for i in v.size():
-			v[i].y = maxf(0.0, v[i].y)
+			v[i].y = maxf(0.0, v[i].y - 0.008)
 		var stains := PackedVector2Array()
 		var chest: Vector3 = turn * g[skel.find_bone("Chest")].origin
 		chest.x += 0.085 if variant % 2 else -0.085
