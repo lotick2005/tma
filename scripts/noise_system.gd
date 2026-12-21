@@ -29,7 +29,7 @@ var _rings: Array = []  # [MeshInstance3D, сколько осталось]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	_debug_keys = ProjectSettings.get_setting("tma/debug/keys", false)
+	_debug_keys = ProjectSettings.get_setting_with_override("tma/debug/keys")
 
 
 ## Шумнуть: pos — где, radius — дальше этого не слышно (м), source — что это.

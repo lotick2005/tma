@@ -234,3 +234,4 @@ psx_gamma={
 [tma]
 
 debug/keys=true
+debug/keys.itch=false

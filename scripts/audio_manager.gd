@@ -83,7 +83,7 @@ var _debug_keys := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_debug_keys = ProjectSettings.get_setting("tma/debug/keys", false)
+	_debug_keys = ProjectSettings.get_setting_with_override("tma/debug/keys")
 	for bus in BUSES:
 		var i := AudioServer.get_bus_index(bus)
 		if i < 0:

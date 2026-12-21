@@ -32,7 +32,7 @@ var _pick_label: Label
 
 
 func _ready() -> void:
-	if not ProjectSettings.get_setting("tma/debug/keys", false):
+	if not ProjectSettings.get_setting_with_override("tma/debug/keys"):
 		queue_free()
 		return
 	layer = 20
