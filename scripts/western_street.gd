@@ -318,7 +318,7 @@ func _build_props() -> void:
 	_voice.build(self, _placer)
 	CorpsePlacer.free_models()
 	print("Расстановка: %d мс" % (Time.get_ticks_msec() - t0))
-	if OS.is_debug_build() or ProjectSettings.get_setting("tma/debug/keys", false):
+	if OS.is_debug_build() or ProjectSettings.get_setting_with_override("tma/debug/keys"):
 		print(_placer.report("уровень 1"))
 		print("Тела на виду: %d (не считая груды)\n  %s" % [_corpses.visible_count, "\n  ".join(_corpses.lines)])
 

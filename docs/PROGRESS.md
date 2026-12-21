@@ -677,3 +677,9 @@
 ## Название Descensus (21.12.2026, Claude)
 - Новое название — DESCENSUS, подзаголовок «ad Inferos» (Prata, мельче и темнее). Константы `UIFonts.GAME_TITLE`, `GAME_SUBTITLE`, `add_subtitle()`; главное меню (`main_menu.gd`) и конец демо (`demo_end.gd`, «Конец демо» сдвинут на y 140). `project.godot` `config/name="Descensus"` — заголовок вкладки браузера.
 - Известное: `user://` в браузере привязан к имени проекта, поэтому сохранённые настройки (чувствительность, громкость, яркость) один раз сбросятся.
+
+## Сборка для itch.io (21.12.2026, Claude)
+- `export_presets.cfg`: новый пресет «itch» (preset.1) — копия «Web», `custom_features="itch"`, `build/itch/index.html`. Пресет «Web» и workflow не тронуты.
+- `project.godot`: `tma/debug/keys.itch=false`. Все чтения флага — `get_setting_with_override` (обычный `get_setting` переопределения по тегу не видит): `player.gd`, `audio_manager.gd`, `noise_system.gd`, `debug_panel.gd`, `debug_light.gd`, `intro.gd`, `western_street.gd`.
+- `tools/build_itch.sh` → `build/descensus_itch.zip`, 37 МБ (wasm 39,5 МБ, pck 30 МБ). Проверено: в Chrome грузится главное меню, заголовок вкладки «Descensus», клавиша 0 ничего не открывает.
+- Известное: у 53 звуков в `audio/CREDITS.md` лицензия «⏳ уточняется»; экрана «Авторы» в игре нет — нужно до публичной страницы (CC BY требует указать авторов).

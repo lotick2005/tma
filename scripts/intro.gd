@@ -76,7 +76,7 @@ func setup(level: Node3D, data: Dictionary, player: Player) -> void:
 	_level = level
 	_d = data
 	_player = player
-	_debug_keys = ProjectSettings.get_setting("tma/debug/keys", false)
+	_debug_keys = ProjectSettings.get_setting_with_override("tma/debug/keys")
 
 	_crowd = Crowd.new()
 	_crowd.name = "Crowd"

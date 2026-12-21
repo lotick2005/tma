@@ -138,7 +138,7 @@ func _ready() -> void:
 	_arms.set_lamp_out(GameState.lamp_out, true)
 	_arms.lamp_changed.connect(func(out: bool) -> void: GameState.lamp_out = out)
 	_body.foot_down.connect(func() -> void: footstep.emit(move_mode))
-	_debug_keys = ProjectSettings.get_setting("tma/debug/keys", false)
+	_debug_keys = ProjectSettings.get_setting_with_override("tma/debug/keys")
 	BlobShadow.attach(self, Vector2(0.55, 0.45))
 
 

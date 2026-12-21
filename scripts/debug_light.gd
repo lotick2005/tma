@@ -7,7 +7,7 @@ var _player: Node3D
 
 
 func _ready() -> void:
-	if not ProjectSettings.get_setting("tma/debug/keys", false):
+	if not ProjectSettings.get_setting_with_override("tma/debug/keys"):
 		queue_free()
 		return
 	_player = get_parent().get_node_or_null("Player")
