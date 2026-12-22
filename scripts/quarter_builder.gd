@@ -112,6 +112,7 @@ func ground_at_z(z: float) -> float:
 
 
 func build() -> void:
+	FootGround.clear()
 	_ch.resize(w * h)
 	for r in h:
 		var row: String = map[r]
@@ -618,11 +619,16 @@ func _build_collision() -> void:
 		var z_s := z0 + a + n
 		var y_s := ground[a + n] if a + n < h else ground[h - 1]
 		var y_n := ground[a - 1] if a > 0 else ground[0]
-		_ramp(Vector3(x0 + w * 0.5, y_s, z_s), Vector3(x0 + w * 0.5, y_n, z_n), float(w))
+		_ramp(Vector3(x0 + w * 0.5, y_s, z_s), Vector3(x0 + w * 0.5, y_n, z_n), float(w), n * 2, 0)
 
 
-## Пандус-коллизия от точки from до to (центры нижнего и верхнего края), ширина width.
-func _ramp(from: Vector3, to: Vector3, width: float) -> void:
+## Пандус-коллизия от точки from до to (центры нижнего и верхнего края), ширина width; count — сколько видимых
+## ступеней, first — номер нижней (для ступней святых, FootGround).
+func _ramp(from: Vector3, to: Vector3, width: float, count: int, first := 1) -> void:
+	if to.y > from.y:
+		FootGround.add(from, to, width, count, first)
+	else:
+		FootGround.add(to, from, width, count, 0)
 	var dir := to - from
 	var length := dir.length()
 	var fwd := dir / length
@@ -773,7 +779,7 @@ func _build_stairs() -> void:
 		var from := Vector3(start.x if up.x != 0 else mid_cross.x, y_bottom, start.y if up.y != 0 else mid_cross.y)
 		var to := from + along * cells_long
 		to.y = y_top
-		_ramp(from, to, width)
+		_ramp(from, to, width, count)
 	_build_pools()
 
 
@@ -807,7 +813,7 @@ func _build_pools() -> void:
 	var water := PsxMesh.box(Vector3(x_start - x_end, 0.02, hi.y - lo.y + 1), 2.0, 1.0)
 	_b.add_mesh(water, Transform3D(Basis(), Vector3((x_start + x_end) * 0.5, bottom + 0.55, z0 + (lo.y + hi.y + 1) * 0.5)), _mat.water)
 	_b.layer = 1
-	_ramp(Vector3(x_start, floor_y, z0 + (lo.y + hi.y + 1) * 0.5), Vector3(x_end, bottom, z0 + (lo.y + hi.y + 1) * 0.5), hi.y - lo.y + 1)
+	_ramp(Vector3(x_start, floor_y, z0 + (lo.y + hi.y + 1) * 0.5), Vector3(x_end, bottom, z0 + (lo.y + hi.y + 1) * 0.5), hi.y - lo.y + 1, count)
 	# Пол бассейна
 	_b.collision_box(Transform3D(Basis(), Vector3((x_start + x_end) * 0.5, bottom - 0.25, z0 + (lo.y + hi.y + 1) * 0.5)),
 		Vector3(x_start - x_end, 0.5, hi.y - lo.y + 1))

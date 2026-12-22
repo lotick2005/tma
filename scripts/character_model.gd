@@ -28,6 +28,9 @@ var mesh_instance: MeshInstance3D
 var motion := Vector3.ZERO
 ## Что играет сейчас.
 var current := ""
+## Клипы меняются без смешивания: переход ведёт слой поверх мокапа (SaintBody). cuts — сколько раз клип начинался.
+var hard_cut := false
+var cuts := 0
 
 var _inst: Node3D
 var _interval := 0.0
@@ -79,7 +82,8 @@ func play(anim_name: String, blend := 0.25, speed := 1.0, restart := false) -> v
 	if anim_name == current and not restart and anim.is_playing():
 		return
 	current = anim_name
-	anim.play(anim_name, blend)
+	cuts += 1
+	anim.play(anim_name, 0.0 if hard_cut else blend)
 	if restart:
 		anim.seek(0.0, true)
 

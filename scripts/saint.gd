@@ -14,6 +14,7 @@ extends CharacterBody3D
 ##   CHASE       — шум близко и повторяется (или увидел): идёт быстро, пение громче и сбивается, низкая нота, рык;
 ##   CATCH       — схватил (уровень показывает «очнулся», scripts/awaken.gd);
 ##   SCENE       — в катсцене (первый святой бьёт камнем мёртвого).
+## Вид движения — scripts/saint_body.gd: мокап + ступни на земле, вес, инерция, руки, ткань.
 ## Ходит плавно, как живой (поза — каждый кадр); жуть — в редком резком рывке головы и плеч (twitch, раз в 5–12 с).
 ## Предметы с физикой не толкает (с ними нет коллизии).
 ## Не застревает: путь — по навмешу без срезания углов, вдоль стены скользит; не продвинулся за stuck_time —
@@ -212,14 +213,9 @@ var _startle := 0.0
 var _startle_at := Vector3.ZERO
 var _startle_w := 0.0
 
-
-## Модификатор скелета: удар камнем правой рукой поверх анимации kneel_inspect (готовой анимации нет).
-class _Strike:
-	extends SkeletonModifier3D
-	var saint: Node
-
-	func _process_modification_with_delta(_delta: float) -> void:
-		saint._apply_pose()
+## Тело поверх мокапа (ступни, вес, переходы, руки, ткань) — только вид: слух, зрение и путь его не читают.
+var body: SaintBody
+static var _spawned := 0
 
 
 func _ready() -> void:
@@ -244,13 +240,17 @@ func _ready() -> void:
 	set_anim_fps(anim_fps)
 	var skel := character.skeleton
 	_head = skel.find_bone("Head")
-	for b in ["RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand", "RightIndexProximal", "Spine", "Neck", "UpperChest"]:
+	for b in ["RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand", "RightIndexProximal", "Spine", "Neck"]:
 		_bones[b] = skel.find_bone(b)
 	# Лицо модели — +Z скелета
 	_head_fwd_l = (skel.get_bone_global_rest(_head).basis.inverse() * Vector3.BACK).normalized()
-	var mod := _Strike.new()
-	mod.saint = self
-	skel.add_child(mod)
+	var skip: Array[RID] = [get_rid()]
+	for p in get_tree().get_nodes_in_group("player"):
+		skip.append((p as CollisionObject3D).get_rid())
+	body = SaintBody.attach(self, character, _spawned, skip)
+	_spawned += 1
+	body.after = _apply_pose
+	body.stepped.connect(_on_step)
 	_chant_pitch = randf_range(0.92, 1.08)
 	_chant = AudioManager.add_emitter(chant, self, Vector3(0.0, 1.55 * height_scale, 0.0))
 	_mumble = AudioManager.add_emitter("saint_mumble", self, Vector3(0.0, 1.55 * height_scale, 0.0), {"active": false})
@@ -356,6 +356,8 @@ func reset() -> void:
 	set_anim_fps(anim_fps)
 	character.play("idle_old", 0.0, 1.0, true)
 	character.reset_motion()
+	body.mood = SaintBody.Mood.CALM
+	body.reset()
 	_agent.target_position = home
 	_enter(start_state, true)
 
@@ -366,6 +368,11 @@ func head_point() -> Vector3:
 		var sk := character.skeleton
 		return sk.global_transform * sk.get_bone_global_pose(_head).origin
 	return global_position + Vector3.UP * 1.55 * height_scale
+
+
+## Голова, как её видит игрок (взгляд героя, когда схватили): вместе со слоем тела.
+func face_point() -> Vector3:
+	return body.head_point() if body else head_point()
 
 
 ## Сколько раз в секунду обновляется поза (панель 0: сравнить 10 / 15 / 30).
@@ -558,6 +565,8 @@ func _enter(s: State, force := false) -> void:
 			# Обрыв на полуслове; в тишине — только шорох ткани и шарканье (повернулся на звук)
 			_voice("silent")
 			_timer = randf_range(alert_min, alert_max)
+			# Замирает на полушаге; ухо к звуку и корпус — потом (SaintBody)
+			body.freeze(randf_range(0.6, 0.85))
 			AudioManager.play_3d("cloth_rustle", global_position + Vector3.UP * 1.0, {"db": 2.0})
 			get_tree().create_timer(randf_range(0.4, 0.9), false).timeout.connect(func() -> void:
 				if state == State.ALERT:
@@ -581,7 +590,7 @@ func _enter(s: State, force := false) -> void:
 		State.CATCH:
 			_voice("silent")
 			velocity = Vector3.ZERO
-			character.play("reach_pose", 0.15)
+			_grab()
 			caught_player.emit(self)
 		State.SCENE:
 			_voice("scene")
@@ -653,7 +662,9 @@ func _physics_process(delta: float) -> void:
 	if _listening(delta):
 		_turn_toward(_listen_at,delta,4.0)
 		_move(Vector3.ZERO,0,delta)
-		character.play("idle_old",0.35)
+		body.mood = SaintBody.Mood.HEARD
+		body.look_at = _listen_at
+		body.stand("idle_old")
 		_update_sounds(delta)
 		_report_threat()
 		return
@@ -1035,21 +1046,41 @@ func _update_twitch(delta: float) -> void:
 
 
 func _update_anim(speed: float) -> void:
+	body.jerk = _twitch_w
+	body.jerk_rot = _twitch_rot
 	if state == State.CATCH:
-		if character.current == "reach_pose" and _timer <= 0.0:
-			pass
+		_grab()
 		return
 	if state == State.SCENE:
+		body.mood = SaintBody.Mood.SCENE
 		if _scene_anim != "":
-			character.play(_scene_anim, 0.2)
+			character.play(_scene_anim)
 		return
+	body.reach_at = Vector3.INF
+	body.look_at = Vector3.INF
+	body.mood = SaintBody.Mood.CALM
+	match state:
+		State.ALERT:
+			body.mood = SaintBody.Mood.HEARD
+			body.look_at = _target
+		State.INVESTIGATE:
+			body.look_at = _noise
+			if _peer > 0.0:
+				body.mood = SaintBody.Mood.SEARCH
+		State.SEARCH:
+			body.mood = SaintBody.Mood.SEARCH
+		State.CHASE:
+			body.mood = SaintBody.Mood.CHASE
+			if _player and global_position.distance_to(_player.global_position) < 6.0 and not _player_hidden():
+				body.reach_at = _player.global_position + Vector3.UP * 1.35
+				body.look_at = body.reach_at
 	if _moving:
-		var a := "walk_slow"
+		var a := body.stroll
 		if state == State.CHASE:
 			a = "walk_injured_fast"
 		elif state == State.INVESTIGATE or state == State.SEARCH:
 			a = "walk_calm"
-		character.play(a, 0.25, clampf(Anims.scale_for(a, maxf(speed, 0.2)), 0.5, 2.2))
+		body.walk(a, speed)
 	else:
 		var a := "idle_old"
 		match state:
@@ -1057,11 +1088,19 @@ func _update_anim(speed: float) -> void:
 				a = pray_anim
 			State.SEARCH:
 				a = "look_around"
-			State.ALERT:
-				a = "idle_old"
 			State.WANDER:
 				a = "pray_stand"
-		character.play(a, 0.3)
+		body.stand(a)
+
+
+## Схватил: руки доходят до шеи героя сами (IK), тело подаётся к нему; потом валит (hold_down) — руки не отпускают.
+func _grab() -> void:
+	body.mood = SaintBody.Mood.GRAB
+	if _player:
+		var tall := 0.95 if _player.is_crouched() else 1.42
+		body.reach_at = _player.global_position + Vector3.UP * tall
+	if character.current != "hold_down":
+		body.stand("idle_old")
 
 
 # ─── Звук ────────────────────────────────────────────────────────────────────
@@ -1114,14 +1153,12 @@ func _set_em(em: SoundEmitter, on: bool, db := 0.0, pitch := 1.0) -> void:
 func _update_sounds(delta: float) -> void:
 	# Шаги и шорох ткани
 	var step_len := 0.85 if state == State.CHASE else 0.6
-	if _walked >= step_len:
+	if body.active_near:
+		# Рядом шаг звучит, когда ступня встала (_on_step)
+		_walked = 0.0
+	elif _walked >= step_len:
 		_walked -= step_len
-		_steps += 1
-		AudioManager.play_3d("steps_barefoot", global_position + Vector3.UP * 0.05,
-			{"db": 2.0 if state == State.CHASE else 0.0})
-		if _steps % _rustle_every == 0:
-			_rustle_every = randi_range(2, 3)
-			AudioManager.play_3d("cloth_rustle", global_position + Vector3.UP * 1.0)
+		_step_sound(global_position)
 	match _voice_mode:
 		"search":
 			# Тихо, обрывками: то напев, то бормотание, то тишина; изредка принюхивается
@@ -1162,6 +1199,19 @@ func _update_sounds(delta: float) -> void:
 				AudioManager.play_3d("saint_growl", head_point())
 
 
+func _step_sound(at: Vector3) -> void:
+	_steps += 1
+	AudioManager.play_3d("steps_barefoot", at + Vector3.UP * 0.05, {"db": 2.0 if state == State.CHASE else 0.0})
+	if _steps % _rustle_every == 0:
+		_rustle_every = randi_range(2, 3)
+		AudioManager.play_3d("cloth_rustle", global_position + Vector3.UP * 1.0)
+
+
+func _on_step(at: Vector3) -> void:
+	if _moving:
+		_step_sound(at)
+
+
 ## Угроза герою (ThreatDirector, CLAUDE.md §5): [сила вплотную, дальше скольких метров не страшно] по состоянию.
 ## Полировка демо 6: раньше спокойный святой давал вплотную 0,3 — дыхание (с 0,5) и сердце рядом с ним не включались.
 ## Теперь спокойный в 2 м — ≈0,6 (дыхание, сердце), в 6 м — ≈0,3 (только сердце, тихо); ищет — сильнее; гонится — 1.
@@ -1184,7 +1234,7 @@ func _report_threat() -> void:
 
 ## Схватил: тянется (reach_pose), потом валит и держит (hold_down). Вызывает «очнулся» (scripts/awaken.gd).
 func play_hold() -> void:
-	character.play("hold_down", 0.2, 1.0, true)
+	body.stand("hold_down", true)
 
 
 # ─── Первый святой: удар камнем (катсцена, CLAUDE.md §3) ──────────────────────
@@ -1365,7 +1415,8 @@ func _process(delta: float) -> void:
 		AudioManager.play_3d("hit_wet", stone_point(), {"db": 2.0})
 
 
-## Из модификатора скелета, поверх анимации: рывок головы и плеч; удар камнем (катсцена).
+## Из слоя тела (SaintBody.after), поверх готовой позы: подражание, поклон у укрытия, удар камнем (катсцена).
+## Рывок головы и плеч — в самом слое (jerk).
 func _apply_pose() -> void:
 	if _repeat_left > 0.0:
 		var forward := (character.skeleton.global_basis.inverse()*global_basis.z).normalized()
@@ -1374,11 +1425,6 @@ func _apply_pose() -> void:
 		var axis := (character.skeleton.global_basis.inverse()*global_basis.x).normalized()
 		_rotate_bone(_bones.Spine,Basis(axis,-0.43*_bow))
 		_rotate_bone(_bones.Neck,Basis(axis,-0.22*_bow))
-	if _twitch_w > 0.001:
-		var e := _twitch_rot * _twitch_w
-		var chest: int = _bones.UpperChest if _bones.UpperChest >= 0 else _bones.Spine
-		_rotate_bone(chest, Basis.from_euler(e * 0.3))
-		_rotate_bone(_bones.Neck, Basis.from_euler(e))
 	_apply_strike()
 
 
