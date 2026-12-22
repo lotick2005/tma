@@ -212,6 +212,14 @@ const SOUNDS := {
 	## слоями из четырёх голосов ElevenLabs v4. Подключить на этапе 6.
 	"angel_fear_not": {"file": _ANGEL_FEAR_NOT, "bus": "Angel", "db": -7.0, "unit": 3.0, "range": 20.0},
 	"angel_wings": {"file": "res://audio/angel_wings_loop.ogg", "bus": "Angel", "db": -6.0, "loop": true, "unit": 5.0, "range": 50.0},
+	## Глаз открылся / сорвался в погоню: низкий удар колокола (pitch выше — короче и злее).
+	"angel_strike": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 0.0, "unit": 8.0, "range": 60.0},
+	## Испепелил: тот же удар не из точки, во весь экран.
+	"angel_burn": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 2.0},
+	## Крылья сомкнулись вокруг героя.
+	"angel_wings_near": {"file": _CLOTH_RUSTLE, "bus": "Angel", "db": 0.0, "unit": 4.0, "range": 20.0, "pitch": 0.1},
+	## Перья скребут по камню (погоня, поворот).
+	"angel_scrape": {"file": _SHUFFLE, "bus": "Angel", "db": -4.0, "db_rand": 2.0, "unit": 3.5, "range": 35.0, "pitch": 0.25},
 	## Звон в ушах: высокий синус с биением.
 	"tinnitus": {"synth": "tinnitus", "bus": "Angel", "db": -18.0, "loop": true},
 
