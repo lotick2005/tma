@@ -1,9 +1,6 @@
-// Перья ангела (CLAUDE.md §4, scripts/angel.gd): тот же PS1-вид, что у psx_lit (nearest, туман, предел света
-// psx_light_max), плюс живость в вершинах — без костей:
-//   flap, flap_lag — взмах: крыло гнётся дугой от корня, концы запаздывают (рад);
-//   swing          — висячие перья отводятся вперёд (+) или назад (−), сильнее всего — длинные «пальцы» (рад);
-//   curl           — «пальцы» сжимаются внутрь (рад);
-//   tail_mid, tail_tip — на сколько отстали середина и конец хвоста (м, в осях модели);
+// Перья ангела (CLAUDE.md §4): тот же PS1-вид, что у psx_lit (nearest, туман, предел света psx_light_max).
+// Крылья и хвост двигают кости (scripts/angel_rig.gd); здесь — только мелочь поверх:
+//   sway, sway_time — концы перьев дрожат каждый сам (COLOR.r — насколько далеко от крыла, COLOR.g — фаза);
 //   floor_y        — ниже пола перья не уходят, а ложатся на него; wall_plane — упираются в стену и гнутся вдоль неё.
 // leak — свет глаза, пробивающийся в щели между перьями (тёмные тексели — щели) рядом с диском eye_world.
 shader_type spatial;
@@ -25,16 +22,8 @@ uniform float rim = 0.2;
 uniform float fog_reach = 2.5;
 
 uniform bool is_tail = false;
-uniform float arm_len = 2.3;
-uniform float hang_from = 0.45;
-uniform float hang_len = 1.8;
-uniform float flap = 0.0;
-uniform float flap_lag = 0.0;
-uniform float swing = 0.0;
-uniform float curl = 0.0;
-uniform float sway = 0.0;
-uniform vec3 tail_mid = vec3(0.0);
-uniform vec3 tail_tip = vec3(0.0);
+uniform float sway = 1.0;
+uniform float sway_time = 0.0;
 uniform float floor_y = -1000.0;
 uniform vec4 wall_plane = vec4(0.0, 1.0, 0.0, -1000.0);
 
@@ -44,42 +33,17 @@ uniform float leak_radius = 0.36;
 
 varying float eye_dist;
 
-vec2 rot(vec2 p, float a) {
-	float c = cos(a);
-	float s = sin(a);
-	return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-}
-
 void vertex() {
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
+	float loose = COLOR.r * COLOR.r * sway;
+	float ph = COLOR.g * 6.283;
 	if (is_tail) {
-		float t = clamp((-p.y - 0.4) / 1.95, 0.0, 1.0);
-		vec3 off = tail_mid * 4.0 * t * (1.0 - t) + tail_tip * t * (2.0 * t - 1.0);
-		p += off * step(0.0001, t);
-		// Пряди живут каждая сама
-		float ph = p.x * 9.0 + p.z * 7.0;
-		p.x += sin(TIME * 1.7 + ph - t * 4.0) * 0.07 * t * sway;
-		p.z += sin(TIME * 1.3 + ph * 1.3 - t * 3.0) * 0.06 * t * sway;
+		p.x += sin(sway_time * 1.7 + ph - COLOR.r * 4.0) * 0.06 * loose;
+		p.z += sin(sway_time * 1.3 + ph * 1.3 - COLOR.r * 3.0) * 0.05 * loose;
 	} else {
-		float s = clamp(-p.x / arm_len, 0.0, 1.0);
-		float h = clamp((hang_from - p.y) / hang_len, 0.0, 1.0) * clamp(-p.x / (arm_len * 0.55), 0.0, 1.0);
-		// «Пальцы»: дальняя половина, ниже остальных
-		float f = smoothstep(0.45, 1.0, h);
-		float ph = p.x * 6.0 + p.z * 5.0;
-		float a = swing * h + sway * h * h * 0.09 * sin(TIME * 2.1 + ph);
-		// Висячие перья — вокруг линии крыла (ось X): низ вперёд (+Z)
-		p.yz = vec2(hang_from, 0.0) + rot(p.yz - vec2(hang_from, 0.0), -a);
-		n.yz = rot(n.yz, -a);
-		// Сжать «пальцы» внутрь
-		float c = curl * f * f;
-		vec2 pivot = vec2(-arm_len * 0.82, -0.15);
-		p.xy = pivot + rot(p.xy - pivot, c);
-		n.xy = rot(n.xy, c);
-		// Взмах — вокруг корня, концы запаздывают
-		float w = -(flap * s + flap_lag * (s * s * 0.6 + h * h * 0.8));
-		p.xy = rot(p.xy, w);
-		n.xy = rot(n.xy, w);
+		p.z += sin(sway_time * 2.1 + ph) * 0.06 * loose;
+		p.x += sin(sway_time * 1.6 + ph * 1.7) * 0.02 * loose;
 	}
 	vec3 world = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	float d = dot(wall_plane.xyz, world) - wall_plane.w;

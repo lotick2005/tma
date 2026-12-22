@@ -140,6 +140,10 @@ const _BEAM_CREAK := ["res://audio/beam_creak_01.ogg", "res://audio/beam_creak_0
 const _GRILLE_OPEN := ["res://audio/grille_open_01.ogg", "res://audio/grille_open_02.ogg"]
 const _BOOTS_FAR := ["res://audio/boots_stairs_far_01.ogg", "res://audio/boots_stairs_far_02.ogg"]
 
+const _ANGEL_BEAT := ["res://audio/angel_beat_01.ogg", "res://audio/angel_beat_02.ogg", "res://audio/angel_beat_03.ogg"]
+const _ANGEL_BEAT_CHASE := ["res://audio/angel_beat_chase_01.ogg", "res://audio/angel_beat_chase_02.ogg",
+	"res://audio/angel_beat_chase_03.ogg"]
+const _ANGEL_CLAP := ["res://audio/angel_clap_01.ogg", "res://audio/angel_clap_02.ogg"]
 const _ANGEL_FEAR_NOT := ["res://audio/angel_fear_not_01.ogg", "res://audio/angel_fear_not_02.ogg",
 	"res://audio/angel_fear_not_03.ogg", "res://audio/angel_fear_not_04.ogg"]
 
@@ -212,6 +216,11 @@ const SOUNDS := {
 	## слоями из четырёх голосов ElevenLabs v4. Подключить на этапе 6.
 	"angel_fear_not": {"file": _ANGEL_FEAR_NOT, "bus": "Angel", "db": -7.0, "unit": 3.0, "range": 20.0},
 	"angel_wings": {"file": "res://audio/angel_wings_loop.ogg", "bus": "Angel", "db": -6.0, "loop": true, "unit": 5.0, "range": 50.0},
+	## Мах крыла: звук набирает силу к самому быстрому месту маха (scripts/angel_rig.gd, сигнал beat).
+	"angel_beat": {"file": _ANGEL_BEAT, "bus": "Angel", "db": -5.0, "unit": 5.0, "range": 40.0, "pitch": 0.05},
+	"angel_beat_chase": {"file": _ANGEL_BEAT_CHASE, "bus": "Angel", "db": 0.0, "unit": 6.0, "range": 50.0, "pitch": 0.06},
+	## Малые крылья захлопнулись на глазу; тише и выше — рывок одного крыла.
+	"angel_clap": {"file": _ANGEL_CLAP, "bus": "Angel", "db": 0.0, "unit": 5.0, "range": 40.0, "pitch": 0.05},
 	## Глаз открылся / сорвался в погоню: низкий удар колокола (pitch выше — короче и злее).
 	"angel_strike": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 0.0, "unit": 8.0, "range": 60.0},
 	## Испепелил: тот же удар не из точки, во весь экран.
