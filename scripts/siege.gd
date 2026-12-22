@@ -138,7 +138,8 @@ func _physics_process(delta: float) -> void:
 		elapsed = 0
 		visitor = CutsceneActor.new()
 		visitor.model = "saint_a"
-		visitor.anim = "walk_slow"
+		visitor.anim = "idle"
+		visitor.saint_body = true
 		visitor.position = Vector3(-2.2, 0, -5.0)
 		visitor.rotation.y = PI
 		add_child(visitor)
@@ -157,15 +158,19 @@ func _physics_process(delta: float) -> void:
 		visitor.position = visitor.position.move_toward(goal,delta * 0.58)
 		if visitor.position.distance_to(was) > 0.001:
 			_steps(delta)
-		elif visitor.anim == "walk_slow":
-			# Встал у двери: напев обрывается, пауза — и стук.
-			visitor.anim = "idle"
-			if is_instance_valid(_chant):
-				_chant.queue_free()
+		elif is_instance_valid(_chant):
+			# Встал у двери: напев обрывается, пауза (ухом к створке) — и стук.
+			visitor.anim = "idle_old"
+			visitor.body.mood = SaintBody.Mood.HEARD
+			visitor.body.look_at = to_global(Vector3(0.0, 1.4, 0.6))
+			_chant.queue_free()
+			_chant = null
 	if elapsed >= 10.0 + knocks * 1.4 and knocks < 3:
 		knocks += 1
 		held = pushes == 3 and pivot.rotation.y <= 0.23
 		visitor.anim = "point_angry"
+		visitor.body.mood = SaintBody.Mood.CALM
+		visitor.body.look_at = Vector3.INF
 		visitor.position = Vector3(0, 0, STAND_Z)
 		_knock()
 		if not held:
@@ -182,7 +187,8 @@ func _physics_process(delta: float) -> void:
 		var goal := Vector3(-1.6,0,-5.0)
 		var dir := goal - visitor.position
 		if dir.length() > 0.05:
-			visitor.anim = "walk_slow"
+			visitor.body.mood = SaintBody.Mood.CALM
+			visitor.body.look_at = Vector3.INF
 			visitor.rotation.y = atan2(-dir.x,-dir.z)
 			visitor.position = visitor.position.move_toward(goal,delta * 0.85)
 			_steps(delta)

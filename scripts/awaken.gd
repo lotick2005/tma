@@ -78,7 +78,7 @@ func caught_by_saint(saint: Saint, player: Player) -> void:
 	if player.hands():
 		player.hands().drop_all()
 	# Светильник остаётся в руке: мечется перед лицом и выхватывает из тьмы повязку и руки святого
-	var look := player.look_at_angles(saint.head_point())
+	var look := player.look_at_angles(saint.face_point())
 	var from := player.get_look()
 	AudioManager.play_3d("grab", saint.head_point(), {"db": 2.0})
 	AudioManager.play_2d("struggle")
@@ -97,7 +97,7 @@ func caught_by_saint(saint: Saint, player: Player) -> void:
 	while t < 2.8:
 		var dt := get_process_delta_time()
 		t += dt
-		var aim := player.look_at_angles(saint.head_point())
+		var aim := player.look_at_angles(saint.face_point())
 		var j := Vector2(sin(t * 37.0) * 0.04 + randf_range(-0.02, 0.02), sin(t * 29.0) * 0.03 - t * 0.06)
 		player.set_look(aim.x + j.x, aim.y + j.y)
 		if not choke_at.is_empty() and t >= choke_at[0]:

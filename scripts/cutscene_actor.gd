@@ -25,8 +25,11 @@ const CROWD_STEP_RUN_DB := 4.5
 @export var run_from := 2.6
 ## Ходьба: эта анимация, пока скорость ниже run_from; бег — run (или run_fast быстрее 5 м/с).
 @export var walk_anim := "walk"
+## Святой: тело ведёт слой SaintBody (ступни, вес, ткань), как у святых уровня. Толпе и вестнику — нет.
+@export var saint_body := false
 
 var character: CharacterModel
+var body: SaintBody
 
 var _last_pos := Vector3.ZERO
 var _speed := 0.0
@@ -54,6 +57,8 @@ func _ready() -> void:
 	add_child(character)
 	character.build()
 	_head = character.skeleton.find_bone("Head")
+	if saint_body:
+		body = SaintBody.attach(self, character)
 	_last_pos = global_position
 	_update_anim()
 
@@ -93,6 +98,12 @@ func _process(delta: float) -> void:
 
 func _update_anim() -> void:
 	if character == null:
+		return
+	if body:
+		if _speed > 0.2:
+			body.walk(body.stroll, _speed)
+		else:
+			body.stand(ALIASES.get(anim, anim))
 		return
 	if _speed > 0.2:
 		var a := walk_anim
