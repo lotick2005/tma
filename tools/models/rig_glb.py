@@ -1,7 +1,7 @@
 """Скелет готовой модели (GLB с костями Mixamo, напр. models/townsman.glb) -> на новую модель (без FBX из Mixamo).\nКопия rig_saint.py, отличается только загрузкой скелета.\nblender -b -P rig_glb.py -- <rigged.glb> <model.obj> <out.blend> <report.json>\nБыло: Скелет героя (Mixamo) -> на модель святого: подгонка суставов, веса через воксельный прокси.
 blender -b -P rig_saint.py -- <hero_skin.fbx> <saint.obj> <out.blend> <report.json>
 """
-import bpy, bmesh, sys, json, math
+import bpy, bmesh, sys, os, json, math
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 
@@ -111,9 +111,20 @@ for eb in ebs:
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # прокси: та же сетка, но со слитыми по швам UV вершинами (иначе это россыпь островов и «тепловые» веса не считаются)
-proxy = saint.copy()
-proxy.data = saint.data.copy()
-bpy.context.collection.objects.link(proxy)
+# PROXY_OBJ — считать веса на другой сетке (целая модель), если у этой вырезано нутро (clean_robe.py): на дырявой «тепло» не считается
+if os.environ.get('PROXY_OBJ'):
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.wm.obj_import(filepath=os.environ['PROXY_OBJ'])
+    proxy = bpy.context.selected_objects[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    saint.select_set(True)
+    bpy.context.view_layer.objects.active = saint
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+else:
+    proxy = saint.copy()
+    proxy.data = saint.data.copy()
+    bpy.context.collection.objects.link(proxy)
 proxy.name = 'proxy'
 bpy.ops.object.select_all(action='DESELECT')
 bpy.context.view_layer.objects.active = proxy
