@@ -172,6 +172,8 @@ func try_lamp() -> bool:
 		return false
 	GameState.has_lamp = true
 	AudioManager.play_3d("stone_drop", lamp.global_position, {"db": -14.0, "pitch": 1.1})
+	if can_reach():
+		_arms.reach(lamp.global_position, null, false, lamp.global_transform, true)
 	lamp.queue_free()
 	lamp = null
 	_player.set_lamp(true)
@@ -193,6 +195,9 @@ func try_read() -> bool:
 		var p := props.pickable(cam.global_position, dir)
 		if p and p.pick_limit() > 0 and cam.global_position.distance_to(p.global_position) < float(n.dist) - 0.3:
 			return false
+	# Игра встаёт на паузу: рука уже на записке, закрыл — убирает
+	var at: Variant = n.get("at", n.get("pos"))
+	reach_for(at if at is Vector3 else cam.global_position + dir * float(n.dist), null, true)
 	notes_ui.open_note(n.id)
 	return true
 
@@ -215,6 +220,9 @@ func take(p: PhysProp) -> bool:
 	var limit := p.pick_limit()
 	if held_count > 0 and (held_kind != p.kind or held_count >= limit):
 		return false
+	if can_reach():
+		var mi := p.find_children("*", "MeshInstance3D", true, false)
+		_arms.reach(p.global_position, null, true, (mi[0] as Node3D).global_transform if not mi.is_empty() else p.global_transform)
 	held_kind = p.kind
 	held_count += 1
 	GameState.hints_shown.pick = true
@@ -252,9 +260,9 @@ func _update_held() -> void:
 	# Как держать — data/props.gd (hold): за горло (точка хвата, радиус) или в ладони; поворот — куда ручка
 	var hold: Dictionary = PropLibrary.info(info.mesh).get("hold", {})
 	if hold.get("grip", "palm") == "neck":
-		_arms.set_left_holding(true, "neck", 0.0, Vector2((hold.at as Vector3).y, hold.get("radius", 0.04)), hold.get("yaw", 0.0))
+		_arms.set_left_holding(true, "neck", 0.0, Vector2((hold.at as Vector3).y, hold.get("radius", 0.04)), hold.get("yaw", 0.0), info.mass)
 	else:
-		_arms.set_left_holding(true, "palm", (info.size as Array)[1], Vector2.ZERO, hold.get("yaw", 0.0))
+		_arms.set_left_holding(true, "palm", (info.size as Array)[1], Vector2.ZERO, hold.get("yaw", 0.0), info.mass)
 
 
 # ─── Бросить ─────────────────────────────────────────────────────────────────
@@ -294,7 +302,64 @@ func _process(delta: float) -> void:
 		Throw.NONE:
 			_w = move_toward(_w, 0.0, delta / 0.25)
 	_arms.set_arm_anim(THROW_ANIM, _t, _w, "Left")
+	_player.body().throw_swing = _body_swing()
 	_update_arc()
+
+
+## Корпус в броске: −1 — замах, +1 — проводка, потом плавно назад (HeroBody.throw_swing).
+func _body_swing() -> float:
+	match _throw:
+		Throw.CHARGE:
+			return -smoothstep(THROW_START, THROW_COCK, _t)
+		Throw.RELEASE:
+			return lerpf(-1.0, 1.0, smoothstep(THROW_COCK, THROW_RELEASE + 0.1, _t)) if _t < THROW_RELEASE + 0.1 \
+				else 1.0 - smoothstep(THROW_RELEASE + 0.15, THROW_END, _t)
+	return 0.0
+
+
+## Левая коротко тянется к точке point (мир): взял, открыл, прочёл (hero_arms.gd, reach). node — вещь, которая сейчас
+## исчезнет из мира: в руку едет её картинка. Левая занята — без жеста. Игра жеста не ждёт.
+func reach_for(point: Vector3, node: Node3D = null, touching := false) -> void:
+	if not can_reach():
+		return
+	_arms.reach(point, _picture(node) if node else null, false, Transform3D(), false, touching)
+
+
+## …к тому, на что герой смотрит (дверь, засов).
+func reach_look() -> void:
+	if not can_reach():
+		return
+	var cam := _player.eye_camera()
+	var eye := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(eye, eye - cam.global_basis.z * 2.6, 1, [_player.get_rid()])
+	var hit := _player.get_world_3d().direct_space_state.intersect_ray(q)
+	reach_for(hit.position if not hit.is_empty() else eye - cam.global_basis.z * 0.7)
+
+
+func can_reach() -> bool:
+	return held_count <= 0 and _throw == Throw.NONE and _w <= 0.01 and not _player.carrying and _player.eye_cover <= 0.0 \
+		and _player.nook == "" and _player.climbing.is_empty()
+
+
+## Картинка вещи: её меши без тел и скриптов.
+func _picture(node: Node3D) -> Node3D:
+	var out := Node3D.new()
+	_player.add_child(out)
+	out.top_level = true
+	out.global_transform = node.global_transform
+	var all := node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		all.append(node)
+	for m: MeshInstance3D in all:
+		if m is BlobShadow or not m.visible:
+			continue
+		var c := MeshInstance3D.new()
+		c.mesh = m.mesh
+		c.material_override = m.material_override
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.add_child(c)
+		c.global_transform = m.global_transform
+	return out
 
 
 ## Откуда и с какой скоростью предмет полетит, если отпустить сейчас: [точка, скорость].

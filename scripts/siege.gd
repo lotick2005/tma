@@ -98,6 +98,8 @@ func _input(event: InputEvent) -> void:
 	if not aimed:
 		return
 	get_viewport().set_input_as_handled()
+	if hero.hands():
+		hero.hands().reach_look()
 	if aimed == leaf:
 		if pushes > 0 or (swing and swing.is_running()):
 			return

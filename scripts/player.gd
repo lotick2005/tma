@@ -122,6 +122,8 @@ var carry_speed := 0.6
 var walk_only := false
 ## Приставные лестницы: [{foot (точка у стены, низ), n (от стены наружу), top (верх стены — край крыши, Y)}].
 var ladders: Array = []
+## Лестница, на которой герой сейчас ({} — не на лестнице): ступни встают на её перекладины (HeroLegs).
+var climbing := {}
 ## Скорость подъёма по лестнице, м/с.
 const CLIMB_SPEED := 1.4
 ## Лестница: низ в LADDER_FOOT м от стены, верх — на LADDER_RISE м выше низа (как меш ladder_leaning).
@@ -195,6 +197,7 @@ func _physics_process(delta: float) -> void:
 	if GameState.god_mode:
 		_fly(delta)
 		return
+	climbing = {}
 	if not locked and _climb(delta):
 		return
 	if not is_on_floor():
@@ -305,6 +308,7 @@ func _climb(delta: float) -> bool:
 		if move_mode != MoveMode.STAND:
 			move_mode = MoveMode.STAND
 			move_mode_changed.emit(move_mode)
+		climbing = lad
 		_body.set_motion(Vector3.ZERO, false, walk_speed, run_speed)
 		return true
 	return false
@@ -493,6 +497,11 @@ func hands() -> HeroHands:
 ## Руки (hero_arms.gd): светильник, предмет в левой, «схватили».
 func arms() -> Node3D:
 	return _arms
+
+
+## Тело (hero_body.gd): ноги, корпус, камера.
+func body() -> HeroBody:
+	return _body
 
 
 func is_crouched() -> bool:
