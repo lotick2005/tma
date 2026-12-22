@@ -13,6 +13,14 @@
 | Файл | Звук в реестре | Кан. | Длина, с | Громк. | LUFS | RMS | Пик | Начало, мс | Петля: стык |
 |---|---|---|---|---|---|---|---|---|---|
 | ambient_drone.ogg | ambient_drone | 2 | 622,04 | -13,5 | -24,5 | -26,4 | -3,0 | 3561 | — |
+| angel_beat_01.ogg | angel_beat | 1 | 1,37 | -14,0 | -21,2 | -21,8 | -2,3 | 95 | — |
+| angel_beat_02.ogg | angel_beat | 1 | 1,37 | -14,2 | -21,0 | -22,0 | -2,3 | 73 | — |
+| angel_beat_03.ogg | angel_beat | 1 | 1,37 | -14,0 | -21,7 | -22,6 | -4,3 | 74 | — |
+| angel_beat_chase_01.ogg | angel_beat_chase | 1 | 0,58 | -13,0 | — | -19,1 | -3,4 | 30 | — |
+| angel_beat_chase_02.ogg | angel_beat_chase | 1 | 0,58 | -13,0 | — | -19,1 | -3,2 | 30 | — |
+| angel_beat_chase_03.ogg | angel_beat_chase | 1 | 0,58 | -13,3 | — | -19,5 | -2,2 | 36 | — |
+| angel_clap_01.ogg | angel_clap | 1 | 0,45 | -15,3 | — | -21,0 | -1,0 | 0 | — |
+| angel_clap_02.ogg | angel_clap | 1 | 0,45 | -14,6 | — | -20,3 | -0,8 | 0 | — |
 | angel_fear_not_01.ogg | angel_fear_not | 1 | 1,47 | -14,3 | -20,2 | -20,0 | -2,5 | 0 | — |
 | angel_fear_not_02.ogg | angel_fear_not | 1 | 1,43 | -17,7 | -20,2 | -22,2 | -6,2 | 0 | — |
 | angel_fear_not_03.ogg | angel_fear_not | 1 | 1,33 | -14,5 | -20,4 | -20,1 | -2,4 | 0 | — |
@@ -57,20 +65,20 @@
 | choke_06.ogg | choke | 1 | 1,06 | -16,1 | -21,5 | -23,3 | -7,9 | 1 | — |
 | choke_07.ogg | choke | 1 | 1,06 | -16,1 | -17,5 | -20,2 | -5,1 | 0 | — |
 | choke_08.ogg | choke | 1 | 2,16 | -16,0 | -22,2 | -23,3 | -4,7 | 1 | — |
-| cloth_rustle_01.ogg | cloth_rustle | 1 | 0,57 | -24,0 | — | -29,4 | -2,4 | 5 | — |
-| cloth_rustle_02.ogg | cloth_rustle | 1 | 0,47 | -24,0 | — | -29,2 | -5,1 | 4 | — |
-| cloth_rustle_03.ogg | cloth_rustle | 1 | 0,58 | -24,1 | — | -27,7 | -3,9 | 4 | — |
-| cloth_rustle_04.ogg | cloth_rustle | 1 | 0,89 | -24,0 | — | -27,9 | -6,4 | 8 | — |
-| cloth_rustle_05.ogg | cloth_rustle | 1 | 0,54 | -24,0 | — | -28,4 | -1,6 | 8 | — |
-| cloth_rustle_06.ogg | cloth_rustle | 1 | 0,68 | -24,2 | — | -30,7 | -5,2 | 5 | — |
-| cloth_rustle_07.ogg | cloth_rustle | 1 | 0,93 | -24,2 | — | -27,7 | -10,9 | 2 | — |
-| cloth_rustle_08.ogg | cloth_rustle | 1 | 0,87 | -23,9 | — | -28,1 | -10,2 | 2 | — |
-| cloth_rustle_09.ogg | cloth_rustle | 1 | 0,99 | -24,3 | — | -30,7 | -10,7 | 9 | — |
-| cloth_rustle_10.ogg | cloth_rustle | 1 | 0,99 | -23,3 | — | -26,5 | -10,0 | 3 | — |
-| cloth_rustle_11.ogg | cloth_rustle | 1 | 1,02 | -24,3 | -24,0 | -27,2 | -8,7 | 4 | — |
-| cloth_rustle_12.ogg | cloth_rustle | 1 | 0,99 | -24,2 | — | -28,7 | -10,5 | 2 | — |
-| cloth_rustle_13.ogg | cloth_rustle | 1 | 1,00 | -24,3 | — | -27,9 | -10,3 | 5 | — |
-| cloth_rustle_14.ogg | cloth_rustle | 1 | 0,99 | -23,5 | — | -26,5 | -5,8 | 4 | — |
+| cloth_rustle_01.ogg | angel_wings_near, cloth_rustle | 1 | 0,57 | -24,0 | — | -29,4 | -2,4 | 5 | — |
+| cloth_rustle_02.ogg | angel_wings_near, cloth_rustle | 1 | 0,47 | -24,0 | — | -29,2 | -5,1 | 4 | — |
+| cloth_rustle_03.ogg | angel_wings_near, cloth_rustle | 1 | 0,58 | -24,1 | — | -27,7 | -3,9 | 4 | — |
+| cloth_rustle_04.ogg | angel_wings_near, cloth_rustle | 1 | 0,89 | -24,0 | — | -27,9 | -6,4 | 8 | — |
+| cloth_rustle_05.ogg | angel_wings_near, cloth_rustle | 1 | 0,54 | -24,0 | — | -28,4 | -1,6 | 8 | — |
+| cloth_rustle_06.ogg | angel_wings_near, cloth_rustle | 1 | 0,68 | -24,2 | — | -30,7 | -5,2 | 5 | — |
+| cloth_rustle_07.ogg | angel_wings_near, cloth_rustle | 1 | 0,93 | -24,2 | — | -27,7 | -10,9 | 2 | — |
+| cloth_rustle_08.ogg | angel_wings_near, cloth_rustle | 1 | 0,87 | -23,9 | — | -28,1 | -10,2 | 2 | — |
+| cloth_rustle_09.ogg | angel_wings_near, cloth_rustle | 1 | 0,99 | -24,3 | — | -30,7 | -10,7 | 9 | — |
+| cloth_rustle_10.ogg | angel_wings_near, cloth_rustle | 1 | 0,99 | -23,3 | — | -26,5 | -10,0 | 3 | — |
+| cloth_rustle_11.ogg | angel_wings_near, cloth_rustle | 1 | 1,02 | -24,3 | -24,0 | -27,2 | -8,7 | 4 | — |
+| cloth_rustle_12.ogg | angel_wings_near, cloth_rustle | 1 | 0,99 | -24,2 | — | -28,7 | -10,5 | 2 | — |
+| cloth_rustle_13.ogg | angel_wings_near, cloth_rustle | 1 | 1,00 | -24,3 | — | -27,9 | -10,3 | 5 | — |
+| cloth_rustle_14.ogg | angel_wings_near, cloth_rustle | 1 | 0,99 | -23,5 | — | -26,5 | -5,8 | 4 | — |
 | crowd_panic.ogg | crowd_panic | 2 | 40,00 | -16,8 | -19,1 | -22,6 | -4,6 | 0 | ×1,1, -1,4 дБ |
 | crowd_stampede.ogg | crowd_stampede | 2 | 30,00 | -16,9 | -21,8 | -24,5 | -1,5 | 1 | ×0,2, 11,3 дБ |
 | dark_ambience.ogg | dark_ambience | 2 | 54,50 | -23,0 | -24,9 | -26,4 | -13,2 | 1 | ×1,7, 1,4 дБ |
@@ -189,9 +197,9 @@
 | shard_break_09.ogg | shard_break | 1 | 0,82 | -20,8 | — | -28,3 | -3,0 | 4 | — |
 | shroud_drop_01.ogg | *нет* | 1 | 3,80 | -22,9 | -28,1 | -30,6 | -11,5 | 4 | — |
 | shroud_drop_02.ogg | *нет* | 1 | 3,99 | -23,2 | -27,7 | -29,0 | -7,5 | 3 | — |
-| shuffle_01.ogg | alarm_shuffle | 1 | 2,93 | -21,6 | -25,3 | -29,2 | -7,0 | 1 | — |
-| shuffle_02.ogg | alarm_shuffle | 1 | 3,48 | -21,5 | -25,9 | -30,1 | -8,7 | 3 | — |
-| shuffle_03.ogg | alarm_shuffle | 1 | 3,36 | -21,4 | -26,6 | -31,0 | -9,4 | 2 | — |
+| shuffle_01.ogg | angel_scrape, alarm_shuffle | 1 | 2,93 | -21,6 | -25,3 | -29,2 | -7,0 | 1 | — |
+| shuffle_02.ogg | angel_scrape, alarm_shuffle | 1 | 3,48 | -21,5 | -25,9 | -30,1 | -8,7 | 3 | — |
+| shuffle_03.ogg | angel_scrape, alarm_shuffle | 1 | 3,36 | -21,4 | -26,6 | -31,0 | -9,4 | 2 | — |
 | steps_barefoot_01.ogg | steps_barefoot | 1 | 0,34 | -30,2 | — | -32,5 | -4,9 | 2 | — |
 | steps_barefoot_02.ogg | steps_barefoot | 1 | 0,33 | -29,8 | — | -33,0 | -3,0 | 3 | — |
 | steps_barefoot_03.ogg | steps_barefoot | 1 | 0,32 | -30,2 | — | -32,2 | -5,0 | 2 | — |
@@ -239,7 +247,7 @@
 | struggle_01.ogg | struggle | 1 | 0,89 | -15,1 | — | -20,0 | -1,0 | 7 | — |
 | thud_far_01.ogg | thud_far | 1 | 2,38 | -14,1 | -25,1 | -25,8 | -6,4 | 0 | — |
 | thud_far_02.ogg | thud_far | 1 | 2,99 | -15,0 | -26,9 | -27,5 | -7,1 | 0 | — |
-| toll_low_01.ogg | *нет* | 1 | 6,88 | -16,1 | -21,7 | -21,2 | -6,9 | 8 | — |
+| toll_low_01.ogg | angel_strike, angel_burn | 1 | 6,88 | -16,1 | -21,7 | -21,2 | -6,9 | 8 | — |
 | voice_messenger_01.ogg | voice_messenger_1 | 1 | 3,64 | -11,1 | -17,2 | -19,8 | -1,7 | 0 | — |
 | voice_messenger_02.ogg | voice_messenger_2 | 1 | 2,90 | -13,8 | -21,4 | -23,3 | -2,2 | 0 | — |
 | voice_messenger_03.ogg | voice_messenger_3 | 1 | 3,85 | -10,6 | -15,9 | -17,0 | -1,7 | 0 | — |
@@ -302,6 +310,13 @@
 | prayer_choir_3d | Voices | −33 / −27 | -2 | 2.5 / 32 |  | −32…−26 | −37…−31 | −44…−38 | −52…−46 | −56…−50 | −68…−62 |
 | angel_fear_not | Angel | −15 | -7 | 3 / 20 |  | −20 | −24 | −32 | −42 | −48 | · |
 | angel_wings | Angel | −28 / −24 | -6 | 5 / 50 |  | −31…−27 | −31…−28 | −36…−33 | −44…−40 | −46…−43 | −54…−50 |
+| angel_beat | Angel | −14 | -5 | 5 / 40 |  | −16 | −17 | −22 | −30 | −33 | −42 |
+| angel_beat_chase | Angel | −13 | 0 | 6 / 50 |  | −10 | −11 | −14 | −21 | −24 | −31 |
+| angel_clap | Angel | −15 | 0 | 5 / 40 |  | −12 | −13 | −18 | −26 | −29 | −37 |
+| angel_strike | Angel | −16 | 0 | 8 / 60 |  | −13 | −14 | −15 | −22 | −24 | −31 |
+| angel_burn | Angel | −16 | 2 | — | −14 |  |  |  |  |  |  |
+| angel_wings_near | Angel | −24 | 0 | 4 / 20 |  | −22 | −23 | −31 | −42 | −48 | · |
+| angel_scrape | Angel | −21 | -4 | 3.5 / 35 |  | −23 | −25 | −32 | −40 | −43 | −53 |
 | saint_chant_01 | Voices | −25 / −21 | 3 | 2.5 / 50 |  | −20…−16 | −24…−20 | −31…−27 | −38…−34 | −41…−37 | −48…−44 |
 | saint_chant_02 | Voices | −25 / −21 | 3 | 2.5 / 50 |  | −19…−15 | −24…−20 | −31…−27 | −38…−34 | −41…−37 | −48…−44 |
 | saint_chant_03 | Voices | −25 / −22 | 3 | 2.5 / 50 |  | −20…−16 | −24…−21 | −31…−27 | −38…−35 | −41…−37 | −48…−45 |

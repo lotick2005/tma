@@ -1,8 +1,9 @@
 extends SceneTree
-## Ангел (этап 6, часть 1): PART=eye|touch|chase|lost <godot> --headless --fixed-fps 60 --path . -s tools/tests/angel_check.gd
+## Ангел (этап 6, часть 1): PART=eye|touch|chase|lost|body <godot> --headless --fixed-fps 60 --path . -s tools/tests/angel_check.gd
 ## Без PART — всё подряд (дольше минуты; части можно запускать одновременно).
 ## Закрытый глаз не убивает; открытый в упор убивает; Пробел, стена и взгляд в сторону спасают; касание убивает
 ## (и с ладонью на глазах тоже); от бегущего отстаёт, идущего догоняет; в коридоре не застревает; зону не покидает;
+## тело: замирает, заметив; суставы не прыгают; хвост не под полом; звук маха совпадает с махом;
 ## теряет героя — возвращается в дрейф; дверь спасает; пробуждение — у начала коридора.
 var lvl
 var a
@@ -82,7 +83,7 @@ func _run() -> void:
 	chase = a.chase_speed
 	drift = a.drift_speed
 	var part := OS.get_environment("PART")
-	for name in ["eye", "touch", "chase", "lost"]:
+	for name in ["eye", "touch", "chase", "lost", "body"]:
 		if part == "" or part == name:
 			await call("_check_" + name)
 	_keys([])
@@ -160,7 +161,7 @@ func _check_chase() -> void:
 		a.chase_speed = chase
 		a.drift_speed = drift
 		a.start_chase()
-		await _wait(a.rear_time)
+		await _wait(a.notice_time + a.rear_time)
 		p.set_look(0.0, 0.0)
 		var d0: float = p.global_position.distance_to(a.global_position)
 		_keys(["move_forward", "run"] if run else ["move_forward"])
@@ -223,3 +224,111 @@ func _check_lost() -> void:
 	await _wait(8.0)
 	_ok("дверь захлопнулась и спасла", lvl.saved and not _died(), "ангел в %.1f м, режим %d" % [
 		a.global_position.distance_to(p.global_position), a.mode])
+
+
+## Самый большой поворот сустава большого крыла за кадр, град. Рывок и бросок резкие нарочно — их не считаем.
+var _was: Array = []
+func _joint_step() -> float:
+	var now: Array = []
+	var worst := 0.0
+	for i in 2:
+		for b in 5:
+			now.append((a._rig._wing[i] as Skeleton3D).get_bone_pose_rotation(b))
+	for k in now.size():
+		if _was.size() == now.size():
+			worst = maxf(worst, rad_to_deg((now[k] as Quaternion).angle_to(_was[k])))
+	_was = now
+	return worst
+
+
+func _check_body() -> void:
+	var rig = a._rig
+	var beats: Array = []
+	var late: Array = []
+	var clock := [0.0]
+	rig.beat.connect(func(i: int, chasing: bool) -> void: beats.append([i, clock[0] + a.beat_lead(chasing), chasing]))
+	var step := 0.0
+	var low := 9.0
+	var on_floor := 0
+	var phase := [0.0, 0.0]
+	var speeds: Array = []
+	# Заметил: полсекунды крылья стоят как вкопанные
+	await _stand(Vector3(0, 0.05, -14), Vector3(0, 0, -34.0), 0)
+	a.set_physics_process(true)
+	# Пока стоял, уже заметил: забыть, отвернуть и заметить заново
+	a.player = null
+	a.hold(true)
+	a._frozen = 0.0
+	a._yaw = 1.2
+	await _wait(0.6)
+	a.hold(false)
+	a._yaw = 1.2
+	a.player = p
+	a._unseen = 99.0
+	a.chase_speed = chase
+	a.start_chase()
+	await process_frame
+	_joint_step()
+	var moved := 0.0
+	while a.frozen_for() < a.notice_time - 0.05:
+		await process_frame
+		moved = maxf(moved, _joint_step())
+	var aim: float = absf(wrapf(a._yaw + rig._look.x, -PI, PI))
+	_ok("заметил: крылья стоят, диск повёрнут к герою", a.frozen() and moved < 0.1 and aim < 0.15, "крыло %.2f°, диск мимо на %.2f рад" % [moved, aim])
+	# Погоня, предупреждение, открытый глаз, закрылся, снова дрейф — без прыжков
+	p.set_look(PI, 0.0)
+	var t := 0.0
+	var state := -1
+	rig._twitch_t = 99.0
+	while t < 22.0:
+		await process_frame
+		t += 1.0 / 60.0
+		clock[0] = t
+		var want := 0 if t < 3.0 else (1 if t < 4.8 else (2 if t < 6.5 else 0))
+		if want != state:
+			state = want
+			a.set_eye(want)
+			a._eye_t = 99.0
+		if t > 9.0 and a.mode == 1:
+			a.chase_area.clear()
+			a._set_mode(0)
+			a.drift_speed = drift
+		if a.global_position.distance_to(p.global_position) < 6.0:
+			p.teleport(Vector3(0, 0.05, -14.0 if a.global_position.z < -22.0 else -34.0), p.rotation.y)
+			a.global_position = Vector3(0, 0, -34.0 if a.global_position.z < -22.0 else -14.0) \
+				if a.global_position.distance_to(p.global_position) < 6.0 else a.global_position
+		step = maxf(step, _joint_step())
+		if t < 3.0 and t > 1.2:
+			speeds.append(Vector2(a.velocity.x, a.velocity.z).length())
+		for q: Vector3 in rig.tail_points():
+			low = minf(low, q.y)
+		on_floor += int(rig.tail_points().size() == 7 and (rig.tail_points() as PackedVector3Array)[6].y < 0.12 and a.mode == 0)
+		for i in 2:
+			var now: float = rig._phase[i]
+			if phase[i] < 0.19 and now >= 0.19 and now < 0.4:
+				for k in beats.size():
+					if beats[k][0] == i:
+						late.append(absf(beats[k][1] - t))
+						beats.remove_at(k)
+						break
+			phase[i] = now
+	_ok("суставы не прыгают", step < 14.0, "не больше %.1f° за кадр" % step)
+	_ok("хвост не под полом и ложится на него", low >= 0.049 and on_floor > 60, "ниже всего %.3f м, лежит %d кадров" % [low, on_floor])
+	late.sort()
+	_ok("звук маха — вместе с махом", late.size() >= 6 and late[late.size() * 9 / 10] < 0.06, "%d махов, 90 %% не дальше %.3f с" % [
+		late.size(), late[late.size() * 9 / 10] if late.size() else 9.0])
+	speeds.sort()
+	_ok("скорость погони пульсирует", speeds[-1] - speeds[0] > 0.4, "%.2f…%.2f м/с" % [speeds[0], speeds[-1]])
+	# Рывок: одно крыло срывается и замирает, второе плывёт
+	await _stand(Vector3(0, 0.05, -14), Vector3(0, 0, -34.0), 0)
+	a.hold(true)
+	await _wait(1.0)
+	_joint_step()
+	rig.twitch(0)
+	await _wait(0.15)
+	_ok("рывок крыла", _joint_step() > 12.0)
+	var a0: Quaternion = rig._wing[0].get_bone_pose_rotation(1)
+	var b0: Quaternion = rig._wing[1].get_bone_pose_rotation(0)
+	await _wait(0.2)
+	_ok("и замирает", rad_to_deg(a0.angle_to(rig._wing[0].get_bone_pose_rotation(1))) < 4.0
+		and rad_to_deg(b0.angle_to(rig._wing[1].get_bone_pose_rotation(0))) > 0.5)

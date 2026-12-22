@@ -37,7 +37,7 @@ func _stage(hero: Vector3, at: Vector3, eye: int, yaw := 0.0) -> void:
 	a.hold(true)
 	a.global_position = at
 	a.blind = 0.0
-	a._tail_mid = Vector3.INF
+	a._rig.reset()
 	a._yaw = yaw
 	a._eye_node.visible = true
 	p.teleport(hero, 0.0)
