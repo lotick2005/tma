@@ -89,6 +89,9 @@
 | `prop_toy_bird.glb` | Игрушечная птица | 1332 | 0,12 × 0,17 × 0,13 | Meshy, CC BY 4.0. Из общей модели игрушек выделил Claude в Blender |
 | `prop_toy_cart.glb` | Игрушечная тележка | 3668 | 0,19 × 0,14 × 0,15 | Meshy, CC BY 4.0. Из общей модели игрушек выделил Claude в Blender |
 | `prop_olive_tree.glb` | Олива | 8319 | 3,50 × 3,40 × 3,00 | Ствол — Meshy, CC BY 4.0. Крона из 16 объёмов с процедурной текстурой листвы — собственная работа |
+| `angel_wing_big.glb` | ангел: большое крыло (левое на экране, правое — зеркалом) | 20000 | 2,4 в высоту | Gemini → Meshy «Solitary Wing», 22.12.2026 | Meshy: CC BY 4.0 |
+| `angel_wing_small.glb` | ангел: малое крыло (×4) | 8000 | 1,0 в высоту | Gemini → Meshy «Fallen Wing», 22.12.2026 | Meshy: CC BY 4.0 |
+| `angel_body.glb` | ангел: тело с чашей под диск и хвостом | 20000 | 2,8 в высоту | Gemini → Meshy «Shadowbloom», 22.12.2026 | Meshy: CC BY 4.0 |
 
 ## Лицензии
 
