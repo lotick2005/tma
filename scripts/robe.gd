@@ -7,7 +7,12 @@ extends RefCounted
 
 const COLUMNS := 10
 ## Модель → [пояс (верх кольца), середина, край подола], м по модели.
-const ROWS := {"saint_a": [0.96, 0.52, 0.17], "saint_b": [0.84, 0.46, 0.15], "saint_c": [0.87, 0.48, 0.15]}
+const ROWS := {"saint_a": [0.96, 0.52, 0.17], "saint_b": [0.84, 0.46, 0.15], "saint_c": [0.87, 0.48, 0.15],
+	"hero": [0.86, 0.74, 0.617]}
+## Ноги ищутся до этой высоты и не дальше этого от оси ноги, м: у длинной одежды — LEG_TUBE, у туники героя — выше
+## и шире (ноги под ней — отдельные трубки, икры не в середине кости).
+const LEG_TUBES := {"hero": [0.68, 0.14]}
+const LEG_TUBE := [0.6, 0.085]
 ## Пружина точек (средняя, край): жёсткость 1/с, затухание, доля скорости, на которую ткань отстаёт на ходу.
 const OMEGA := [11.0, 8.0]
 const DAMP := [0.55, 0.42]
@@ -18,6 +23,8 @@ var bones := [[], []]
 ## Кольцо в покое: [пояс, середина, край][столбик], по модели.
 var rest := []
 var hips := -1
+## Короткая туника: поднятое бедро несёт край на себе (ступени, бег, присед), а не протыкает его.
+var short := false
 
 var _p := [PackedVector3Array(), PackedVector3Array()]
 var _v := [PackedVector3Array(), PackedVector3Array()]
@@ -34,6 +41,7 @@ func setup(skel: Skeleton3D, mi: MeshInstance3D, model: String) -> void:
 	if not _built.has(model):
 		_built[model] = _reweight(skel, mi, model)
 	rest = _built[model][1]
+	short = LEG_TUBES.has(model)
 	var skin := mi.skin.duplicate() as Skin
 	var hips_inv := skel.get_bone_global_rest(hips).affine_inverse()
 	bones = [[], []]
@@ -71,7 +79,7 @@ static func _reweight(skel: Skeleton3D, mi: MeshInstance3D, model: String) -> Ar
 			n = skel.get_bone_name(mi.skin.get_bind_bone(b))
 		bind[n] = b
 		kind[b] = 2 if n.contains("Hand") or n.contains("Index") else (1 if n.contains("Arm") else 0)
-	var legs := _leg_tubes(skel, v, idx)
+	var legs := _leg_tubes(skel, v, idx, LEG_TUBES.get(model, LEG_TUBE))
 	# Кольцо: в каждом направлении — где на этой высоте проходит ткань
 	var ring := [[], [], []]
 	for row in 3:
@@ -147,10 +155,11 @@ static func _bind(bi: PackedInt32Array, bw: PackedFloat32Array, o: int, per: int
 
 
 ## Вершины ног: от ступней вверх по рёбрам, пока рядом с осью ноги. −1 — не нога, 0 — левая, 1 — правая.
-static func _leg_tubes(skel: Skeleton3D, v: PackedVector3Array, idx: PackedInt32Array) -> PackedInt32Array:
+static func _leg_tubes(skel: Skeleton3D, v: PackedVector3Array, idx: PackedInt32Array, tube: Array) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	out.resize(v.size())
 	out.fill(-1)
+	var top: float = tube[0]
 	var ids := {}
 	var weld := PackedInt32Array()
 	weld.resize(v.size())
@@ -164,7 +173,7 @@ static func _leg_tubes(skel: Skeleton3D, v: PackedVector3Array, idx: PackedInt32
 		for e in 3:
 			var a := weld[idx[t + e]]
 			var b := weld[idx[t + (e + 1) % 3]]
-			if v[a].y < 0.6 and v[b].y < 0.6:
+			if v[a].y < top and v[b].y < top:
 				if not near.has(a):
 					near[a] = []
 				if not near.has(b):
@@ -189,7 +198,7 @@ static func _leg_tubes(skel: Skeleton3D, v: PackedVector3Array, idx: PackedInt32
 				var y := v[b].y
 				var axis := foot.lerp(knee, clampf((y - foot.y) / (knee.y - foot.y), 0.0, 1.0)) if y < knee.y \
 					else knee.lerp(hip, (y - knee.y) / (hip.y - knee.y))
-				if y < 0.13 or Vector2(v[b].x - axis.x, v[b].z - axis.z).length() < 0.085:
+				if y < 0.13 or Vector2(v[b].x - axis.x, v[b].z - axis.z).length() < tube[1]:
 					out[b] = side
 					queue.append(b)
 	for i in v.size():
@@ -212,6 +221,16 @@ func update(dt: float, to_world: Transform3D, travel: Vector3, hip: Transform3D,
 	var out := [[], []]
 	var anchor := PackedVector3Array()
 	var goal := [PackedVector3Array(), PackedVector3Array()]
+	var lap := PackedFloat32Array()
+	lap.resize(COLUMNS)
+	if short:
+		var up := [0.0, 0.0]
+		for f in 2:
+			var d: Vector3 = ((legs[f][1] as Vector3) - (legs[f][0] as Vector3)).normalized()
+			up[f] = smoothstep(0.35, 0.8, atan2((hip.basis.orthonormalized().inverse() * d).z, -d.y))
+		for c in COLUMNS:
+			var l := smoothstep(-0.05, 0.05, rest[1][c].x)
+			lap[c] = lerpf(up[1], up[0], l) * smoothstep(-0.05, 0.1, _out[c].z)
 	for c in COLUMNS:
 		var a: Vector3 = hip * rest[0][c]
 		anchor.append(a)
@@ -222,7 +241,8 @@ func update(dt: float, to_world: Transform3D, travel: Vector3, hip: Transform3D,
 			var drop: Vector3 = r - rest[0][c]
 			var hang := a + Vector3(hip.basis.x.x * drop.x + hip.basis.z.x * drop.z, drop.y, hip.basis.x.z * drop.x + hip.basis.z.z * drop.z)
 			var on_leg: Vector3 = (turn[1][row] * r).lerp(turn[0][row] * r, left)
-			goal[row].append(hang.lerp(on_leg, lerpf(0.22, 1.0, follow)))
+			on_leg += (turn[1][0].basis * _out[c]).lerp(turn[0][0].basis * _out[c], left) * 0.03 * lap[c]
+			goal[row].append(hang.lerp(on_leg, lerpf(0.22, 1.0, maxf(follow, lap[c]))))
 	if not _live or simple:
 		_live = not simple
 		for row in 2:
@@ -252,7 +272,7 @@ func update(dt: float, to_world: Transform3D, travel: Vector3, hip: Transform3D,
 		var mid := Vector3.ZERO
 		for a in anchor:
 			mid += a / COLUMNS
-		_keep_off_legs(hip, mid, legs, local, 1.0 - follow)
+		_keep_off_legs(hip, mid, legs, local, 1.0 - follow, lap)
 	# Длина звеньев и пол
 	for c in COLUMNS:
 		var l1: float = rest[0][c].distance_to(rest[1][c])
@@ -273,7 +293,7 @@ func update(dt: float, to_world: Transform3D, travel: Vector3, hip: Transform3D,
 
 
 ## Ноги выталкивают ткань наружу: каждая точка столбика — не ближе к середине, чем нога на этой высоте.
-func _keep_off_legs(hip: Transform3D, mid: Vector3, legs: Array, local: Array, k: float) -> void:
+func _keep_off_legs(hip: Transform3D, mid: Vector3, legs: Array, local: Array, k: float, lap: PackedFloat32Array) -> void:
 	var turn := Basis(Vector3.UP, atan2(hip.basis.z.x, hip.basis.z.z))
 	for row in 2:
 		var pts: PackedVector3Array = local[row]
@@ -297,7 +317,7 @@ func _keep_off_legs(hip: Transform3D, mid: Vector3, legs: Array, local: Array, k
 						var sector := (1.0 - smoothstep(0.4, 0.95, absf(far.angle()))) * smoothstep(0.12, 0.3, far.length())
 						var fade := (1.0 - smoothstep(0.1, 0.2, dy)) * maxf(1.0 - smoothstep(0.07, 0.17, absf(off)), sector)
 						need = maxf(need, ((q - p).dot(n) + LEG_GAP[row]) * fade)
-			push[c] = need * k
+			push[c] = need * k * (1.0 - lap[c])
 		for c in COLUMNS:
 			# Соседние столбики тянутся следом: ткань — одно полотно
 			var around := (push[c - 1] + push[(c + 1) % COLUMNS]) * 0.32

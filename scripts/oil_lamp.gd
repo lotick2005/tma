@@ -38,6 +38,12 @@ var nozzle_tip: Vector3 = MODEL_XF * TIP_IN_FILE
 var intensity := 1.0
 ## Свет ангела забивает огонёк: 1 — как обычно, 0 — не видно (scripts/angel_veil.gd).
 var outshone := 1.0
+## Встречный ветер — скорость светильника в мире, м/с (ставит hero_arms.gd): огонёк клонится против движения.
+var wind := Vector3.ZERO
+## Наклон огонька на 1 м/с и не больше, рад.
+@export var flame_lean := 0.11
+@export var flame_lean_max := 0.55
+var _bent := Vector3.ZERO
 ## Текущая подсветка от огня 0..1 (мерцание × intensity × glow_strength) — для рук в кадре.
 var glow := 0.0
 
@@ -98,7 +104,15 @@ func _process(delta: float) -> void:
 	_light.position = _light_origin + Vector3(
 		_noise.get_noise_2d(_time, 17.0), _noise.get_noise_2d(_time, 43.0), _noise.get_noise_2d(_time, 71.0)
 	) * flicker_wobble
-	_flame.scale = Vector3(0.8 + 0.3 * k, 0.6 + 0.6 * k, 1.0)
+	# Пламя повёрнуто к камере само (не billboard): стоит вертикально и клонится от ветра
+	_bent = _bent.lerp((-wind * flame_lean).limit_length(flame_lean_max), 1.0 - exp(-delta * 9.0))
+	var up := (Vector3.UP + Vector3(_bent.x, 0.0, _bent.z)).normalized()
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		var x := up.cross(cam.global_position - _flame.global_position)
+		if x.length() > 1e-3:
+			x = x.normalized()
+			_flame.global_basis = Basis(x * (0.8 + 0.3 * k), up * (0.6 + 0.6 * k), x.cross(up))
 
 
 func _build_model() -> void:
@@ -116,8 +130,7 @@ func _build_model() -> void:
 	var flame_mat := StandardMaterial3D.new()
 	flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	flame_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	flame_mat.billboard_keep_scale = true
+	flame_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	flame_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	flame_mat.albedo_texture = ProcTextures.flame(8, 16)
 	var quad := QuadMesh.new()

@@ -1,6 +1,6 @@
 class_name ClipSteps
 extends RefCounted
-## Разбор мокап-клипа для святых: где у клипа пол (модели ниже исходных скелетов — ступни висели в воздухе на 7–8 см),
+## Разбор мокап-клипа для святых и героя: где у клипа пол (модели ниже исходных скелетов — ступни висели в воздухе на 7–8 см),
 ## когда какая ступня стоит, насколько клип задирает носок. Считается один раз на пару «модель + клип».
 
 const SAMPLES := 48
@@ -19,14 +19,18 @@ var loop_speed := 0.0
 ## Стоит на ступнях (не на коленях) — ноги ведёт IK.
 var standing := true
 var length := 1.0
+## Куда идут в клипе (по модели: x — влево, y — вперёд).
+var travel := Vector2(0.0, 1.0)
 
 static var _cache := {}
 
 
-static func of(skel: Skeleton3D, model: String, clip: String) -> ClipSteps:
+## dir — куда идут в клипе (по модели: x — влево, y — вперёд); у героя есть шаги вбок и назад (HeroLegs).
+static func of(skel: Skeleton3D, model: String, clip: String, dir := Vector2(0.0, 1.0)) -> ClipSteps:
 	var key := model + ":" + clip
 	if not _cache.has(key):
 		var c := ClipSteps.new()
+		c.travel = dir
 		c._scan(skel, clip)
 		_cache[key] = c
 	return _cache[key]
@@ -135,7 +139,7 @@ func _scan(skel: Skeleton3D, clip: String) -> void:
 			if loop_speed > 0.0:
 				var p0: Vector3 = toes[f][(i + SAMPLES - 1) % SAMPLES]
 				var p1: Vector3 = toes[f][(i + 1) % SAMPLES]
-				var back := (p0.z - p1.z) * SAMPLES / (2.0 * length)
+				var back := ((p0.z - p1.z) * travel.y + (p0.x - p1.x) * travel.x) * SAMPLES / (2.0 * length)
 				on = back > loop_speed * 0.35 and toes[f][i].y - rest_toes[f] - ground < 0.075
 			c.append(on)
 			if on:

@@ -415,6 +415,7 @@ func interact() -> bool:
 	var t := _target()
 	if t.is_empty():
 		return false
+	_reach_to(t)
 	match t[0]:
 		"voice":
 			_lvl._voice.use(t[1])
@@ -433,6 +434,27 @@ func interact() -> bool:
 		"jar":
 			_shake_jar()
 	return true
+
+
+## Левая рука тянется к тому, на что нажали (HeroHands.reach_for): ключ едет в ней, остального касается.
+func _reach_to(t: Array) -> void:
+	var h := _player.hands()
+	if h == null:
+		return
+	match t[0]:
+		"key":
+			h.reach_for((_key_nodes[t[1]] as Node3D).global_position, _key_nodes[t[1]])
+		"jar":
+			h.reach_for(_marked_jar().global_position + Vector3.UP * 0.4)
+		"gate":
+			h.reach_for(_lock_point(0) + Vector3.UP * 1.1)
+		"yard":
+			if t[1] is String and t[1] == "handle":
+				h.reach_for(_lvl._yard.handle.global_position, _lvl._yard.handle)
+			else:
+				h.reach_look()
+		"voice", "ladder":
+			h.reach_look()
 
 
 ## Кувшин с ключом (KEY_CHAIN.keys — "jar"), пока цел и ключ не взят.

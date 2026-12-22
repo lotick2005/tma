@@ -344,6 +344,9 @@ func _angel_params(a: Angel) -> Array:
 ## Тело и камера: что подбирается на глаз.
 func _body_params() -> Array:
 	var params := [
+		["camera_sway", "Качание камеры", 0.0, 2.0, 0.05, _body.camera_sway, func(v: float) -> void: _body.camera_sway = v],
+		["inertia", "Инерция рук", 0.0, 2.0, 0.05, _arms.inertia, func(v: float) -> void: _arms.inertia = v],
+		["tremble", "Дрожь светильника", 0.0, 2.0, 0.05, _arms.tremble, func(v: float) -> void: _arms.tremble = v],
 		["eye_fwd", "Глаза вперёд", -0.05, 0.25, 0.005, _body.eye_forward, func(v: float) -> void: _body.eye_forward = v],
 		["eye_up", "Глаза вверх", 0.0, 0.2, 0.005, _body.eye_up, func(v: float) -> void: _body.eye_up = v],
 		["cam_smooth", "Камера жёстк.", 2.0, 60.0, 0.5, _body.camera_smooth,
