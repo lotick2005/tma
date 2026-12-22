@@ -60,8 +60,8 @@ sidechain = &"Voices"
 
 [sub_resource type="AudioEffectCompressor" id="AudioEffectCompressor_ambience"]
 resource_name = "Compressor"
-threshold = -50.0
-ratio = 6.0
+threshold = -40.0
+ratio = 1.8
 gain = 0.0
 attack_us = 30000.0
 release_ms = 700.0
