@@ -80,4 +80,47 @@ func to_main_menu() -> void:
 		AudioManager.clear_layer(layer_id, 0.2)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	if current_level == "test_angel":
+		get_tree().change_scene_to_file(LEVEL_1)
+	else:
+		get_tree().reload_current_scene()
+
+
+# ─── Тестовый уровень «Коридор ангела» (отладочная панель, страница «Ангел») ──
+
+const LEVEL_1 := "res://scenes/levels/level_1_western_street.tscn"
+const TEST_ANGEL := "res://scenes/levels/test_angel.tscn"
+## Что было до входа: пройдено ли вступление, взят ли светильник.
+var _before_test := {}
+
+
+func enter_test_level() -> void:
+	if Awaken.busy:
+		return
+	_before_test = {"intro_done": intro_done, "has_lamp": has_lamp, "lamp_out": lamp_out}
+	_travel(TEST_ANGEL)
+
+
+## Назад: уровень 1 с начала (вступление, если уже пройдено, не повторяется), светильник — как был.
+func leave_test_level() -> void:
+	if Awaken.busy:
+		return
+	_travel(LEVEL_1)
+	for key: String in _before_test:
+		set(key, _before_test[key])
+
+
+func _travel(path: String) -> void:
+	Cutscenes.abort()
+	reset_run()
+	god_mode = false
+	Awaken.respawn_handler = Callable()
+	ThreatDirector.manual_threat = 0.0
+	AudioManager.stop_one_shots()
+	for layer_id in ["cellar", "menu", "panic", "stampede"]:
+		AudioManager.clear_layer(layer_id, 0.2)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
+	get_tree().paused = false
+	# Клик по кнопке — жест игрока: браузер разрешает захватить курсор сразу
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	get_tree().change_scene_to_file(path)

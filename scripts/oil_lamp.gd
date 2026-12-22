@@ -36,6 +36,8 @@ var nozzle_tip: Vector3 = MODEL_XF * TIP_IN_FILE
 
 ## Яркость света 0..1. Её меняет рука, когда достаёт или убирает светильник (scripts/hero_arms.gd).
 var intensity := 1.0
+## Свет ангела забивает огонёк: 1 — как обычно, 0 — не видно (scripts/angel_veil.gd).
+var outshone := 1.0
 ## Текущая подсветка от огня 0..1 (мерцание × intensity × glow_strength) — для рук в кадре.
 var glow := 0.0
 
@@ -89,9 +91,9 @@ func _process(delta: float) -> void:
 	var n := _noise.get_noise_1d(_time) * 0.5 + 0.5  # 0..1
 	var k := 1.0 - flicker_amount * n
 	_light.visible = intensity > 0.01
-	_light.light_energy = light_energy * k * intensity
+	_light.light_energy = light_energy * k * intensity * outshone
 	_light.omni_range = light_range
-	glow = glow_strength * k * intensity
+	glow = glow_strength * k * intensity * outshone
 	_clay.set_shader_parameter("self_illum", glow * clay_glow)
 	_light.position = _light_origin + Vector3(
 		_noise.get_noise_2d(_time, 17.0), _noise.get_noise_2d(_time, 43.0), _noise.get_noise_2d(_time, 71.0)

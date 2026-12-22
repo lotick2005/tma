@@ -91,6 +91,16 @@ func concealed_from(observer: Vector3) -> bool:
 	return absf(p.x) > 0.66 or absf(p.z) > 0.52
 
 
+## «Закрыть глаза» (зажать Пробел, действие kneel; этап 6): ладонь на лице, голова опущена — виден только пол у ног,
+## скорость как в приседе. Включает уровень с ангелом (AngelVeil.setup); на уровне 1 Пробел ничего не делает.
+var can_cover_eyes := false
+## Ладонь на лице 0…1 (плавно) и куда опущен взгляд, град.
+var eye_cover := 0.0
+@export var cover_time := 0.22
+@export var cover_pitch := -56.0
+var _cover_want := false
+var _cover_from_pitch := 0.0
+
 var _crouched := false
 ## Когда последний раз встал из приседа, с (Time): шум шагов после этого нарастает (HeroHands, STAND_RISE_*).
 var stood_up_at := -100.0
@@ -168,7 +178,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var d: Vector2 = event.screen_relative * mouse_sensitivity * Settings.mouse
 		rotate_y(-d.x)
 		var limit := deg_to_rad(pitch_limit_deg)
-		_head.rotation.x = clampf(_head.rotation.x - d.y, -limit, limit)
+		if eye_cover <= 0.0:
+			_head.rotation.x = clampf(_head.rotation.x - d.y, -limit, limit)
 	elif event.is_action_pressed("crouch") and crouch_toggle and not GameState.god_mode and not carrying:
 		_set_crouched(not _crouched)
 	elif event.is_action_pressed("lamp_toggle") and GameState.has_lamp:
@@ -194,7 +205,8 @@ func _physics_process(delta: float) -> void:
 
 	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var has_input := input.length_squared() > 0.01
-	var wants_run := has_input and Input.is_action_pressed("run") and not carrying and not walk_only
+	var covering := _cover_want or eye_cover > 0.5
+	var wants_run := has_input and Input.is_action_pressed("run") and not carrying and not walk_only and not covering
 	if wants_run and _crouched:
 		_set_crouched(false)
 	var running := wants_run and not _crouched and not _exhausted
@@ -211,6 +223,8 @@ func _physics_process(delta: float) -> void:
 	var speed := crouch_speed if _crouched else (run_speed if running else walk_speed)
 	if carrying:
 		speed = walk_speed * carry_speed
+	if covering:
+		speed = minf(speed, crouch_speed)
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
 	var target := dir * speed
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(target.x, target.z), acceleration * delta)
@@ -235,6 +249,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_lean(delta)
+	_update_cover(delta)
 	if _orbit and _orbit.current:
 		var center := global_position + Vector3.UP * (0.8 if _crouched else 1.1) + global_basis * orbit_focus
 		var dir := Basis.from_euler(Vector3(_orbit_angles.y, _orbit_angles.x, 0.0)) * Vector3.BACK
@@ -398,6 +413,32 @@ func _update_lean(delta: float) -> void:
 		lean_shift.emit()
 	# Крен камеры от наклона добавляет тело (hero_body.gd, _run_camera) — там ставится весь поворот камеры
 	lean = move_toward(lean, _lean_want, delta / maxf(lean_time, 0.01))
+
+
+# ─── Закрыть глаза (этап 6) ──────────────────────────────────────────────────
+
+## Глаза закрыты ладонью: открытый глаз ангела не жжёт.
+func eyes_shut() -> bool:
+	return eye_cover > 0.55
+
+
+## Ладонь сползает с лица сама (касание ангела): отпускает и до нового нажатия не закрывает.
+func drop_cover() -> void:
+	_cover_want = false
+	eye_cover = 0.0
+
+
+func _update_cover(delta: float) -> void:
+	if not can_cover_eyes:
+		return
+	var want := Input.is_action_pressed("kneel") and not locked and not GameState.god_mode and nook == ""
+	if want and not _cover_want and eye_cover <= 0.0:
+		_cover_from_pitch = _head.rotation.x
+	_cover_want = want
+	var was := eye_cover
+	eye_cover = move_toward(eye_cover, 1.0 if want else 0.0, delta / maxf(cover_time, 0.01))
+	if (was > 0.0 or eye_cover > 0.0) and not locked:
+		_head.rotation.x = lerpf(_cover_from_pitch, deg_to_rad(cover_pitch), smoothstep(0.0, 1.0, eye_cover))
 
 
 # ─── Для катсцен (scripts/cutscene_player.gd) ────────────────────────────────

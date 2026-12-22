@@ -10,6 +10,8 @@ extends CanvasLayer
 ## «заглушить фон», «показать звуковые зоны и источники».
 ## Страница «Тело»: камера в голове, радиус невидимости тела, поворот тела, место светильника, пружина руки
 ## (то, что подбирается на глаз; клавиша 6 — посмотреть на себя со стороны).
+## Страница «Ангел» (этап 6): вход в тестовый «Коридор ангела»; там — времена глаза, скорость погони, скорость ослепления
+## и «Вернуться на уровень».
 
 const FONT_SIZE := 8
 ## Дальность луча подписей предметов, м.
@@ -120,7 +122,8 @@ func _build() -> void:
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	var title := Label.new()
-	title.text = "Отладка — 0: закрыть"
+	title.text = "0 —"
+	title.tooltip_text = "0 — закрыть панель"
 	head.add_child(title)
 	var pic_btn := Button.new()
 	pic_btn.text = "Картинка"
@@ -141,14 +144,22 @@ func _build() -> void:
 	var bod := VBoxContainer.new()
 	bod.add_theme_constant_override("separation", 2)
 	box.add_child(bod)
+	var ang_btn := Button.new()
+	ang_btn.text = "Ангел"
+	head.add_child(ang_btn)
+	var ang := VBoxContainer.new()
+	ang.add_theme_constant_override("separation", 2)
+	box.add_child(ang)
 	var show_page := func(page: int) -> void:
 		_page = page
 		pic.visible = page == 0
 		snd.visible = page == 1
 		bod.visible = page == 2
+		ang.visible = page == 3
 	pic_btn.pressed.connect(show_page.bind(0))
 	snd_btn.pressed.connect(show_page.bind(1))
 	body_btn.pressed.connect(show_page.bind(2))
+	ang_btn.pressed.connect(show_page.bind(3))
 
 	# ─── Картинка ───
 	var grid := _make_grid(pic)
@@ -253,10 +264,30 @@ func _build() -> void:
 	var body_hint := Label.new()
 	body_hint.text = "Светильник — от груди: x вправо, y вверх, z назад (вперёд — минус). 6 — камера со стороны."
 	bod.add_child(body_hint)
+
+	# ─── Ангел ───
+	var travel := Button.new()
+	var angel := _level.get("angel") as Angel if _level else null
+	if angel:
+		var agrid := _make_grid(ang)
+		agrid.columns = 1
+		for p in _angel_params(angel):
+			_add_slider(agrid, p)
+		travel.text = "Вернуться на уровень"
+		travel.pressed.connect(GameState.leave_test_level)
+	else:
+		travel.text = "Коридор ангела"
+		travel.pressed.connect(GameState.enter_test_level)
+	ang.add_child(travel)
+	var ang_hint := Label.new()
+	ang_hint.text = "Пробел (держать) — закрыть глаза. Уровень начнётся заново." if angel \
+		else "Тестовый уровень. Вернуться можно отсюда же; уровень 1 начнётся заново."
+	ang_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ang.add_child(ang_hint)
 	show_page.call(_page)
 
 	var hint := Label.new()
-	hint.text = "Строка значений (выдели или нажми «Копировать»):"
+	hint.text = "Строка значений:"
 	box.add_child(hint)
 	_out = LineEdit.new()
 	_out.editable = false
@@ -295,6 +326,19 @@ func _sound_params() -> Array:
 				for sn in get_tree().get_nodes_in_group("saints"):
 					(sn as Saint).set_anim_fps(v)])
 	return params
+
+
+## Ангел (этап 6): легко / сложно. Времена меняются со следующей фазы глаза.
+func _angel_params(a: Angel) -> Array:
+	return [
+		["a_chase", "Погоня м/с", 1.0, 6.0, 0.05, a.chase_speed, func(v: float) -> void: a.chase_speed = v],
+		["a_drift", "Дрейф м/с", 0.2, 3.0, 0.05, a.drift_speed, func(v: float) -> void: a.drift_speed = v],
+		["a_closed_min", "Закрыт от с", 0.5, 20.0, 0.1, a.closed_min, func(v: float) -> void: a.closed_min = v],
+		["a_closed_max", "Закрыт до с", 0.5, 20.0, 0.1, a.closed_max, func(v: float) -> void: a.closed_max = v],
+		["a_warn", "Предупр. с", 0.2, 5.0, 0.05, a.warning_time, func(v: float) -> void: a.warning_time = v],
+		["a_open", "Открыт с", 0.5, 10.0, 0.1, a.open_time, func(v: float) -> void: a.open_time = v],
+		["a_blind", "Ослепл. за с", 0.2, 4.0, 0.05, a.blind_time, func(v: float) -> void: a.blind_time = v],
+	]
 
 
 ## Тело и камера: что подбирается на глаз.

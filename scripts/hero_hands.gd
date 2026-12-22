@@ -72,7 +72,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _player.locked or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if _player.locked or _player.eye_cover > 0.0 or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event.is_action_pressed("interact"):
 		if interact_hook.is_valid() and interact_hook.call():
