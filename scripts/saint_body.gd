@@ -20,8 +20,8 @@ const NEAR := 9.0
 const FAR := 15.0
 ## Насколько видимое тело может отстать от капсулы, м.
 const LAG_MAX := 0.26
-## Хватает: видимое тело встаёт в стольких длинах руки (до запястья) от шеи героя.
-const GRAB_GAP := 2.0
+## Хватает: видимое тело встаёт от шеи героя на длину своей руки (до запястья) и ещё на столько, м.
+const GRAB_GAP := 0.34
 ## Клип сам сутулится — разогнуть: [корпус, голова], град.
 const STRAIGHTEN := {"walk_sad": [-7.0, -20.0]}
 ## Наклон корпуса и головы по состоянию, град: [корпус вперёд, голова вниз].
@@ -418,7 +418,7 @@ func _follow_capsule(dt: float, snap: bool) -> void:
 		var away := to - reach_at
 		away.y = 0.0
 		if away.length() > 0.05:
-			var near := reach_at + away.normalized() * (GRAB_GAP * _arm_long)
+			var near := reach_at + away.normalized() * (GRAB_GAP + _arm_long)
 			to = Vector3(near.x, to.y, near.z)
 			yaw = atan2(-away.x, -away.z)
 	if snap or _pos.distance_to(to) > 1.4:
@@ -974,7 +974,7 @@ func _place_leg(f: int, at: Vector3, yaw: float) -> void:
 	var heel: float = _heel[f]
 	var ankle := _ankle(f, at, yaw, heel)
 	# Не достаёт — поднимается на носок, ровно насколько надо
-	if hip.distance_to(ankle) > long and at.z < hip.z:
+	if hip.distance_to(ankle) > long and at.z < hip.z + 0.06:
 		var lo_h := heel
 		# В полёте на носок не тянется: просто ещё не достала до земли
 		var hi_h := maxf(heel, 0.6 if foot_state[f] == Foot.SWING else 1.25)
@@ -993,7 +993,7 @@ func _place_leg(f: int, at: Vector3, yaw: float) -> void:
 	var face := Vector3(sin(yaw * 0.6), 0.0, cos(yaw * 0.6))
 	var w := _legs_w
 	var pole := face * 0.12 + Vector3(bend.x * 0.5, 0.0, maxf(bend.z, 0.0))
-	_soft[f] = move_toward(_soft[f], 1.0 if foot_state[f] == Foot.SWING else 0.0, 0.12)
+	_soft[f] = move_toward(_soft[f], 1.0 if foot_state[f] == Foot.SWING else 0.0, 0.08)
 	_pole[f] = pole if not _ready_now else (_pole[f] as Vector3).lerp(pole, 0.25)
 	_solve(up, lo, ft, ankle, _pole[f], w, 0.05 * _soft[f])
 	var turn := _foot_turn(f, yaw, heel)

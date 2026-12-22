@@ -793,7 +793,7 @@ const SAINT_VARIANTS := [
 	["saint_a", 1.03, 1.0, "saint_chant_01"],
 	["saint_b", 1.04, 0.45, "saint_chant_02"],
 	["saint_a", 1.0, 0.25, "saint_chant_02"],
-	["saint_b", 1.0, 0.7, "saint_chant_03"],
+	["saint_c", 1.0, 0.7, "saint_chant_03"],
 	# Для молитвы на коленях оставляем скелет A, без пересечения рукавов.
 	["saint_a", 0.97, 0.45, "saint_chant_02"],
 	["saint_a", 1.05, 0.7, "saint_chant_03"],

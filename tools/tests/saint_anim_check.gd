@@ -119,10 +119,10 @@ func _go(to: Vector3) -> void:
 	s._timer = 0.0
 
 
-## Можно по частям, параллельно: PART=walk|turn_part|chase|stairs|grab, MODEL=saint_a|saint_b (без них — всё).
+## Можно по частям, параллельно: PART=walk|turn_part|chase|stairs|grab, MODEL=saint_a|saint_b|saint_c (без них — всё).
 func _run() -> void:
 	await process_frame
-	for model: String in ["saint_a", "saint_b"]:
+	for model: String in ["saint_a", "saint_b", "saint_c"]:
 		if OS.get_environment("MODEL") not in ["", model]:
 			continue
 		for n: String in ["walk", "turn_part", "chase", "stairs", "grab"]:
