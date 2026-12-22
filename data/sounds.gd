@@ -150,10 +150,10 @@ const _ANGEL_FEAR_NOT := ["res://audio/angel_fear_not_01.ogg", "res://audio/ange
 const SOUNDS := {
 	# ─── Фон (не 3D, слой с плавным фейдом) ───────────────────────────────────────
 	## Фон тьмы: 10 мин, стерео. Паузы почти тишины — фича, не трогать.
-	"ambient_drone": {"file": "res://audio/ambient_drone.ogg", "bus": "Ambience", "db": -16.0},
+	"ambient_drone": {"file": "res://audio/ambient_drone.ogg", "bus": "Ambience", "db": -8.0},
 	## Ветер во тьме: 24 с, стерео, бесшовная петля — второй, тихий слой под ambient_drone (слой "wind").
 	## Гаснет вместе с фоном перед ангелом (шина Ambience). Тише гула: ровная подложка под его волнами.
-	"wind_drone": {"file": "res://audio/wind_drone.ogg", "bus": "Ambience", "db": -16.0, "loop": true},
+	"wind_drone": {"file": "res://audio/wind_drone.ogg", "bus": "Ambience", "db": -12.0, "loop": true},
 	## Дневной фон площади: гомон базара (вступление; «день» в панели 0). 74 с, бесшовная петля.
 	## Не громче пения святого с 6 м. Заглушка (synth "day_crowd") оставлена в sound_synth.gd.
 	"ambience_day_crowd": {"file": "res://audio/market_crowd.ogg", "bus": "Ambience", "db": -10.0, "loop": true},
