@@ -31,7 +31,7 @@ signal caught_player(saint: Saint)
 signal state_changed(saint: Saint, state: State)
 
 @export_group("Вид")
-## Модель: saint_a — в белом с повязкой. saint_b — сутулый в капюшоне.
+## Модель: saint_a — в белом с повязкой. saint_b — сутулый в капюшоне. saint_c — старуха в длинном покрывале.
 @export var model := "saint_a"
 ## Рост — только общий масштаб модели, 0,95…1,05 (CLAUDE.md §4: модели не искажать).
 @export_range(0.95, 1.05) var height_scale := 1.0
@@ -252,6 +252,8 @@ func _ready() -> void:
 	mod.saint = self
 	skel.add_child(mod)
 	_chant_pitch = randf_range(0.92, 1.08)
+	if model == "saint_c":
+		_chant_pitch *= 1.2  # старуха: тот же напев, голос выше
 	_chant = AudioManager.add_emitter(chant, self, Vector3(0.0, 1.55 * height_scale, 0.0))
 	_mumble = AudioManager.add_emitter("saint_mumble", self, Vector3(0.0, 1.55 * height_scale, 0.0), {"active": false})
 	_drone = AudioManager.add_emitter("saint_drone", self, Vector3(0.0, 1.4 * height_scale, 0.0), {"active": false})
