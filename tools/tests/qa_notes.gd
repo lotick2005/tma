@@ -48,7 +48,7 @@ func _run() -> void:
 		_ui.open_note(id)
 		await _wait(0.3)
 		await _save("%s — оригинал" % name)
-		await _wait(0.75)
+		await _wait(_ui.ORIG_HOLD - 0.3 + _ui.ORIG_FADE * 0.5)  # середина растворения
 		await _save("%s — растворение" % name)
 		await _wait(0.6)
 		var pages: int = _ui.get("_pages").size()
