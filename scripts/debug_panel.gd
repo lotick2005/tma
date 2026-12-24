@@ -243,6 +243,17 @@ func _build() -> void:
 	mute_btn.text = "Фон: заглушить / вернуть (2)"
 	mute_btn.pressed.connect(func() -> void: AudioManager.set_ambience_muted(not AudioManager.is_ambience_muted()))
 	row2.add_child(mute_btn)
+	# Состояние — словами: рычажок CheckButton на широкой странице уезжает за край экрана
+	var new_btn := Button.new()
+	var new_text := func() -> String:
+		return "Звуки: %s — переключить" % ("НОВЫЕ" if AudioManager.new_sounds else "СТАРЫЕ, до 24.12")
+	new_btn.text = new_text.call()
+	new_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	new_btn.pressed.connect(func() -> void:
+		AudioManager.set_new_sounds(not AudioManager.new_sounds)
+		new_btn.text = new_text.call())
+	snd.add_child(new_btn)
+	snd.move_child(new_btn, 0)
 	var zones_btn := CheckButton.new()
 	zones_btn.text = "Показать звуковые зоны и источники"
 	zones_btn.button_pressed = AudioManager.debug_visible

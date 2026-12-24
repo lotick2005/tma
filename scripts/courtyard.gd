@@ -97,7 +97,7 @@ func _break_slats() -> void:
 		return
 	stage = Stage.LOOSE
 	var at := slats.to_global(Vector3(0,1.18,-0.2))
-	AudioManager.play_3d("wood_fall", at)
+	AudioManager.play_3d("boards_break", at)
 	NoiseSystem.make_noise(at, 12, "impact", self)
 	handle.reparent(self)
 	glints.add(handle, true)
@@ -183,7 +183,7 @@ func use(action: Variant) -> void:
 		"turn":
 			if not winding:
 				winding = true
-				AudioManager.play_3d("wood_strain",wheel.global_position)
+				AudioManager.play_3d("well_winch",wheel.global_position)
 				NoiseSystem.make_noise(wheel.global_position,8,"impact",self)
 				var tw := create_tween()
 				tw.tween_method(_wind,0.0,1.0,2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -199,7 +199,12 @@ func use(action: Variant) -> void:
 				AudioManager.play_3d("key_pickup",pail.global_position)
 				chain._message("Ключ от решётки (%d/4)" % GameState.keys,2.0)
 		"chest": _enter("chest",chest.global_position,0.71)
-		"exit": leave()
+		"exit":
+			var here := hero.global_position + Vector3.UP * 0.5
+			if hero.nook == "chest":
+				AudioManager.play_3d("chest_lid_close", chest.global_position + Vector3.UP * 0.8, {"occlude": false})
+			AudioManager.play_3d("hide_out", here, {"occlude": false})
+			leave()
 
 
 func _open(on: bool) -> void:
@@ -223,6 +228,8 @@ func _enter(kind: String, at: Vector3, height: float) -> void:
 	hero.set_look(atan2(-side.x,-side.z),0)
 	if kind == "chest":
 		_open(true)
+		AudioManager.play_3d("chest_lid_open", chest.global_position + Vector3.UP * 0.8, {"occlude": false})
+	AudioManager.play_3d("hide_in", at + Vector3.UP * 0.4, {"occlude": false})
 	chain._msg_t = 0.0
 
 
@@ -248,7 +255,7 @@ func restore_key() -> void:
 	if not _key_registered:
 		_key_registered = true
 		glints.add(key,false,true)
-		AudioManager.play_3d("bolt_clank",pail.global_position)
+		AudioManager.play_3d("well_bucket",pail.global_position)
 
 
 func _physics_process(delta: float) -> void:

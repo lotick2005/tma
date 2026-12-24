@@ -337,7 +337,7 @@ func _start_eye(e: Eye) -> void:
 			AudioManager.play_3d("angel_fear_not", eye_point(), {"db": 5.0})
 		Eye.OPEN:
 			_eye_t = open_time
-			AudioManager.play_3d("angel_strike", eye_point(), {"db": -2.0})
+			AudioManager.play_3d("angel_open", eye_point(), {"db": -2.0})
 	eye_changed.emit(e)
 
 
@@ -728,7 +728,10 @@ func _on_beat(wing: int, chasing: bool) -> void:
 
 
 func _on_lid(i: int) -> void:
-	AudioManager.play_3d("cloth_rustle", eye_point(), {"db": 5.0, "pitch": 0.62 + 0.07 * i})
+	if AudioManager.new_sounds:
+		AudioManager.play_3d("angel_lid", eye_point(), {"pitch": 0.92 + 0.05 * i})
+	else:
+		AudioManager.play_3d("cloth_rustle", eye_point(), {"db": 5.0, "pitch": 0.62 + 0.07 * i})
 
 
 func _on_twitch(wing: int) -> void:

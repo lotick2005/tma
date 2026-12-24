@@ -220,8 +220,9 @@ func _steps(delta: float) -> void:
 func _knock() -> void:
 	var at := global_position + Vector3(0, 1.3, 0.42)
 	for i in 3:
-		AudioManager.play_3d("thud_far", at, {"db": 4.0, "occlude": false})
-		AudioManager.play_3d("wood_clack", at, {"db": 2.0, "pitch": 0.55, "occlude": false})
+		AudioManager.play_3d("door_palm", at, {"db": 4.0, "occlude": false})
+		if not AudioManager.new_sounds:
+			AudioManager.play_3d("wood_clack", at, {"db": 2.0, "pitch": 0.55, "occlude": false})
 		await get_tree().create_timer(0.34).timeout
 		if not is_instance_valid(self):
 			return
