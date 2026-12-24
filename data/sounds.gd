@@ -478,8 +478,8 @@ const SOUNDS := {
 	"angel_open": {"file": _ANGEL_OPEN, "bus": "Angel", "db": 2.0, "unit": 8.0, "range": 60.0, "was": ["angel_strike", {}]},
 	"angel_lid": {"file": _ANGEL_LID, "bus": "Angel", "db": 1.0, "unit": 3.0, "range": 20.0},
 	## Меню: выбор двинулся / пункт выбран (не из точки).
-	"menu_move": {"file": "res://audio/menu_move_01.ogg", "bus": "SFX", "db": -7.0, "was": []},
-	"menu_select": {"file": "res://audio/menu_select_01.ogg", "bus": "SFX", "db": -6.0, "was": []},
+	"menu_move": {"file": "res://audio/menu_move_01.ogg", "bus": "SFX", "db": -11.0, "was": []},
+	"menu_select": {"file": "res://audio/menu_select_01.ogg", "bus": "SFX", "db": -7.0, "was": []},
 }
 
 ## «Очнулся» (вступление и Awaken): три звука не разом, а по очереди; отсчёт — от момента, когда чернота уходит.
