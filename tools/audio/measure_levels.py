@@ -76,13 +76,22 @@ def registry():
     out = {}
     for m in re.finditer(r'^\t"(\w+)": \{(.*?)\},?$', body, re.S | re.M):
         name, e = m.group(1), m.group(2)
+        # "was" — что звучало тут раньше; "new" ложится поверх прежней записи (AudioManager.entry): меряем то, что играет
+        e = re.sub(r',\s*"was": \[.*\]$', '', e, flags=re.S)
+        new = re.search(r',\s*"new": \{(.*?)\}', e, re.S)
+        old = []
+        if new:
+            base = e[:new.start()] + e[new.end():]
+            o = re.search(r'"file": (_\w+|"res://audio/[\w.]+")', base)
+            old = [] if not o else consts[o.group(1)] if o.group(1).startswith('_') else [o.group(1).strip('"').split('/')[-1]]
+            e = new.group(1) + ', ' + base
         f = re.search(r'"file": (_\w+|"res://audio/[\w.]+")', e)
         if not f:
             continue
         files = consts[f.group(1)] if f.group(1).startswith('_') else [f.group(1).strip('"').split('/')[-1]]
         num = lambda k: (float(re.search(r'"%s": (-?[\d.]+)' % k, e).group(1)) if re.search(r'"%s": (-?[\d.]+)' % k, e) else None)
         out[name] = {'files': files, 'loop': '"loop": true' in e, 'db': num('db'), 'unit': num('unit'), 'range': num('range'),
-                     'bus': re.search(r'"bus": "(\w+)"', e).group(1)}
+                     'bus': re.search(r'"bus": "(\w+)"', e).group(1), 'old': old}
     return out
 
 
@@ -100,7 +109,9 @@ def measure_all():
     for name, e in reg.items():
         for f in e['files']:
             used.setdefault(f, []).append(name)
-    loops = {f for e in reg.values() if e['loop'] for f in e['files']}
+        for f in e['old']:
+            used.setdefault(f, []).append(name + ' (прежний)')
+    loops = {f for e in reg.values() if e['loop'] for f in e['files'] + e['old']}
     rows = {}
     for f in sorted(os.listdir(AUDIO)):
         if not f.endswith('.ogg'):

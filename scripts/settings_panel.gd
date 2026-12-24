@@ -174,14 +174,17 @@ func _input(event: InputEvent) -> void:
 		match key:
 			KEY_W, KEY_UP:
 				_set_row(_row - 1)
+				AudioManager.play_2d("menu_move", {"always": true})
 			KEY_S, KEY_DOWN:
 				_set_row(_row + 1)
+				AudioManager.play_2d("menu_move", {"always": true})
 			KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT:
 				if _row < _sliders.size():
 					var sl := _sliders[_row]
 					sl.value += sl.step * 2.0 * (1.0 if key == KEY_D or key == KEY_RIGHT else -1.0)
 			KEY_ENTER, KEY_KP_ENTER:
 				if _row >= ROWS.size():
+					AudioManager.play_2d("menu_select", {"always": true})
 					_action(_row - ROWS.size())
 			_:
 				return

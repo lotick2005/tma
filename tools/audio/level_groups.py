@@ -29,7 +29,7 @@ LEAD_MAX = 10.0     # мс
 PRE_MS = 4.0
 FADE_MS = 3.0
 LOOPS = {'ambient_drone', 'wind_drone', 'market_crowd', 'dark_ambience', 'industrial_loop', 'birds_morning_mono',
-         'crowd_panic', 'crowd_stampede', 'prayer_choir', 'prayer_choir_mono', 'saint_chant_01', 'saint_chant_02',
+         'crowd_panic', 'crowd_stampede', 'crowd_panic_new', 'crowd_stampede_new', 'prayer_choir', 'prayer_choir_mono', 'saint_chant_01', 'saint_chant_02',
          'saint_mumble_01', 'saint_drone_01', 'ritual_far_01'}
 SUBGROUPS = {'hammer_nail': [range(1, 7), range(7, 10), range(10, 16)]}
 

@@ -18,6 +18,9 @@ extends RefCounted
 ##   db_rand  — случайный разброс громкости, ±дБ;
 ##   reverb_gain — доля звука в эхо зон (1 по умолчанию; ровный фон вроде огня — меньше, чтобы эхо не гудело);
 ##   occl_db  — насколько тише за стеной, дБ (по умолчанию SoundEmitter.OCCLUDED_DB, −6).
+##   new      — новая запись вместо прежней: словарь полей, которые ложатся поверх («file» и, если надо, «db», «pitch»…);
+##   was      — у звука, которого раньше не было: что игра играла на этом месте, [имя, opts], или [] — тишина.
+## new и was нужны кнопке «Звуки: новые / старые» (панель 0, «Звук»; AudioManager.new_sounds): выключен — всё как до 24.12.
 ## Варианты берутся случайно, но один и тот же не звучит дважды подряд.
 ##
 ## Баланс (доделка 5-5) — по замерам, а не на слух: docs/audio_levels.md (громкость файлов) и
@@ -147,6 +150,93 @@ const _ANGEL_CLAP := ["res://audio/angel_clap_01.ogg", "res://audio/angel_clap_0
 const _ANGEL_FEAR_NOT := ["res://audio/angel_fear_not_01.ogg", "res://audio/angel_fear_not_02.ogg",
 	"res://audio/angel_fear_not_03.ogg", "res://audio/angel_fear_not_04.ogg"]
 
+## Шестой набор (24.12.2026): ChatGPT Sound, раскладка — tools/audio/pack6_gpt.py.
+const _NEW_THUD_FAR := [
+	"res://audio/thud_far_new_01.ogg", "res://audio/thud_far_new_02.ogg", "res://audio/thud_far_new_03.ogg",
+	"res://audio/thud_far_new_04.ogg",
+]
+const _NEW_BODY_FALL := [
+	"res://audio/body_fall_new_01.ogg", "res://audio/body_fall_new_02.ogg", "res://audio/body_fall_new_03.ogg",
+	"res://audio/body_fall_new_04.ogg",
+]
+const _NEW_GRAB := [
+	"res://audio/grab_new_01.ogg", "res://audio/grab_new_02.ogg", "res://audio/grab_new_03.ogg",
+]
+const _NEW_HIT_WET := [
+	"res://audio/hit_wet_new_01.ogg", "res://audio/hit_wet_new_02.ogg", "res://audio/hit_wet_new_03.ogg",
+	"res://audio/hit_wet_new_04.ogg", "res://audio/hit_wet_new_05.ogg",
+]
+const _NEW_HEARTBEAT := [
+	"res://audio/heartbeat_new_01.ogg", "res://audio/heartbeat_new_02.ogg", "res://audio/heartbeat_new_03.ogg",
+]
+const _NEW_POT_WOBBLE := [
+	"res://audio/pot_wobble_new_01.ogg", "res://audio/pot_wobble_new_02.ogg", "res://audio/pot_wobble_new_03.ogg",
+	"res://audio/pot_wobble_new_04.ogg",
+]
+const _NEW_WOOD_FALL := [
+	"res://audio/wood_fall_new_01.ogg", "res://audio/wood_fall_new_02.ogg", "res://audio/wood_fall_new_03.ogg",
+	"res://audio/wood_fall_new_04.ogg",
+]
+const _NEW_WOOD_CLACK := [
+	"res://audio/wood_clack_new_01.ogg", "res://audio/wood_clack_new_02.ogg", "res://audio/wood_clack_new_03.ogg",
+	"res://audio/wood_clack_new_04.ogg", "res://audio/wood_clack_new_05.ogg",
+]
+const _NEW_BREATH_TIRED := [
+	"res://audio/breath_tired_new_01.ogg", "res://audio/breath_tired_new_02.ogg",
+	"res://audio/breath_tired_new_03.ogg", "res://audio/breath_tired_new_04.ogg",
+	"res://audio/breath_tired_new_05.ogg", "res://audio/breath_tired_new_06.ogg",
+	"res://audio/breath_tired_new_07.ogg",
+]
+const _NEW_BREATH_CALM := [
+	"res://audio/breath_calm_new_01.ogg", "res://audio/breath_calm_new_02.ogg",
+	"res://audio/breath_calm_new_03.ogg",
+]
+const _WHISPER := [
+	"res://audio/whisper_01.ogg", "res://audio/whisper_02.ogg", "res://audio/whisper_03.ogg",
+]
+const _ANGEL_OPEN := [
+	"res://audio/angel_open_01.ogg", "res://audio/angel_open_02.ogg",
+]
+const _ANGEL_SCRAPE := [
+	"res://audio/angel_scrape_01.ogg", "res://audio/angel_scrape_02.ogg", "res://audio/angel_scrape_03.ogg",
+	"res://audio/angel_scrape_04.ogg", "res://audio/angel_scrape_05.ogg",
+]
+const _ANGEL_WINGS_NEAR := [
+	"res://audio/angel_wings_near_01.ogg", "res://audio/angel_wings_near_02.ogg",
+]
+const _ANGEL_LID := [
+	"res://audio/angel_lid_01.ogg", "res://audio/angel_lid_02.ogg", "res://audio/angel_lid_03.ogg",
+	"res://audio/angel_lid_04.ogg",
+]
+const _LAMP_ON := [
+	"res://audio/lamp_on_01.ogg", "res://audio/lamp_on_02.ogg",
+]
+const _LAMP_OFF := [
+	"res://audio/lamp_off_01.ogg", "res://audio/lamp_off_02.ogg",
+]
+const _THROW_SWING := [
+	"res://audio/throw_swing_01.ogg", "res://audio/throw_swing_02.ogg", "res://audio/throw_swing_03.ogg",
+]
+const _HIDE_IN := [
+	"res://audio/hide_in_01.ogg", "res://audio/hide_in_02.ogg",
+]
+const _HIDE_OUT := [
+	"res://audio/hide_out_01.ogg", "res://audio/hide_out_02.ogg",
+]
+const _BOARDS_BREAK := [
+	"res://audio/boards_break_01.ogg", "res://audio/boards_break_02.ogg",
+]
+const _BRONZE_PAN := [
+	"res://audio/bronze_pan_01.ogg", "res://audio/bronze_pan_02.ogg",
+]
+const _DOOR_PALM := [
+	"res://audio/door_palm_01.ogg", "res://audio/door_palm_02.ogg", "res://audio/door_palm_03.ogg",
+	"res://audio/door_palm_04.ogg",
+]
+const _KEY_IN_JAR := [
+	"res://audio/key_in_jar_01.ogg", "res://audio/key_in_jar_02.ogg",
+]
+
 const SOUNDS := {
 	# ─── Фон (не 3D, слой с плавным фейдом) ───────────────────────────────────────
 	## Фон тьмы: 10 мин, стерео. Паузы почти тишины — фича, не трогать.
@@ -175,21 +265,21 @@ const SOUNDS := {
 	## Паника (доработка 4в): записи второго набора (audio/CREDITS.md). Обе петли — стерео, поэтому не из точки:
 	## слои фона на шине Ambience (AudioManager.set_layer), в черноте глохнут через ФНЧ шины (set_bus_muffled).
 	## Паника на 10 дБ громче базара; топот — под ней. Перегруз ловит лимитер на Master.
-	"crowd_panic": {"file": "res://audio/crowd_panic.ogg", "bus": "Ambience", "db": -4.0, "loop": true},
-	"crowd_stampede": {"file": "res://audio/crowd_stampede.ogg", "bus": "Ambience", "db": -7.0, "loop": true},
+	"crowd_panic": {"file": "res://audio/crowd_panic.ogg", "bus": "Ambience", "db": -4.0, "loop": true, "new": {"file": "res://audio/crowd_panic_new.ogg", "db": -6.0}},
+	"crowd_stampede": {"file": "res://audio/crowd_stampede.ogg", "bus": "Ambience", "db": -7.0, "loop": true, "new": {"file": "res://audio/crowd_stampede_new.ogg", "db": -11.5}},
 	## Отдельные крики, моно: ближние — у бегущих людей во время паники (3D), далёкие — в черноте (глухо, за стеной).
 	"scream_man": {"file": _SCREAM_MAN, "bus": "Voices", "db": -6.0, "db_rand": 2.0, "unit": 3.0,
 		"range": 60.0, "pitch": 0.06},
 	## Героя толкнули (захват, ткань) — потом он падает (body_fall).
 	"shove": {"file": _GRAB, "bus": "SFX", "db": -5.0, "pitch": 0.04},
 	## Удар перед чернотой — и сразу звон в ушах (7 с, затихает в черноте: Intro.head_blow).
-	"hit_head": {"file": "res://audio/hit_head.ogg", "bus": "SFX", "db": -3.0},
+	"hit_head": {"file": "res://audio/hit_head.ogg", "bus": "SFX", "db": -3.0, "new": {"file": "res://audio/hit_head_new_01.ogg"}},
 	"ring_ears": {"file": "res://audio/ring_ears_01.ogg", "bus": "SFX", "db": -6.0},
 	## Тело падает на камень (герой; затоптанные в панике — 3D).
 	"body_fall": {"file": _BODY_FALL, "bus": "SFX", "db": -6.0, "db_rand": 1.0, "unit": 2.5,
-		"range": 35.0, "pitch": 0.05},
+		"range": 35.0, "pitch": 0.05, "new": {"file": _NEW_BODY_FALL}},
 	## Глухой удар вдалеке (двери) — в черноте вступления; потом — ложные тревоги.
-	"thud_far": {"file": _THUD_FAR, "bus": "SFX", "db": -4.0, "unit": 6.0, "range": 60.0, "pitch": 0.05},
+	"thud_far": {"file": _THUD_FAR, "bus": "SFX", "db": -4.0, "unit": 6.0, "range": 60.0, "pitch": 0.05, "new": {"file": _NEW_THUD_FAR}},
 	## Очнулся: судорожный вдох, потом кряхтит и встаёт (wake_groan 07–08 — зевки, не берём).
 	"gasp_wake": {"file": _GASP_WAKE, "bus": "SFX", "db": -8.0},
 	"wake_groan": {"file": _WAKE_GROAN, "bus": "SFX", "db": -10.0, "pitch": 0.03},
@@ -210,7 +300,7 @@ const SOUNDS := {
 
 	# ─── Ангел (этап 6) ───────────────────────────────────────────────────────────
 	## Чистый мажорный аккорд, который по мере звучания расстраивается.
-	"angel_chord": {"synth": "angel_chord", "bus": "Angel", "db": -6.0, "unit": 4.0, "range": 60.0},
+	"angel_chord": {"synth": "angel_chord", "bus": "Angel", "db": -6.0, "unit": 4.0, "range": 60.0, "new": {"file": "res://audio/angel_chord_01.ogg", "db": -1.2}},
 	## Крылья: медленные волны шума, как огромный парус на ветру.
 	## «Не бойся» шёпотом на четырёх языках сразу (иврит, греческий, арамейский, латынь), §4 «Ангел»: 4 варианта
 	## слоями из четырёх голосов ElevenLabs v4. Подключить на этапе 6.
@@ -224,11 +314,11 @@ const SOUNDS := {
 	## Глаз открылся / сорвался в погоню: низкий удар колокола (pitch выше — короче и злее).
 	"angel_strike": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 0.0, "unit": 8.0, "range": 60.0},
 	## Испепелил: тот же удар не из точки, во весь экран.
-	"angel_burn": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 2.0},
+	"angel_burn": {"file": "res://audio/toll_low_01.ogg", "bus": "Angel", "db": 2.0, "new": {"file": "res://audio/angel_burn_01.ogg", "db": 4.0}},
 	## Крылья сомкнулись вокруг героя.
-	"angel_wings_near": {"file": _CLOTH_RUSTLE, "bus": "Angel", "db": 0.0, "unit": 4.0, "range": 20.0, "pitch": 0.1},
+	"angel_wings_near": {"file": _CLOTH_RUSTLE, "bus": "Angel", "db": 0.0, "unit": 4.0, "range": 20.0, "pitch": 0.1, "new": {"file": _ANGEL_WINGS_NEAR, "db": -2.0}},
 	## Перья скребут по камню (погоня, поворот).
-	"angel_scrape": {"file": _SHUFFLE, "bus": "Angel", "db": -4.0, "db_rand": 2.0, "unit": 3.5, "range": 35.0, "pitch": 0.25},
+	"angel_scrape": {"file": _SHUFFLE, "bus": "Angel", "db": -4.0, "db_rand": 2.0, "unit": 3.5, "range": 35.0, "pitch": 0.25, "new": {"file": _ANGEL_SCRAPE, "pitch": 0.1}},
 	## Звон в ушах: высокий синус с биением.
 	"tinnitus": {"synth": "tinnitus", "bus": "Angel", "db": -18.0, "loop": true},
 
@@ -264,13 +354,13 @@ const SOUNDS := {
 	"cloth_rustle": {"file": _CLOTH_RUSTLE, "bus": "SFX", "db": -11.0, "db_rand": 2.0, "unit": 2.0, "range": 12.0,
 		"pitch": 0.05, "occl_db": -3.5},
 	## Первый святой бьёт камнем мёртвого: мокрые тупые удары (слышно издалека — ведёт к переулку).
-	"hit_wet": {"file": _HIT_WET, "bus": "SFX", "db": -2.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0, "pitch": 0.06},
+	"hit_wet": {"file": _HIT_WET, "bus": "SFX", "db": -2.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0, "pitch": 0.06, "new": {"file": _NEW_HIT_WET}},
 	## Схватил: захват, борьба, дыхание героя, удушье (не из точки — это сам герой).
-	"grab": {"file": _GRAB, "bus": "SFX", "db": -6.0, "unit": 2.0, "range": 20.0, "pitch": 0.04},
+	"grab": {"file": _GRAB, "bus": "SFX", "db": -6.0, "unit": 2.0, "range": 20.0, "pitch": 0.04, "new": {"file": _NEW_GRAB}},
 	"struggle": {"file": "res://audio/struggle_01.ogg", "bus": "SFX", "db": -6.0},
 	"breath_struggle": {"file": "res://audio/breath_struggle_01.ogg", "bus": "SFX", "db": -6.0},
 	"choke": {"file": _CHOKE, "bus": "SFX", "db": -5.0, "pitch": 0.04},
-	"whisper": {"synth": "whisper", "bus": "Voices", "db": -4.0, "variants": 3, "unit": 2.0, "range": 25.0, "pitch": 0.05},
+	"whisper": {"synth": "whisper", "bus": "Voices", "db": -4.0, "variants": 3, "unit": 2.0, "range": 25.0, "pitch": 0.05, "new": {"file": _WHISPER, "db": 6.0}},
 
 	# ─── Герой ────────────────────────────────────────────────────────────────────
 	## Шаги (записи, авторы — audio/CREDITS.md). Пока только камень: ходьба и присед, бег, ступени и лестницы.
@@ -284,10 +374,10 @@ const SOUNDS := {
 	## Дыхание — отдельные циклы, HeroAudio ставит их подряд (не петли): бег и угроза, одышка после бега,
 	## «затаился» (присел, стоит, угроза > 0,3).
 	"breath_run": {"file": _BREATH_RUN, "bus": "SFX", "db": -19.0},
-	"breath_tired": {"file": _BREATH_TIRED, "bus": "SFX", "db": -18.0},
-	"breath_calm": {"file": _BREATH_CALM, "bus": "SFX", "db": -22.0},
+	"breath_tired": {"file": _BREATH_TIRED, "bus": "SFX", "db": -18.0, "new": {"file": _NEW_BREATH_TIRED}},
+	"breath_calm": {"file": _BREATH_CALM, "bus": "SFX", "db": -22.0, "new": {"file": _NEW_BREATH_CALM}},
 	## Один удар сердца («тук-тук»); частоту задаёт HeroAudio.
-	"heartbeat": {"file": _HEARTBEAT, "bus": "SFX", "db": -4.0},
+	"heartbeat": {"file": _HEARTBEAT, "bus": "SFX", "db": -4.0, "new": {"file": _NEW_HEARTBEAT}},
 
 	# ─── Предметы ─────────────────────────────────────────────────────────────────
 	"shard_break": {"file": _SHARD_BREAK, "bus": "SFX", "db": -3.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0, "pitch": 0.08},
@@ -295,12 +385,12 @@ const SOUNDS := {
 	"pot_break": {"file": _POT_BREAK, "bus": "SFX", "db": -1.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0,
 		"pitch": 0.06},
 	"wood_fall": {"file": _WOOD_FALL, "bus": "SFX", "db": -3.0, "db_rand": 1.5, "unit": 3.0, "range": 40.0,
-		"pitch": 0.06},
+		"pitch": 0.06, "new": {"file": _NEW_WOOD_FALL, "db": -1.5}},
 	## Предметы с физикой (этап 5): глина качнулась / покатилась, камень упал, стук дерева.
 	## Громкость по силе удара и высоту ±5 % задаёт PhysProp.
-	"pot_wobble": {"file": _POT_WOBBLE, "bus": "SFX", "db": -3.0, "unit": 2.5, "range": 30.0},
+	"pot_wobble": {"file": _POT_WOBBLE, "bus": "SFX", "db": -3.0, "unit": 2.5, "range": 30.0, "new": {"file": _NEW_POT_WOBBLE}},
 	"stone_drop": {"file": _STONE_DROP, "bus": "SFX", "db": -1.0, "unit": 2.5, "range": 35.0},
-	"wood_clack": {"file": _WOOD_CLACK, "bus": "SFX", "db": -4.0, "unit": 2.5, "range": 30.0},
+	"wood_clack": {"file": _WOOD_CLACK, "bus": "SFX", "db": -4.0, "unit": 2.5, "range": 30.0, "new": {"file": _NEW_WOOD_CLACK}},
 	## Цепочка ключей: лестница на плече скребёт и стукает при ходьбе (шум 6 м — data/level_1 KEY_CHAIN.carry_noise)
 	# Запись моно .ogg вместо synth. Один и тот же дубль у двери и за спиной.
 	# Έι… Είσαι εκεί; Βοήθησέ με… / Άνοιξε… Σε παρακαλώ…
@@ -346,7 +436,7 @@ const SOUNDS := {
 	"alarm_stone_fall": {"file": _STONE_FALL, "bus": "SFX", "db": 2.0, "unit": 3.0, "range": 40.0, "pitch": 0.1},
 	"door_slam": {"file": "res://audio/door_slam_01.ogg", "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 35.0, "pitch": 0.05},
 	"alarm_door_creak": {"file": _DOOR_CREAK, "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 40.0, "pitch": 0.08},
-	"alarm_distant_thud": {"synth": "distant_thud", "bus": "SFX", "db": -18.0, "variants": 2, "unit": 6.0, "range": 60.0, "pitch": 0.1},
+	"alarm_distant_thud": {"synth": "distant_thud", "bus": "SFX", "db": -18.0, "variants": 2, "unit": 6.0, "range": 60.0, "pitch": 0.1, "new": {"file": _NEW_THUD_FAR, "db": -7.5}},
 	"alarm_shuffle": {"file": _SHUFFLE, "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 30.0, "pitch": 0.06},
 	# Пятый набор (декабрь, freesound — audio/CREDITS.md): замок заставы, ключ, лестница на плече, балки сгоревшего дома, угли
 	"grille_open": {"file": _GRILLE_OPEN, "bus": "SFX", "db": -2.0, "unit": 4.0, "range": 45.0, "pitch": 0.03},
@@ -357,6 +447,39 @@ const SOUNDS := {
 	"embers": {"file": "res://audio/embers_loop.ogg", "bus": "World", "db": -3.0, "loop": true, "unit": 1.5, "range": 10.0,
 		"reverb_gain": 0.3},
 	"alarm_boots": {"file": _BOOTS_FAR, "bus": "SFX", "db": -2.0, "unit": 4.0, "range": 50.0, "pitch": 0.04},
+	# ─── Шестой набор (ChatGPT Sound, 24.12.2026): раньше тут была тишина или чужой звук ("was") ──
+	## У тихих db = 0, а тише сам файл (pack6_gpt.py LEVEL): при низком db фильтр затухания 3D-плеера глушит верх.
+	## Светильник: огонёк занялся / накрыли ладонью (F); снял с камня у места пробуждения.
+	"lamp_on": {"file": _LAMP_ON, "bus": "SFX", "db": 0.0, "unit": 0.6, "range": 8.0, "pitch": 0.05, "reverb_gain": 0.12, "was": []},
+	"lamp_off": {"file": _LAMP_OFF, "bus": "SFX", "db": 0.0, "unit": 0.6, "range": 8.0, "pitch": 0.05, "reverb_gain": 0.12, "was": []},
+	"lamp_take": {"file": "res://audio/lamp_take_01.ogg", "bus": "SFX", "db": 0.0, "unit": 1.5, "range": 12.0,
+		"was": ["stone_drop", {"db": -14.0, "pitch": 1.1}]},
+	## Взмах руки в броске.
+	"throw_swing": {"file": _THROW_SWING, "bus": "SFX", "db": 0.0, "unit": 0.6, "range": 8.0, "pitch": 0.06, "reverb_gain": 0.12, "was": []},
+	## Залез под стол, под ложе, в сундук — и вылез; крышка сундука.
+	"hide_in": {"file": _HIDE_IN, "bus": "SFX", "db": 0.0, "unit": 1.0, "range": 12.0, "pitch": 0.05, "reverb_gain": 0.4, "was": []},
+	"hide_out": {"file": _HIDE_OUT, "bus": "SFX", "db": 0.0, "unit": 1.0, "range": 12.0, "pitch": 0.05, "reverb_gain": 0.4, "was": []},
+	"chest_lid_open": {"file": "res://audio/chest_lid_open_01.ogg", "bus": "SFX", "db": 0.0, "unit": 1.5, "range": 15.0, "was": []},
+	"chest_lid_close": {"file": "res://audio/chest_lid_close_01.ogg", "bus": "SFX", "db": 0.0, "unit": 1.5, "range": 18.0, "was": []},
+	## Двор гончара: доски, ворот колодца (2,4 с — столько поднимается ведро), ведро у края.
+	"boards_break": {"file": _BOARDS_BREAK, "bus": "SFX", "db": 0.0, "unit": 3.0, "range": 40.0, "pitch": 0.05, "was": ["wood_fall", {}]},
+	"well_winch": {"file": "res://audio/well_winch_01.ogg", "bus": "SFX", "db": 3.0, "unit": 3.0, "range": 30.0, "was": ["wood_strain", {}]},
+	"well_bucket": {"file": "res://audio/well_bucket_01.ogg", "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 25.0, "was": ["bolt_clank", {}]},
+	## Бронзовая чаша у рынка (refuge.gd): приманка, слышно далеко.
+	"bronze_pan": {"file": _BRONZE_PAN, "bus": "SFX", "db": 0.0, "unit": 5.0, "range": 50.0, "pitch": 0.03, "was": ["bolt_clank", {"pitch": 0.74}]},
+	## Ладонью в дверь (гость у пасхального дома, голос за дверью).
+	"door_palm": {"file": _DOOR_PALM, "bus": "SFX", "db": 1.5, "db_rand": 1.0, "unit": 4.0, "range": 45.0, "pitch": 0.04,
+		"was": ["thud_far", {}]},
+	## Ключ звякнул в закрытом кувшине.
+	"key_in_jar": {"file": _KEY_IN_JAR, "bus": "SFX", "db": 0.0, "unit": 2.0, "range": 12.0, "pitch": 0.04,
+		"was": ["bolt_clank", {"db": -16.0, "pitch": 1.9}]},
+	## Ангел: глаз открылся (angel_strike остался началу погони); малое крыло на глазу отошло (раньше — cloth_rustle со своей
+	## высотой у каждого крыла, поэтому выбор — в angel.gd).
+	"angel_open": {"file": _ANGEL_OPEN, "bus": "Angel", "db": 2.0, "unit": 8.0, "range": 60.0, "was": ["angel_strike", {}]},
+	"angel_lid": {"file": _ANGEL_LID, "bus": "Angel", "db": 1.0, "unit": 3.0, "range": 20.0},
+	## Меню: выбор двинулся / пункт выбран (не из точки).
+	"menu_move": {"file": "res://audio/menu_move_01.ogg", "bus": "SFX", "db": -7.0, "was": []},
+	"menu_select": {"file": "res://audio/menu_select_01.ogg", "bus": "SFX", "db": -6.0, "was": []},
 }
 
 ## «Очнулся» (вступление и Awaken): три звука не разом, а по очереди; отсчёт — от момента, когда чернота уходит.

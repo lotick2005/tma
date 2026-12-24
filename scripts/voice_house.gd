@@ -119,8 +119,9 @@ func _physics_process(delta: float) -> void:
 ## Стук изнутри: три удара ладонью по створке.
 func _knock(at: Vector3) -> void:
 	for i in 3:
-		AudioManager.play_3d("thud_far",at,{"db":2.0})
-		AudioManager.play_3d("wood_clack",at,{"db":0.0,"pitch":0.6})
+		AudioManager.play_3d("door_palm",at,{"db":2.0})
+		if not AudioManager.new_sounds:
+			AudioManager.play_3d("wood_clack",at,{"db":0.0,"pitch":0.6})
 		await get_tree().create_timer(0.3).timeout
 		if not is_inside_tree():
 			return

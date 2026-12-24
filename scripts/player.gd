@@ -187,6 +187,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("lamp_toggle") and GameState.has_lamp:
 		if _arms.toggle_lamp():
 			GameState.hints_shown.lamp = true
+			AudioManager.play_3d("lamp_on" if _arms.lamp_out else "lamp_off", eye_camera().to_global(Vector3(0.2, -0.3, -0.4)),
+				{"occlude": false})
 
 
 func _physics_process(delta: float) -> void:

@@ -105,6 +105,7 @@ func _make_players() -> void:
 	_heart = AudioStreamPlayer.new()
 	_heart.bus = AudioManager.entry("heartbeat").get("bus", "SFX")
 	_heart.stream = AudioManager.get_stream("heartbeat")
+	AudioManager.new_sounds_changed.connect(func(_on: bool) -> void: _heart.stream = AudioManager.get_stream("heartbeat"))
 	add_child(_heart)
 
 

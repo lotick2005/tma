@@ -14,6 +14,8 @@ extends Node
 
 ## Изменилось «показать звуковые зоны и источники» (для зон эха уровня).
 signal debug_visible_changed(on: bool)
+## Переключили «Новые звуки»: кто держит поток у себя (HeroAudio — сердце), берёт его заново.
+signal new_sounds_changed(on: bool)
 
 const REG := preload("res://data/sounds.gd")
 ## Шины (CLAUDE.md §5). Шины эха — Reverb_*, на них звук попадает через зоны (SoundZones).
@@ -50,12 +52,16 @@ var false_alarm_points := {}
 var false_alarms_enabled := false
 ## Показывать отладочные зоны и источники.
 var debug_visible := false
+## Новые звуки (панель 0, «Звук»): записи шестого набора — поля "new" и "was" реестра. Выключено — как раньше (кнопка «Звуки: новые / старые»).
+var new_sounds := true
 ## Разные поверхности под ногами (земля, дерево). Пока выключено: записаны только шаги по камню,
 ## surface_at() везде отдаёт "stone"; код поверхностей (surface_provider) оставлен на потом.
 var surfaces_enabled := false
 
 ## Готовые потоки: имя → Array[AudioStream] (варианты).
 var _streams := {}
+## Записи реестра с учётом "new" (entry): имя → Dictionary.
+var _entries := {}
 ## Очередь заглушек на фоновую генерацию.
 var _pending: Array[String] = []
 var _layers := {}
@@ -92,7 +98,7 @@ func _ready() -> void:
 			_user_db[bus] = AudioServer.get_bus_volume_db(i)
 	# Сначала то, что нужно сразу после клика во тьме (герой, ложные тревоги), потом остальное
 	for sound_name in REG.SOUNDS:
-		if REG.SOUNDS[sound_name].has("synth"):
+		if REG.SOUNDS[sound_name].has("synth") and not REG.SOUNDS[sound_name].has("new"):
 			_pending.append(sound_name)
 	var first := func(n: String) -> int: return 0 if n.begins_with("breath") or n.begins_with("step") or n == "heartbeat" \
 		else (1 if n.begins_with("alarm") or n == "whisper" else 2)
@@ -120,8 +126,42 @@ func has_sound(sound_name: String) -> bool:
 	return REG.SOUNDS.has(sound_name)
 
 
+## Запись реестра; включены «Новые звуки» — поверх неё поля "new".
 func entry(sound_name: String) -> Dictionary:
-	return REG.SOUNDS.get(sound_name, {})
+	if not _entries.has(sound_name):
+		var e: Dictionary = REG.SOUNDS.get(sound_name, {})
+		if new_sounds and e.has("new"):
+			e = e.merged(e.new, true)
+		_entries[sound_name] = e
+	return _entries[sound_name]
+
+
+## Включить / выключить записи шестого набора (сравнить на слух, не выходя из игры).
+func set_new_sounds(on: bool) -> void:
+	if on == new_sounds:
+		return
+	new_sounds = on
+	_entries.clear()
+	for n in REG.SOUNDS:
+		if REG.SOUNDS[n].has("new"):
+			_streams.erase(n)
+			_last_variant.erase(n)
+	# Постоянные источники держат поток у себя (хор ангела)
+	for em in _emitters:
+		if is_instance_valid(em) and not em.one_shot and REG.SOUNDS.get(em.sound_name, {}).has("new"):
+			em.set_stream(get_stream(em.sound_name))
+			em.resume()
+	new_sounds_changed.emit(on)
+
+
+## Звука раньше не было, а «Новые звуки» выключены: что играло на этом месте — [имя, opts] ("" — тишина).
+func _resolve(sound_name: String, opts: Dictionary) -> Array:
+	var was: Variant = REG.SOUNDS.get(sound_name, {}).get("was")
+	if new_sounds or was == null:
+		return [sound_name, opts]
+	if (was as Array).is_empty():
+		return ["", opts]
+	return [was[0], opts.merged(was[1], true)]
 
 
 ## Поток звука: случайный вариант, не повторяя предыдущий подряд.
@@ -206,7 +246,10 @@ func _unhandled_input(event: InputEvent) -> void:
 ## "reverb_gain" — доля звука в эхо (1 — полностью), "pitch" — своя высота (иначе случайный разброс из реестра).
 ## Разброс громкости ±"db_rand" дБ — из реестра.
 func play_3d(sound_name: String, pos: Vector3, opts := {}) -> SoundEmitter:
-	if not unlocked or int(_playing_3d.get(sound_name, 0)) >= MAX_SAME_3D:
+	var r := _resolve(sound_name, opts)
+	sound_name = r[0]
+	opts = r[1]
+	if sound_name == "" or not unlocked or int(_playing_3d.get(sound_name, 0)) >= MAX_SAME_3D:
 		return null
 	var stream := get_stream(sound_name)
 	if stream == null:
@@ -235,7 +278,10 @@ func play_3d(sound_name: String, pos: Vector3, opts := {}) -> SoundEmitter:
 ## Разовый звук не из точки (на свою шину из реестра): катсцены, интерфейс. opts: "db" — добавка громкости,
 ## "always" — звучит и на паузе (экран записки, журнал), "rise" — за сколько секунд нарастает от тишины до полной.
 func play_2d(sound_name: String, opts := {}) -> AudioStreamPlayer:
-	if not unlocked or int(_playing_2d.get(sound_name, 0)) >= MAX_SAME_2D:
+	var r := _resolve(sound_name, opts)
+	sound_name = r[0]
+	opts = r[1]
+	if sound_name == "" or not unlocked or int(_playing_2d.get(sound_name, 0)) >= MAX_SAME_2D:
 		return null
 	var stream := get_stream(sound_name)
 	if stream == null:

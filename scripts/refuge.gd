@@ -43,7 +43,11 @@ func _strike(kind: String) -> void:
 		_ring = 2.4
 		var at: Vector3 = targets[kind].global_position
 		for i in 3:
-			AudioManager.play_3d("bolt_clank", at, {"pitch": 0.74 + i * 0.06, "db": -3.0 * i})
+			# Чаша звенит сама (один удар); раньше звон изображали три удара засова
+			if i == 0:
+				AudioManager.play_3d("bronze_pan", at)
+			elif not AudioManager.new_sounds:
+				AudioManager.play_3d("bolt_clank", at, {"pitch": 0.74 + i * 0.06, "db": -3.0 * i})
 			NoiseSystem.make_noise(at, 18.0 - i * 2.0, "impact", self)
 			await get_tree().create_timer(0.55, false).timeout
 

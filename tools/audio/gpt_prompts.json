@@ -1,0 +1,1517 @@
+{
+ "партия 1": {
+  "заметка": "ChatGPT Sound. Trimmed, mixed, resampled, filtered, gain adjusted. Whisper reversed.",
+  "из каких дублей": {
+   "01_lamp_on": [
+    20,
+    15
+   ],
+   "02_lamp_on": [
+    20,
+    15
+   ],
+   "03_lamp_off": [
+    1,
+    21
+   ],
+   "04_lamp_off": [
+    1,
+    21
+   ],
+   "05_lamp_take": [
+    2,
+    22
+   ],
+   "06_throw_swing": [
+    23
+   ],
+   "07_throw_swing": [
+    23
+   ],
+   "08_throw_swing": [
+    23
+   ],
+   "09_hide_in": [
+    4,
+    25
+   ],
+   "10_hide_in": [
+    4,
+    25
+   ],
+   "11_hide_out": [
+    25,
+    5
+   ],
+   "12_hide_out": [
+    25,
+    5
+   ],
+   "13_chest_lid_open": [
+    26
+   ],
+   "14_chest_lid_close": [
+    6
+   ],
+   "15_boards_break": [
+    7,
+    11,
+    7
+   ],
+   "16_boards_break": [
+    7,
+    11,
+    7
+   ],
+   "17_well_winch": [
+    8,
+    29,
+    4
+   ],
+   "18_well_bucket": [
+    29,
+    9,
+    29
+   ],
+   "19_bronze_pan": [
+    30
+   ],
+   "20_bronze_pan": [
+    30
+   ],
+   "21_door_palm": [
+    11
+   ],
+   "22_door_palm": [
+    11
+   ],
+   "23_door_palm": [
+    11
+   ],
+   "24_door_palm": [
+    11
+   ],
+   "25_key_in_jar": [
+    12,
+    9
+   ],
+   "26_key_in_jar": [
+    12,
+    9
+   ],
+   "27_whisper": [
+    33
+   ],
+   "28_whisper": [
+    33
+   ],
+   "29_whisper": [
+    33
+   ],
+   "30_thud_far": [
+    14
+   ],
+   "31_thud_far": [
+    14
+   ],
+   "32_thud_far": [
+    14
+   ],
+   "33_thud_far": [
+    14
+   ],
+   "34_menu_move": [
+    15
+   ],
+   "35_menu_select": [
+    15,
+    20
+   ]
+  },
+  "запросы": {
+   "1": {
+    "секунд": 2,
+    "текст": "Isolated realistic dry close mic foley. Snuffing an oil flame under a cap. A little abrupt airy puff followed by a fine short wick sizzle. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.4,
+      "Snuffing an oil flame under a cap. A little abrupt airy puff followed by a fine short wick sizzle. Take 1"
+     ],
+     [
+      1.4,
+      1.8,
+      "Snuffing an oil flame under a cap. A little abrupt airy puff followed by a fine short wick sizzle. Take 2"
+     ]
+    ]
+   },
+   "2": {
+    "секунд": 0.9,
+    "текст": "Isolated realistic dry close mic foley. Lifting a small unglazed pottery oil lamp off limestone, gritty clay scrape and one tiny liquid slosh in its belly. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.7,
+      "Lifting a small unglazed pottery oil lamp off limestone, gritty clay scrape and one tiny liquid slosh in its belly. Take 1"
+     ]
+    ]
+   },
+   "4": {
+    "секунд": 3,
+    "текст": "Isolated realistic dry close mic foley. Scrambling into hiding on stone. Rapid coarse linen dragging, palms and knees scuff and pat limestone then abruptly still. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.9,
+      "Scrambling into hiding on stone. Rapid coarse linen dragging, palms and knees scuff and pat limestone then abruptly still. Take 1"
+     ],
+     [
+      1.9,
+      2.8,
+      "Scrambling into hiding on stone. Rapid coarse linen dragging, palms and knees scuff and pat limestone then abruptly still. Take 2"
+     ]
+    ]
+   },
+   "5": {
+    "секунд": 2.6,
+    "текст": "Isolated realistic dry close mic foley. Scrambling out of hiding. One palm pushes off stone and a quick linen garment swishes up. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.7,
+      "Scrambling out of hiding. One palm pushes off stone and a quick linen garment swishes up. Take 1"
+     ],
+     [
+      1.7,
+      2.4,
+      "Scrambling out of hiding. One palm pushes off stone and a quick linen garment swishes up. Take 2"
+     ]
+    ]
+   },
+   "6": {
+    "секунд": 2.4,
+    "текст": "Isolated realistic dry close mic foley. A heavy cedar storage chest lid. First opening then closing, dry old wood. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.6,
+      "Lift the heavy lid, brief rising creak of dry wooden hinges."
+     ],
+     [
+      1.6,
+      2.2,
+      "Solid muted deep wooden clunk as the lid seats in its frame."
+     ]
+    ]
+   },
+   "7": {
+    "секунд": 3.2,
+    "текст": "Isolated realistic dry close mic foley. A rock punches through rotten dry wooden planks. Sudden splintering crunch followed by small loose chips scattering on flagstone. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1,
+      "A rock punches through rotten dry wooden planks. Sudden splintering crunch followed by small loose chips scattering on flagstone. Take 1"
+     ],
+     [
+      2,
+      3,
+      "A rock punches through rotten dry wooden planks. Sudden splintering crunch followed by small loose chips scattering on flagstone. Take 2"
+     ]
+    ]
+   },
+   "8": {
+    "секунд": 2.6,
+    "текст": "Isolated realistic dry close mic foley. Wooden well windlass winding under load, two uneven strained woody creaks, hemp rope rasp and a few small water drips from rising bucket. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      2.4,
+      "Wooden well windlass winding under load, two uneven strained woody creaks, hemp rope rasp and a few small water drips from rising bucket. Take 1"
+     ]
+    ]
+   },
+   "9": {
+    "секунд": 1.2,
+    "текст": "Isolated realistic dry close mic foley. Wet wooden bucket knocks once against limestone well rim, hollow woody knock then a tiny splash and droplets. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1,
+      "Wet wooden bucket knocks once against limestone well rim, hollow woody knock then a tiny splash and droplets. Take 1"
+     ]
+    ]
+   },
+   "11": {
+    "секунд": 4.6,
+    "текст": "Isolated realistic dry close mic foley. Single bare palm slaps a thick solid timber door, skin smack with weighty woody thump. One hit per take. 4 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.35,
+      "Single bare palm slaps a thick solid timber door, skin smack with weighty woody thump. One hit per take. Take 1"
+     ],
+     [
+      1.35,
+      1.7,
+      "Single bare palm slaps a thick solid timber door, skin smack with weighty woody thump. One hit per take. Take 2"
+     ],
+     [
+      2.7,
+      3.05,
+      "Single bare palm slaps a thick solid timber door, skin smack with weighty woody thump. One hit per take. Take 3"
+     ],
+     [
+      4.05,
+      4.4,
+      "Single bare palm slaps a thick solid timber door, skin smack with weighty woody thump. One hit per take. Take 4"
+     ]
+    ]
+   },
+   "12": {
+    "секунд": 2.4,
+    "текст": "Isolated realistic dry close mic foley. A single little bronze key rattles inside a closed earthenware jar, muffled double clink with hollow clay body. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.6,
+      "A single little bronze key rattles inside a closed earthenware jar, muffled double clink with hollow clay body. Take 1"
+     ],
+     [
+      1.6,
+      2.2,
+      "A single little bronze key rattles inside a closed earthenware jar, muffled double clink with hollow clay body. Take 2"
+     ]
+    ]
+   },
+   "14": {
+    "секунд": 9.2,
+    "текст": "Isolated realistic dry close mic foley. Heavy muffled impact behind houses. One massive dull wooden beam hitting earth with a short grainy low-mid body fading naturally, subdued, no explosion. 4 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.5,
+      "Heavy muffled impact behind houses. One massive dull wooden beam hitting earth with a short grainy low-mid body fading naturally, subdued, no explosion. Take 1"
+     ],
+     [
+      2.5,
+      4,
+      "Heavy muffled impact behind houses. One massive dull wooden beam hitting earth with a short grainy low-mid body fading naturally, subdued, no explosion. Take 2"
+     ],
+     [
+      5,
+      6.5,
+      "Heavy muffled impact behind houses. One massive dull wooden beam hitting earth with a short grainy low-mid body fading naturally, subdued, no explosion. Take 3"
+     ],
+     [
+      7.5,
+      9,
+      "Heavy muffled impact behind houses. One massive dull wooden beam hitting earth with a short grainy low-mid body fading naturally, subdued, no explosion. Take 4"
+     ]
+    ]
+   },
+   "15": {
+    "секунд": 2.2,
+    "текст": "Isolated realistic dry close mic foley. Tiny organic fire sounds, restrained menu cues. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.5,
+      "Single tiny dry click of a glowing coal cracking, very brief."
+     ],
+     [
+      1.5,
+      2,
+      "Little bright warm flame flares and subsides with a soft puff."
+     ]
+    ]
+   },
+   "20": {
+    "секунд": 3.4,
+    "текст": "Isolated realistic dry close mic foley. Two DISTINCT short soft fire whooshes, one at the beginning and one near the end. Fwoof! pause. Fwoof! A match flame suddenly catches a small pool of oil with a warm breathy airy burst of flame. No tapping or striking. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.1,
+      "Soft brief fiery whoof with a light crackle."
+     ],
+     [
+      2.1,
+      3.2,
+      "Another separate puff of igniting flame, slightly fuller."
+     ]
+    ]
+   },
+   "21": {
+    "секунд": 2.8,
+    "текст": "Isolated realistic dry close mic foley. Two isolated brief fine hissing sounds like a wet wick being extinguished, soft pssss, one second silence, another pssst. Natural hot steam sizzle, very small. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.8,
+      "Two isolated brief fine hissing sounds like a wet wick being extinguished, soft pssss, one second silence, another pssst. Natural hot steam sizzle, very small. Take 1"
+     ],
+     [
+      1.8,
+      2.6,
+      "Two isolated brief fine hissing sounds like a wet wick being extinguished, soft pssss, one second silence, another pssst. Natural hot steam sizzle, very small. Take 2"
+     ]
+    ]
+   },
+   "22": {
+    "секунд": 3.6,
+    "текст": "Isolated realistic dry close mic foley. Small quantity of viscous liquid sloshes in a little clay bowl as it is lifted, hear a small distinct glug and a slosh. Liquid only. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.2,
+      "Small quantity of viscous liquid sloshes in a little clay bowl as it is lifted, hear a small distinct glug and a slosh. Liquid only. Take 1"
+     ],
+     [
+      2.2,
+      3.4,
+      "Small quantity of viscous liquid sloshes in a little clay bowl as it is lifted, hear a small distinct glug and a slosh. Liquid only. Take 2"
+     ]
+    ]
+   },
+   "23": {
+    "секунд": 4.6,
+    "текст": "Isolated realistic dry close mic foley. Three quick separate light linen fabric swishes, fsh, fsh, fsh, each quieter and softer than a whip, only airy sleeve cloth in motion. No hit. 3 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      0.8,
+      "Three quick separate light linen fabric swishes, fsh, fsh, fsh, each quieter and softer than a whip, only airy sleeve cloth in motion. No hit. Take 1"
+     ],
+     [
+      1.8,
+      2.6,
+      "Three quick separate light linen fabric swishes, fsh, fsh, fsh, each quieter and softer than a whip, only airy sleeve cloth in motion. No hit. Take 2"
+     ],
+     [
+      3.6,
+      4.4,
+      "Three quick separate light linen fabric swishes, fsh, fsh, fsh, each quieter and softer than a whip, only airy sleeve cloth in motion. No hit. Take 3"
+     ]
+    ]
+   },
+   "25": {
+    "секунд": 3.8,
+    "текст": "Isolated realistic dry close mic foley. Two separate bursts of hurried human movement on rough stone floor, hands push off, clothing swishes upward. Rustle and scuff, then silence, then another rustle and scuff. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.3,
+      "Two separate bursts of hurried human movement on rough stone floor, hands push off, clothing swishes upward. Rustle and scuff, then silence, then another rustle and scuff. Take 1"
+     ],
+     [
+      2.3,
+      3.6,
+      "Two separate bursts of hurried human movement on rough stone floor, hands push off, clothing swishes upward. Rustle and scuff, then silence, then another rustle and scuff. Take 2"
+     ]
+    ]
+   },
+   "26": {
+    "секунд": 3.6,
+    "текст": "Isolated realistic dry close mic foley. Two separate old wooden hinge squeaks. Strained creaking and groaning of a wooden trunk lid being raised slowly, wood on wood friction only, no slam. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.2,
+      "Two separate old wooden hinge squeaks. Strained creaking and groaning of a wooden trunk lid being raised slowly, wood on wood friction only, no slam. Take 1"
+     ],
+     [
+      2.2,
+      3.4,
+      "Two separate old wooden hinge squeaks. Strained creaking and groaning of a wooden trunk lid being raised slowly, wood on wood friction only, no slam. Take 2"
+     ]
+    ]
+   },
+   "29": {
+    "секунд": 3.6,
+    "текст": "Isolated realistic dry close mic foley. A wooden pail full of water hits a stone with a heavy wet clunk, liquid sloshes over its rim, then distinct droplets falling into water, small splash and dripping. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      1.2,
+      "A wooden pail full of water hits a stone with a heavy wet clunk, liquid sloshes over its rim, then distinct droplets falling into water, small splash and dripping. Take 1"
+     ],
+     [
+      2.2,
+      3.4,
+      "A wooden pail full of water hits a stone with a heavy wet clunk, liquid sloshes over its rim, then distinct droplets falling into water, small splash and dripping. Take 2"
+     ]
+    ]
+   },
+   "30": {
+    "секунд": 6,
+    "текст": "Isolated realistic dry close mic foley. Two separate single heavy resonant CLANGS, stone hits a very large deep bronze cooking cauldron, low rich rattling vibrating bronze bell-like resonance trails away for two seconds each. Lower weightier pitch than cutlery. 2 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      2.4,
+      "Two separate single heavy resonant CLANGS, stone hits a very large deep bronze cooking cauldron, low rich rattling vibrating bronze bell-like resonance trails away for two seconds each. Lower weightier pitch than cutlery. Take 1"
+     ],
+     [
+      3.4,
+      5.8,
+      "Two separate single heavy resonant CLANGS, stone hits a very large deep bronze cooking cauldron, low rich rattling vibrating bronze bell-like resonance trails away for two seconds each. Lower weightier pitch than cutlery. Take 2"
+     ]
+    ]
+   },
+   "33": {
+    "секунд": 8.8,
+    "текст": "Isolated realistic dry close mic foley. Foley of continuous very close breathy unintelligible human whispering, a stream of voiceless opaque murmuring and fluttering consonants, no discernible words or language, right against the microphone, clearly audible. Three separate short bursts of the whisper texture. 3 separate different takes, exactly one second of complete silence between each. Immediate onset. Quiet noise floor. No ambience, reverb, music, speech, hum or modern objects. Clear midrange.",
+    "части": [
+     [
+      0,
+      2.2,
+      "Foley of continuous very close breathy unintelligible human whispering, a stream of voiceless opaque murmuring and fluttering consonants, no discernible words or language, right against the microphone, clearly audible. Three separate short bursts of the whisper texture. Take 1"
+     ],
+     [
+      3.2,
+      5.4,
+      "Foley of continuous very close breathy unintelligible human whispering, a stream of voiceless opaque murmuring and fluttering consonants, no discernible words or language, right against the microphone, clearly audible. Three separate short bursts of the whisper texture. Take 2"
+     ],
+     [
+      6.4,
+      8.6,
+      "Foley of continuous very close breathy unintelligible human whispering, a stream of voiceless opaque murmuring and fluttering consonants, no discernible words or language, right against the microphone, clearly audible. Three separate short bursts of the whisper texture. Take 3"
+     ]
+    ]
+   }
+  }
+ },
+ "партия 2": {
+  "заметка": "ChatGPT Sound. Layers: take, start, duration, playback speed, relative gain, offset, low and high cut (Hz). Long = take 0 stretched at constant pitch to fit 10 s. Trimmed, mixed, resampled, filtered, gain adjusted.",
+  "из каких дублей": {
+   "01_angel_chord": [
+    [
+     "long",
+     0.02,
+     10,
+     1,
+     1,
+     0,
+     45,
+     14500
+    ]
+   ],
+   "02_angel_open": [
+    [
+     11,
+     0.21,
+     2.4,
+     1,
+     1,
+     0,
+     119,
+     13000
+    ]
+   ],
+   "03_angel_open": [
+    [
+     11,
+     3.48,
+     2.4,
+     0.89,
+     1,
+     0,
+     119,
+     13000
+    ]
+   ],
+   "04_angel_burn": [
+    [
+     12,
+     0.1,
+     2.22,
+     1,
+     1,
+     0,
+     80,
+     15500
+    ],
+    [
+     2,
+     0.18,
+     1.92,
+     0.91,
+     0.44,
+     0.03,
+     110,
+     17000
+    ],
+    [
+     12,
+     2.12,
+     1.24,
+     0.85,
+     0.096,
+     2.58,
+     470,
+     18000
+    ],
+    [
+     2,
+     1.3,
+     0.52,
+     1.1,
+     0.068,
+     2.94,
+     550,
+     18000
+    ]
+   ],
+   "05_angel_scrape": [
+    [
+     13,
+     0.17,
+     0.76,
+     0.85,
+     1,
+     0,
+     110,
+     14500
+    ],
+    [
+     3,
+     0.45,
+     0.54,
+     1.24,
+     0.23,
+     0.015,
+     170,
+     13400
+    ]
+   ],
+   "06_angel_scrape": [
+    [
+     13,
+     1.95,
+     0.76,
+     1.03,
+     1,
+     0,
+     110,
+     14500
+    ],
+    [
+     3,
+     3.48,
+     0.54,
+     1.24,
+     0.23,
+     0.015,
+     170,
+     13400
+    ]
+   ],
+   "07_angel_scrape": [
+    [
+     13,
+     3.94,
+     0.76,
+     0.96,
+     1,
+     0,
+     110,
+     14500
+    ],
+    [
+     3,
+     0.45,
+     0.54,
+     1.24,
+     0.23,
+     0.015,
+     170,
+     13400
+    ]
+   ],
+   "08_angel_scrape": [
+    [
+     13,
+     5.95,
+     0.76,
+     1.02,
+     1,
+     0,
+     110,
+     14500
+    ],
+    [
+     3,
+     3.48,
+     0.54,
+     1.24,
+     0.23,
+     0.015,
+     170,
+     13400
+    ]
+   ],
+   "09_angel_scrape": [
+    [
+     13,
+     7.95,
+     0.76,
+     1.17,
+     1,
+     0,
+     110,
+     14500
+    ],
+    [
+     3,
+     0.45,
+     0.54,
+     1.24,
+     0.23,
+     0.015,
+     170,
+     13400
+    ]
+   ],
+   "10_angel_wings_near": [
+    [
+     4,
+     0.77,
+     1.78,
+     0.91,
+     1,
+     0,
+     75,
+     14800
+    ],
+    [
+     5,
+     0.12,
+     0.58,
+     0.55,
+     0.23,
+     0.09,
+     140,
+     13000
+    ],
+    [
+     15,
+     6.11,
+     0.8,
+     0.58,
+     0.08,
+     0.23,
+     120,
+     12500
+    ]
+   ],
+   "11_angel_wings_near": [
+    [
+     14,
+     2.13,
+     1.18,
+     0.79,
+     1,
+     0,
+     90,
+     16000
+    ],
+    [
+     5,
+     3.015,
+     0.7,
+     0.52,
+     0.33,
+     0.16,
+     220,
+     15700
+    ],
+    [
+     4,
+     1.37,
+     0.98,
+     1,
+     0.29,
+     0.45,
+     110,
+     14500
+    ]
+   ],
+   "12_angel_lid": [
+    [
+     15,
+     0.15,
+     0.69,
+     0.89,
+     1,
+     0,
+     140,
+     14500
+    ],
+    [
+     5,
+     0.1,
+     0.6,
+     1,
+     0.41,
+     0,
+     160,
+     15000
+    ]
+   ],
+   "13_angel_lid": [
+    [
+     15,
+     2.26,
+     0.69,
+     0.83,
+     1,
+     0,
+     140,
+     14500
+    ],
+    [
+     5,
+     3.01,
+     0.6,
+     1,
+     0.41,
+     0,
+     160,
+     15000
+    ]
+   ],
+   "14_angel_lid": [
+    [
+     15,
+     4.16,
+     0.69,
+     0.88,
+     1,
+     0,
+     140,
+     14500
+    ],
+    [
+     5,
+     0.1,
+     0.6,
+     1,
+     0.41,
+     0,
+     160,
+     15000
+    ]
+   ],
+   "15_angel_lid": [
+    [
+     15,
+     6.16,
+     0.69,
+     1,
+     1,
+     0,
+     140,
+     14500
+    ],
+    [
+     5,
+     3.01,
+     0.6,
+     1,
+     0.41,
+     0,
+     160,
+     15000
+    ]
+   ]
+  },
+  "запросы": {
+   "0": {
+    "секунд": 10,
+    "текст": "Instrumental sound design for a sacred apparition. One single impossibly beautiful pure stable C major chord held for the entire ten seconds, C E G doubled in several octaves with C bass. A consort of bowed glass harmonica with an ethereal wordless choir-like rounded ah timbre, velvety highs and warm clear middle. Start very soft immediately, swell smoothly for two seconds, sustain completely still through 8.5 seconds, fade to silence over final 1.5 seconds. Dry intimate studio, fixed pitch, absolutely no melody, no chord change, no beat, no vibrato, no detuning, no vocals, no ambience or reverb."
+   },
+   "2": {
+    "секунд": 4,
+    "текст": "Sudden rush of intensely hot white fire engulfing cloth, a short fierce flame roar collapses into searing hiss, cuts to silence, then very fine dry ash patters onto stone. Intimate scale, no scream, no explosion. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. ",
+    "части": [
+     [
+      0,
+      1.15,
+      "Immediate intense rush of flame."
+     ],
+     [
+      1.15,
+      2.1,
+      "Brief sizzling hiss dies abruptly."
+     ],
+     [
+      2.1,
+      2.6,
+      "Silence."
+     ],
+     [
+      2.6,
+      4,
+      "Tiny ash flakes and grit sprinkle on stone."
+     ]
+    ]
+   },
+   "3": {
+    "секунд": 6.8,
+    "текст": "Five distinct, separated single rasps of the stiff shafts of enormous dry bird feathers dragging across coarse limestone. Hooked quill tips scrape and skip, fibrous bristly scratch with a little stone grit. No metal or footsteps. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 5 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      0.5,
+      "One isolated quill scraping stone, variation 1"
+     ],
+     [
+      1.5,
+      2,
+      "One isolated quill scraping stone, variation 2"
+     ],
+     [
+      3,
+      3.5,
+      "One isolated quill scraping stone, variation 3"
+     ],
+     [
+      4.5,
+      5,
+      "One isolated quill scraping stone, variation 4"
+     ],
+     [
+      6,
+      6.5,
+      "One isolated quill scraping stone, variation 5"
+     ]
+    ]
+   },
+   "4": {
+    "секунд": 4.3,
+    "текст": "Two separate takes of a pair of enormous feathered wings folding shut around the microphone. Each is one big enveloping heavy fwoomp of displaced air wrapped in layers of dry ruffling flight feathers brushing very close. Solid organic texture, no flapping rhythm. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 2 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      1.5,
+      "One isolated heavy feathered wing closure, variation 1"
+     ],
+     [
+      2.5,
+      4,
+      "One isolated heavy feathered wing closure, variation 2"
+     ]
+    ]
+   },
+   "5": {
+    "секунд": 5.3,
+    "текст": "Four isolated single quick bird wing flicks, dry stiff flight feathers suddenly spreading open. Crisp bristly fwrrt, tiny rattle of quills. Delicate articulated texture, close and light, no bird calls. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 4 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      0.5,
+      "One isolated light stiff feather fan opening, variation 1"
+     ],
+     [
+      1.5,
+      2,
+      "One isolated light stiff feather fan opening, variation 2"
+     ],
+     [
+      3,
+      3.5,
+      "One isolated light stiff feather fan opening, variation 3"
+     ],
+     [
+      4.5,
+      5,
+      "One isolated light stiff feather fan opening, variation 4"
+     ]
+    ]
+   },
+   "11": {
+    "секунд": 6.3,
+    "текст": "Two separate eerie physical sound effects. Sudden vacuum rush of air into a hollow cavity, a dull powerful bass knock then a fading cold high glassy harmonic resonance like a wet finger on a rim. No human breathing, no mouths. Each lasts two seconds. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 2 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      2.35,
+      "Reverse wind suction, low impact and sustained thin icy ringing tail."
+     ],
+     [
+      3.5,
+      5.85,
+      "Reverse wind suction, low impact and sustained thin icy ringing tail."
+     ]
+    ]
+   },
+   "12": {
+    "секунд": 4,
+    "текст": "A four second close recording of a ferocious rushing flame hissing out, followed after a short silence by very audible fine powder and cinders spilling on stone in a soft scattered patter. The final second is entirely dry crackling particles of ash landing in a little heap. No screams. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. ",
+    "части": [
+     [
+      0,
+      2,
+      "Roaring blast of white fire tapering into sizzling hiss."
+     ],
+     [
+      2,
+      2.5,
+      "Quiet gap"
+     ],
+     [
+      2.5,
+      4,
+      "Audible shower of fine dry grit and ashes falling onto stone in the foreground."
+     ]
+    ]
+   },
+   "13": {
+    "секунд": 9.3,
+    "текст": "A series of five distinct short scratch strokes, one every two seconds, each a new angle. A stiff sharp quill dragged firmly and rapidly over rough stone. Several quick distinct scrrrk sounds in sequence, like a hard horn stylus dragged repeatedly along a gritty wall. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 5 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      1,
+      "One isolated quill scraping stone, variation 1"
+     ],
+     [
+      2,
+      3,
+      "One isolated quill scraping stone, variation 2"
+     ],
+     [
+      4,
+      5,
+      "One isolated quill scraping stone, variation 3"
+     ],
+     [
+      6,
+      7,
+      "One isolated quill scraping stone, variation 4"
+     ],
+     [
+      8,
+      9,
+      "One isolated quill scraping stone, variation 5"
+     ]
+    ]
+   },
+   "14": {
+    "секунд": 5.3,
+    "текст": "Enormous bird beats its wings twice, two separate huge downstrokes of weighty air whooshes, each followed by cascading crisp rustle of large feathers. One at start, one at end, a pause between. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 2 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      2,
+      "One isolated heavy feathered wing closure, variation 1"
+     ],
+     [
+      3,
+      5,
+      "One isolated heavy feathered wing closure, variation 2"
+     ]
+    ]
+   },
+   "15": {
+    "секунд": 7.3,
+    "текст": "Repeatedly flicking open a stiff fan of large dry eagle feathers four times in a row at regular intervals. Short crispy rapid rustling bursts, quills flex and bristle. Dry close microphone isolated foley for a quiet horror game. Clear midrange. No room tone, echo, reverb, music, voice, words, hum, mechanisms or electronic sounds. Exactly 4 distinct variations with one second of complete silence between each.",
+    "части": [
+     [
+      0,
+      1,
+      "One isolated light stiff feather fan opening, variation 1"
+     ],
+     [
+      2,
+      3,
+      "One isolated light stiff feather fan opening, variation 2"
+     ],
+     [
+      4,
+      5,
+      "One isolated light stiff feather fan opening, variation 3"
+     ],
+     [
+      6,
+      7,
+      "One isolated light stiff feather fan opening, variation 4"
+     ]
+    ]
+   }
+  }
+ },
+ "партия 3": {
+  "заметка": "ChatGPT Sound. Trimmed, mixed, resampled, filtered, gain adjusted. Crowds layered with crossfades.",
+  "из каких дублей": {
+   "crowd_panic": [
+    20,
+    1
+   ],
+   "crowd_stampede": [
+    1
+   ],
+   "body_fall": [
+    2,
+    24,
+    3
+   ],
+   "hit_head": [
+    3,
+    2
+   ],
+   "grab": [
+    24,
+    4
+   ],
+   "hit_wet": [
+    5,
+    25,
+    2
+   ],
+   "heartbeat": [
+    6,
+    26
+   ],
+   "pot_wobble": [
+    27,
+    7
+   ],
+   "wood_fall": [
+    8,
+    9
+   ],
+   "wood_clack": [
+    9
+   ],
+   "breath_tired": [
+    10,
+    30
+   ],
+   "breath_calm": [
+    11,
+    31
+   ]
+  },
+  "запросы": {
+   "1": {
+    "секунд": 32,
+    "текст": "Wide stereo continuous stampede of hundreds of human feet running in thin leather sandals on limestone paving. Countless overlapping uneven rapid dry slaps, scuffs and footfalls filling the stereo field in chaotic waves. Only feet, no voices, no animals, no rain, no isolated runner, no rhythm. Consistent dense seamless loop already underway at first and last frame. Realistic dry isolated outdoor recording for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Start immediately."
+   },
+   "2": {
+    "секунд": 7.2,
+    "текст": "Single full weight of a linen clothed adult body falling hard on stone pavement, heavy soft double thump with a little cloth scuff, no vocalization. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 4 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.98,
+      "Variation 1: Single full weight of a linen clothed adult body falling hard on stone pavement, heavy soft double thump with a little cloth scuff, no vocalization."
+     ],
+     [
+      1.98,
+      2.96,
+      "Variation 2: Single full weight of a linen clothed adult body falling hard on stone pavement, heavy soft double thump with a little cloth scuff, no vocalization."
+     ],
+     [
+      3.96,
+      4.94,
+      "Variation 3: Single full weight of a linen clothed adult body falling hard on stone pavement, heavy soft double thump with a little cloth scuff, no vocalization."
+     ],
+     [
+      5.94,
+      6.92,
+      "Variation 4: Single full weight of a linen clothed adult body falling hard on stone pavement, heavy soft double thump with a little cloth scuff, no vocalization."
+     ]
+    ]
+   },
+   "3": {
+    "секунд": 0.8,
+    "текст": "One very close muffled heavy bonk as a head hits solid limestone. Dense dull short impact with low midrange weight, no crack, no gore. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Start immediately."
+   },
+   "4": {
+    "секунд": 4.9,
+    "текст": "Sudden strong hands grab rough linen at the shoulders, sharp grip and short forceful tug on a tunic collar, coarse fabric crunch, no tearing. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.9,
+      "Variation 1: Sudden strong hands grab rough linen at the shoulders, sharp grip and short forceful tug on a tunic collar, coarse fabric crunch, no tearing."
+     ],
+     [
+      1.9,
+      2.8,
+      "Variation 2: Sudden strong hands grab rough linen at the shoulders, sharp grip and short forceful tug on a tunic collar, coarse fabric crunch, no tearing."
+     ],
+     [
+      3.8,
+      4.7,
+      "Variation 3: Sudden strong hands grab rough linen at the shoulders, sharp grip and short forceful tug on a tunic collar, coarse fabric crunch, no tearing."
+     ]
+    ]
+   },
+   "5": {
+    "секунд": 8.5,
+    "текст": "One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 5 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.85,
+      "Variation 1: One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing."
+     ],
+     [
+      1.85,
+      2.7,
+      "Variation 2: One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing."
+     ],
+     [
+      3.7,
+      4.55,
+      "Variation 3: One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing."
+     ],
+     [
+      5.55,
+      6.4,
+      "Variation 4: One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing."
+     ],
+     [
+      7.4,
+      8.25,
+      "Variation 5: One blunt damp impact, a heavy stone knocks against wet leather, short meaty muted slap with a little moisture. Subtle and weighty, no splashing."
+     ]
+    ]
+   },
+   "6": {
+    "секунд": 4.8,
+    "текст": "One natural human heartbeat doublet, distinctly two soft pulses lub-dub very close together then silence. Warm organic thumps heard through a stethoscope, audible midrange, no breath. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.85,
+      "Variation 1: One natural human heartbeat doublet, distinctly two soft pulses lub-dub very close together then silence. Warm organic thumps heard through a stethoscope, audible midrange, no breath."
+     ],
+     [
+      1.85,
+      2.7,
+      "Variation 2: One natural human heartbeat doublet, distinctly two soft pulses lub-dub very close together then silence. Warm organic thumps heard through a stethoscope, audible midrange, no breath."
+     ],
+     [
+      3.7,
+      4.55,
+      "Variation 3: One natural human heartbeat doublet, distinctly two soft pulses lub-dub very close together then silence. Warm organic thumps heard through a stethoscope, audible midrange, no breath."
+     ]
+    ]
+   },
+   "7": {
+    "секунд": 8.4,
+    "текст": "Small hollow unglazed terracotta jug tips on its side, rattles and rolls a little on stone, quick dwindling hollow earthenware wobble. No breaking. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 4 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.3,
+      "Variation 1: Small hollow unglazed terracotta jug tips on its side, rattles and rolls a little on stone, quick dwindling hollow earthenware wobble. No breaking."
+     ],
+     [
+      2.3,
+      3.6,
+      "Variation 2: Small hollow unglazed terracotta jug tips on its side, rattles and rolls a little on stone, quick dwindling hollow earthenware wobble. No breaking."
+     ],
+     [
+      4.6,
+      5.9,
+      "Variation 3: Small hollow unglazed terracotta jug tips on its side, rattles and rolls a little on stone, quick dwindling hollow earthenware wobble. No breaking."
+     ],
+     [
+      6.9,
+      8.2,
+      "Variation 4: Small hollow unglazed terracotta jug tips on its side, rattles and rolls a little on stone, quick dwindling hollow earthenware wobble. No breaking."
+     ]
+    ]
+   },
+   "8": {
+    "секунд": 7.8,
+    "текст": "Small three legged wooden stool falls over on limestone floor, solid knocking wood, brief uneven second bounce then rests. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 4 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.15,
+      "Variation 1: Small three legged wooden stool falls over on limestone floor, solid knocking wood, brief uneven second bounce then rests."
+     ],
+     [
+      2.15,
+      3.3,
+      "Variation 2: Small three legged wooden stool falls over on limestone floor, solid knocking wood, brief uneven second bounce then rests."
+     ],
+     [
+      4.3,
+      5.45,
+      "Variation 3: Small three legged wooden stool falls over on limestone floor, solid knocking wood, brief uneven second bounce then rests."
+     ],
+     [
+      6.45,
+      7.6,
+      "Variation 4: Small three legged wooden stool falls over on limestone floor, solid knocking wood, brief uneven second bounce then rests."
+     ]
+    ]
+   },
+   "9": {
+    "секунд": 7.3,
+    "текст": "One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 5 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.6,
+      "Variation 1: One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap."
+     ],
+     [
+      1.6,
+      2.2,
+      "Variation 2: One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap."
+     ],
+     [
+      3.2,
+      3.8,
+      "Variation 3: One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap."
+     ],
+     [
+      4.8,
+      5.4,
+      "Variation 4: One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap."
+     ],
+     [
+      6.4,
+      7,
+      "Variation 5: One short light wooden clack of a little flat wooden writing tablet placed firmly on a stone surface, dry single tactile wood tap."
+     ]
+    ]
+   },
+   "10": {
+    "секунд": 16.4,
+    "текст": "One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 7 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.45,
+      "Variation 1: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      2.45,
+      3.9,
+      "Variation 2: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      4.9,
+      6.35,
+      "Variation 3: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      7.35,
+      8.8,
+      "Variation 4: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      9.8,
+      11.25,
+      "Variation 5: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      12.25,
+      13.7,
+      "Variation 6: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ],
+     [
+      14.7,
+      16.15,
+      "Variation 7: One short unvoiced breath cycle of a young adult man panting after running. Airy forced exhale immediately followed by quick inhale. Only breath, no throat sound or grunting."
+     ]
+    ]
+   },
+   "11": {
+    "секунд": 8.6,
+    "текст": "One very quiet restrained male nasal breath cycle, gentle short inhale then slightly longer soft exhale through nose, hiding motionless. Close detailed air, no vocal tone, no sniff. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      2.1,
+      "Variation 1: One very quiet restrained male nasal breath cycle, gentle short inhale then slightly longer soft exhale through nose, hiding motionless. Close detailed air, no vocal tone, no sniff."
+     ],
+     [
+      3.1,
+      5.2,
+      "Variation 2: One very quiet restrained male nasal breath cycle, gentle short inhale then slightly longer soft exhale through nose, hiding motionless. Close detailed air, no vocal tone, no sniff."
+     ],
+     [
+      6.2,
+      8.3,
+      "Variation 3: One very quiet restrained male nasal breath cycle, gentle short inhale then slightly longer soft exhale through nose, hiding motionless. Close detailed air, no vocal tone, no sniff."
+     ]
+    ]
+   },
+   "20": {
+    "секунд": 42,
+    "текст": "Stereo soundscape of a vast crowd of terrified people fleeing a disaster, dark low collective wailing in anguish and continuous fearful indistinct screaming across a city square. Dense overlapping fearful gasps, sobs, cries of distress, jostling and footsteps in every direction far from microphone. No happy voices, cheering, whistling, laughter, clapping, stadium or individual foreground sounds. Consistent level, already in progress, continues to the end. Realistic dry isolated outdoor recording for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Start immediately."
+   },
+   "24": {
+    "секунд": 5.9,
+    "текст": "Hands bunch up and violently pull a fistful of very coarse woven linen. Sustained loud rustling and stretching fabric for half a second. Only natural textile foley. No punch, impact or slap. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.2,
+      "Variation 1: Hands bunch up and violently pull a fistful of very coarse woven linen. Sustained loud rustling and stretching fabric for half a second. Only natural textile foley. No punch, impact or slap."
+     ],
+     [
+      2.2,
+      3.4,
+      "Variation 2: Hands bunch up and violently pull a fistful of very coarse woven linen. Sustained loud rustling and stretching fabric for half a second. Only natural textile foley. No punch, impact or slap."
+     ],
+     [
+      4.4,
+      5.6,
+      "Variation 3: Hands bunch up and violently pull a fistful of very coarse woven linen. Sustained loud rustling and stretching fabric for half a second. Only natural textile foley. No punch, impact or slap."
+     ]
+    ]
+   },
+   "25": {
+    "секунд": 8.5,
+    "текст": "A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 5 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.85,
+      "Variation 1: A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture."
+     ],
+     [
+      1.85,
+      2.7,
+      "Variation 2: A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture."
+     ],
+     [
+      3.7,
+      4.55,
+      "Variation 3: A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture."
+     ],
+     [
+      5.55,
+      6.4,
+      "Variation 4: A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture."
+     ],
+     [
+      7.4,
+      8.25,
+      "Variation 5: A flat stone slapped firmly onto soaking wet folded cloth. Close sharp damp splat, just a little water squirts out. Wet slap with a soft squelchy texture."
+     ]
+    ]
+   },
+   "26": {
+    "секунд": 5.2,
+    "текст": "Natural close human heart monitored with a contact microphone. Each beat is two successive soft, slightly scratchy muscular knocks in rapid succession, lub dub. Audible skin texture, clear in the midrange on a phone speaker, no electronic tone. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      0.97,
+      "Variation 1: Natural close human heart monitored with a contact microphone. Each beat is two successive soft, slightly scratchy muscular knocks in rapid succession, lub dub. Audible skin texture, clear in the midrange on a phone speaker, no electronic tone."
+     ],
+     [
+      1.97,
+      2.94,
+      "Variation 2: Natural close human heart monitored with a contact microphone. Each beat is two successive soft, slightly scratchy muscular knocks in rapid succession, lub dub. Audible skin texture, clear in the midrange on a phone speaker, no electronic tone."
+     ],
+     [
+      3.94,
+      4.91,
+      "Variation 3: Natural close human heart monitored with a contact microphone. Each beat is two successive soft, slightly scratchy muscular knocks in rapid succession, lub dub. Audible skin texture, clear in the midrange on a phone speaker, no electronic tone."
+     ]
+    ]
+   },
+   "27": {
+    "секунд": 8.3,
+    "текст": "Large empty low pitched clay crock tips and wobbles on its rim, rapid rolling rumble, hollow earthenware, gritty scrape as it rolls to a stop on the stone floor. No liquid, no breakage. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 4 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.25,
+      "Variation 1: Large empty low pitched clay crock tips and wobbles on its rim, rapid rolling rumble, hollow earthenware, gritty scrape as it rolls to a stop on the stone floor. No liquid, no breakage."
+     ],
+     [
+      2.25,
+      3.5,
+      "Variation 2: Large empty low pitched clay crock tips and wobbles on its rim, rapid rolling rumble, hollow earthenware, gritty scrape as it rolls to a stop on the stone floor. No liquid, no breakage."
+     ],
+     [
+      4.5,
+      5.75,
+      "Variation 3: Large empty low pitched clay crock tips and wobbles on its rim, rapid rolling rumble, hollow earthenware, gritty scrape as it rolls to a stop on the stone floor. No liquid, no breakage."
+     ],
+     [
+      6.75,
+      8,
+      "Variation 4: Large empty low pitched clay crock tips and wobbles on its rim, rapid rolling rumble, hollow earthenware, gritty scrape as it rolls to a stop on the stone floor. No liquid, no breakage."
+     ]
+    ]
+   },
+   "30": {
+    "секунд": 16.4,
+    "текст": "Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 7 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      1.45,
+      "Variation 1: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      2.45,
+      3.9,
+      "Variation 2: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      4.9,
+      6.35,
+      "Variation 3: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      7.35,
+      8.8,
+      "Variation 4: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      9.8,
+      11.25,
+      "Variation 5: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      12.25,
+      13.7,
+      "Variation 6: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ],
+     [
+      14.7,
+      16.15,
+      "Variation 7: Athletic young adult male panting through open mouth. Clearly audible strong inhale and exhale in every take, evenly loud air rushing both ways. Breath only, unvoiced, no throat or sigh. Natural short breaths close to studio microphone."
+     ]
+    ]
+   },
+   "31": {
+    "секунд": 9.6,
+    "текст": "Close microphone on a man's nostrils, breathing slowly and quietly through a closed mouth, one full cycle of inhale and exhale, two distinct soft airy nasal movements in and out per take. Almost silent breath control, no gasps or snoring. Realistic dry isolated close mic foley for a restrained ancient horror game, no room reverb or echo, no hum, music, words, modern objects, glass or machinery. Exactly 3 distinct single takes in succession. A full second of silence between takes.",
+    "части": [
+     [
+      0,
+      2.45,
+      "Variation 1: Close microphone on a man's nostrils, breathing slowly and quietly through a closed mouth, one full cycle of inhale and exhale, two distinct soft airy nasal movements in and out per take. Almost silent breath control, no gasps or snoring."
+     ],
+     [
+      3.45,
+      5.9,
+      "Variation 2: Close microphone on a man's nostrils, breathing slowly and quietly through a closed mouth, one full cycle of inhale and exhale, two distinct soft airy nasal movements in and out per take. Almost silent breath control, no gasps or snoring."
+     ],
+     [
+      6.9,
+      9.35,
+      "Variation 3: Close microphone on a man's nostrils, breathing slowly and quietly through a closed mouth, one full cycle of inhale and exhale, two distinct soft airy nasal movements in and out per take. Almost silent breath control, no gasps or snoring."
+     ]
+    ]
+   }
+  }
+ }
+}

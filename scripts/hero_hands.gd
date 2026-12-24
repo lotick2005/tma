@@ -171,7 +171,7 @@ func try_lamp() -> bool:
 	if _throw != Throw.NONE or not lamp_pickable():
 		return false
 	GameState.has_lamp = true
-	AudioManager.play_3d("stone_drop", lamp.global_position, {"db": -14.0, "pitch": 1.1})
+	AudioManager.play_3d("lamp_take", lamp.global_position)
 	if can_reach():
 		_arms.reach(lamp.global_position, null, false, lamp.global_transform, true)
 	lamp.queue_free()
@@ -279,6 +279,7 @@ func start_throw() -> void:
 func release_throw() -> void:
 	if _throw == Throw.CHARGE:
 		_throw = Throw.RELEASE
+		AudioManager.play_3d("throw_swing", _player.eye_camera().to_global(Vector3(-0.3, -0.1, -0.4)), {"occlude": false})
 
 
 func is_throwing() -> bool:

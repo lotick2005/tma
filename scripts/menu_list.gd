@@ -57,6 +57,17 @@ func select(i: int) -> void:
 	_place_flame()
 
 
+## Игрок сдвинул выбор: щелчок уголька (программный select — молча).
+func _move(i: int) -> void:
+	select(i)
+	_sound("menu_move")
+
+
+## Меню живёт и на паузе — звук тоже.
+func _sound(id: String) -> void:
+	AudioManager.play_2d(id, {"always": true})
+
+
 func set_flame_visible(on: bool) -> void:
 	if _flame:
 		_flame.visible = on
@@ -93,7 +104,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var k := item_at((event as InputEventMouseMotion).position)
 		if k >= 0 and k != selected:
-			select(k)
+			_move(k)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
@@ -102,6 +113,7 @@ func _input(event: InputEvent) -> void:
 		if k >= 0:
 			get_viewport().set_input_as_handled()
 			select(k)
+			_sound("menu_select")
 			activated.emit(k)
 		else:
 			if eat_outside:
@@ -111,11 +123,12 @@ func _input(event: InputEvent) -> void:
 		var key := (event as InputEventKey).physical_keycode
 		match key:
 			KEY_W, KEY_UP:
-				select(posmod(selected - 1, items.size()))
+				_move(posmod(selected - 1, items.size()))
 				get_viewport().set_input_as_handled()
 			KEY_S, KEY_DOWN:
-				select(posmod(selected + 1, items.size()))
+				_move(posmod(selected + 1, items.size()))
 				get_viewport().set_input_as_handled()
 			KEY_ENTER, KEY_KP_ENTER:
 				get_viewport().set_input_as_handled()
+				_sound("menu_select")
 				activated.emit(selected)

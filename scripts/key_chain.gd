@@ -481,10 +481,10 @@ func _shake_jar() -> void:
 	var at := jar.global_position + Vector3.UP * 0.35
 	AudioManager.play_3d("pot_wobble", at, {"db": -8.0})
 	NoiseSystem.make_noise(at, 1.5, "impact", self)
-	get_tree().create_timer(0.12).timeout.connect(func() -> void:
-		AudioManager.play_3d("bolt_clank", at, {"db": -16.0, "pitch": 1.9}))
-	get_tree().create_timer(0.34).timeout.connect(func() -> void:
-		AudioManager.play_3d("bolt_clank", at, {"db": -20.0, "pitch": 2.2}))
+	get_tree().create_timer(0.12).timeout.connect(func() -> void: AudioManager.play_3d("key_in_jar", at))
+	if not AudioManager.new_sounds:
+		get_tree().create_timer(0.34).timeout.connect(func() -> void:
+			AudioManager.play_3d("bolt_clank", at, {"db": -20.0, "pitch": 2.2}))
 	# Качнуть видимый меш (тело не трогаем: кувшин не должен упасть от руки)
 	var mi: Node3D = null
 	for c in jar.get_children():
