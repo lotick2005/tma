@@ -107,3 +107,5 @@
 «Модели персонажей созданы в Meshy (meshy.ai) — CC BY 4.0»
 «Анимации — Mixamo (Adobe)»
 «Часть анимаций — Universal Animation Library, Quaternius (quaternius.com) — CC0»
+
+- prop_tent, prop_tent_closed, prop_tent_fallen, prop_tent_command — собственные модели и текстуры, Blender, tools/models/camp.py.
