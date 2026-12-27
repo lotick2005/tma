@@ -67,6 +67,8 @@ extends Node
 ##       — свет в точке (создаётся, яркость плавно до energy); "remove": true — убрать;
 ##   {"title": "Выбраться из города"}                             — надпись задачи (появится и исчезнет сама);
 ##   {"pause": 2.0}                                               — пауза;
+##   {"until": "scene_over"}                                      — ждать, пока метод ctx.target не вернёт true
+##       (сцену ведёт сам target: прорыв, scripts/breakout.gd);
 ##   {"parallel": [шаг, шаг, …]}                                  — шаги одновременно, дальше — когда кончатся все;
 ##       у шага "background": true — его не ждут, он идёт, пока идут остальные (камера следит за бегущим);
 ##   {"steps": [шаг, шаг, …]}                                     — шаги по очереди (удобно внутри parallel);
@@ -87,6 +89,8 @@ var playing := false
 var skipping := false
 ## Номер запуска: abort() его меняет — шаги прерванной катсцены дальше не идут.
 var _gen := 0
+## Камеру в глазах ведёт само тело героя — шаг, крен, толчки (прорыв), а не проигрыватель.
+var free_eyes := false
 
 var _ctx := {}
 var _tweens: Array[Tween] = []
@@ -219,6 +223,7 @@ func abort() -> void:
 	_lens = null
 	_player = null
 	_ctx = {}
+	free_eyes = false
 	playing = false
 	skipping = false
 
@@ -278,6 +283,8 @@ func _exec(s: Dictionary) -> void:
 		await _run(s.steps)
 	elif s.has("pause"):
 		await _sleep(float(s.pause))
+	elif s.has("until"):
+		await _until(s.until)
 	elif s.has("shot"):
 		await _shot(s)
 	elif s.has("camera"):
@@ -316,6 +323,14 @@ func _exec(s: Dictionary) -> void:
 func _exec_counted(s: Dictionary, left: Array) -> void:
 	await _exec(s)
 	left[0] -= 1
+
+
+## Ждать, пока сцену ведёт target.
+func _until(method: String) -> void:
+	var target: Object = _ctx.get("target")
+	var gen := _gen
+	while not skipping and gen == _gen and is_instance_valid(target) and not target.call(method):
+		await get_tree().process_frame
 
 
 ## Пауза, которую прерывает пропуск.
@@ -534,7 +549,7 @@ func _apply_lens() -> void:
 		_roll + sin(t * 29.3 + 4.1) * 0.02 * a)
 	if _detached and _lens:
 		_lens.rotation = rot
-	elif _player:
+	elif _player and not free_eyes:
 		_player.eye_camera().rotation = rot
 
 

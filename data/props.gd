@@ -142,6 +142,10 @@ const PROPS := {
 	"cart": {"collide": Vector3(2.2, 0.94, 1.2), "model": "prop_cart", "stable": true, "upright_only": true},
 	# Телега на боку (завал в щели у скалы Антонии — CLAUDE.md §3): та же модель, повёрнута на бок (меш — PropLibrary)
 	"cart_side": {"collide": Vector3(2.2, 1.2, 0.94), "model": "prop_cart", "stable": true, "upright_only": true, "rot": "fixed"},
+	# Брусья того же завала: место по высоте — в меше (упёрты в стену и в скалу), каждый — отдельно
+	"gap_beam_a": {"collide": Vector3.ZERO, "on": ["over"], "rot": "fixed", "rest": false},
+	"gap_beam_b": {"collide": Vector3.ZERO, "on": ["over"], "rot": "fixed", "rest": false},
+	"gap_beam_c": {"collide": Vector3.ZERO, "on": ["over"], "rot": "fixed", "rest": false},
 	# Плита облицовки скалы Антонии, выбитая землетрясением: лежит у подножия (крупная — с коллизией)
 	"cladding_slab": {"collide": Vector3(1.5, 0.32, 0.95), "stable": true, "upright_only": true},
 	# Мёртвый осёл на боку с вьючным седлом и корзинами (1,6 × 0,8 м): у повозки у ворот — «бежали и бросили»
@@ -440,11 +444,16 @@ const SETS := {
 		["shield_leaning", -4.5, 1.6, null, {"on": "prop"}], ["shield", -3.2, 6.7, 15.0], ["shield", -2.1, 7.1, 70.0], ["shield", -4.5, 7.2, 160.0],
 		["spear_broken", -1.6, 6.2, 30.0], ["spear_broken", 3.6, 6.6, 110.0], ["helmet", -1.2, 7.4, 40.0], ["helmet", 4.4, 5.6, 200.0],
 		["cloak", 2.5, 6.9, 20.0]],
-	# Завал в щели между стеной у ворот Антонии и скалой (землетрясение): телега на боку вдоль щели, перед ней рогатки,
-	# щиты стеной у телеги, обломок копья у рогаток. Точка — южное устье щели, −Z — на север.
-	"gap_barricade": [["cart_side", 0.0, -0.3, 90.0, {"no_shift": true, "scale": 0.8}], ["stakes", 0.0, 1.8, 90.0, {"no_shift": true}],
-		["shield_leaning", -0.3, 0.6, null, {"on": "prop"}], ["shield_leaning", 0.3, 0.65, null, {"on": "prop"}],
-		["spear_broken", -0.6, 2.7, 20.0]],
+	# Завал в щели между стеной у ворот Антонии и скалой (землетрясение): во всю ширину щели и в рост — телега на боку
+	# поперёк, над ней брусья крест-накрест (упёрты в стену и в скалу), перед ней ящики, щиты прислонены к ящикам.
+	# Точка — южное устье щели, −Z — на север. В концовке уровня 1 герой разбирает его сам (scripts/breakout.gd).
+	"gap_barricade": [["cart_side", 0.0, -0.66, 0.0, {"no_shift": true, "scale": 0.8}],
+		["gap_beam_a", 0.0, 0.2, 0.0, {"solo": true}], ["gap_beam_b", 0.0, 0.08, 0.0, {"solo": true}], ["gap_beam_c", 0.0, -0.06, 0.0, {"solo": true}],
+		["crate", -0.57, 0.56, 4.0, {"no_shift": true}], ["crate", -0.57, 0.56, -7.0, {"on": "stack"}],
+		["crate", 0.5, 0.55, -5.0, {"no_shift": true}],
+		["sack", -0.03, 0.5, 0.0, {"no_shift": true}],
+		["shield_leaning", -0.5, 1.0, null, {"on": "prop"}], ["shield_leaning", 0.5, 1.05, null, {"on": "prop"}],
+		["spear_broken", -0.9, 1.9, 70.0]],
 	# Жаровни у ворот: по две с каждой стороны створок, одна опрокинута
 	"gate_braziers": [["brazier", -2.9, 1.5, 0.0], ["brazier", -3.3, 2.7, 0.0], ["brazier", 2.9, 1.5, 0.0], ["brazier_overturned", 3.4, 2.8, 120.0]],
 	# Рогатки поперёк подхода от N4 (точка — середина подхода): две стоят по краям, две опрокинуты и сдвинуты в проход

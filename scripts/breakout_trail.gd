@@ -195,12 +195,40 @@ func build(b: LevelBuilder, mats: Dictionary) -> void:
 	_chasm_ends(rock)
 	rock.generate_normals()
 	ground.generate_normals()
-	b.add_mesh(rock.commit(), Transform3D(), mats.rock)
-	b.add_mesh(ground.commit(), Transform3D(), mats.earth)
+	_add_parts(b, rock.commit(), mats.rock)
+	_add_parts(b, ground.commit(), mats.earth)
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(solid)
 	b.collision_shape(shape, Transform3D())
+
+
+## Меш — кусками по PART м: на один меш движок светит не больше восьми огней, а у тропы их больше.
+const PART := 10.0
+
+
+func _add_parts(b: LevelBuilder, mesh: ArrayMesh, mat: Material) -> void:
+	var src := mesh.surface_get_arrays(0)
+	var pts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var nrm: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = src[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = src[Mesh.ARRAY_INDEX] if src[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(pts.size()))
+	var parts := {}
+	for t in range(0, idx.size(), 3):
+		var z := (pts[idx[t]].z + pts[idx[t + 1]].z + pts[idx[t + 2]].z) / 3.0
+		var key := floori(z / PART)
+		if not parts.has(key):
+			parts[key] = SurfaceTool.new()
+			parts[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 3:
+			var v := idx[t + k]
+			parts[key].set_normal(nrm[v])
+			parts[key].set_uv(uvs[v])
+			parts[key].add_vertex(pts[v])
+	b.chunk = PART
+	for key in parts:
+		b.add_mesh(parts[key].commit(), Transform3D(), mat)
+	b.chunk = 0.0
 
 
 ## Линии сетки вдоль тропы: через метр, плюс края расселины и провала.

@@ -369,3 +369,30 @@ static func _door_bands(img: Image, bronze: Color, bands: int) -> void:
 			for y in [y0 - 2, y0 + band_h + 1]:
 				if y >= 0 and y < size:
 					img.set_pixel(x, y, bronze.lightened(0.2))
+
+
+## Римская черепица: ряды плоских плиток, по стыкам — валики; нижний край ряда тёмный. rows — рядов на плитку текстуры.
+static func roof_tiles(size: int, cols: int, rows: int, base: Color, seed: int = 1) -> ImageTexture:
+	var img := Image.create_empty(size, size, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var tone := {}
+	for r in rows:
+		for c in cols:
+			tone[Vector2i(c, r)] = rng.randf_range(-0.09, 0.08)
+	for y in size:
+		var v := float(y) / size * rows
+		var fv := v - floorf(v)
+		for x in size:
+			var u := float(x) / size * cols
+			var fu := u - floorf(u)
+			var k: float = tone[Vector2i(int(u), int(v))] + rng.randf_range(-0.025, 0.025)
+			# Валик на стыке плиток — светлее с одной стороны, темнее с другой
+			if fu < 0.26:
+				k += 0.1 * sin(fu / 0.26 * PI) - 0.09 * (fu / 0.26)
+			elif fu < 0.33:
+				k -= 0.13
+			if fv > 0.86:
+				k -= 0.17 * smoothstep(0.86, 1.0, fv)
+			img.set_pixel(x, y, Color(base.r + k, base.g + k * 0.8, base.b + k * 0.66))
+	return ImageTexture.create_from_image(img)

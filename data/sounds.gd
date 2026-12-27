@@ -482,6 +482,8 @@ const SOUNDS := {
 	"well_winch": {"file": "res://audio/well_winch_01.ogg", "bus": "SFX", "db": 3.0, "unit": 3.0, "range": 30.0, "was": ["wood_strain", {}]},
 	"well_bucket": {"file": "res://audio/well_bucket_01.ogg", "bus": "SFX", "db": 0.0, "unit": 2.5, "range": 25.0, "was": ["bolt_clank", {}]},
 	## Бронзовая чаша у рынка (refuge.gd): приманка, слышно далеко.
+	# Рог на плацу лагеря (уровень 2): слышен всему лагерю
+	"cornu_call": {"file": "res://audio/cornu_call_01.ogg", "bus": "SFX", "db": 2.0, "unit": 14.0, "range": 120.0, "was": []},
 	"bronze_pan": {"file": _BRONZE_PAN, "bus": "SFX", "db": 0.0, "unit": 5.0, "range": 50.0, "pitch": 0.03, "was": ["bolt_clank", {"pitch": 0.74}]},
 	## Ладонью в дверь (гость у пасхального дома, голос за дверью).
 	"door_palm": {"file": _DOOR_PALM, "bus": "SFX", "db": 1.5, "db_rand": 1.0, "unit": 4.0, "range": 45.0, "pitch": 0.04,

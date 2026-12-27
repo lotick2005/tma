@@ -1,18 +1,19 @@
 class_name Breakout
 extends Node3D
-## Прорыв — концовка уровня 1 в полной игре (этап 8, часть 1; CLAUDE.md §3 «Концовка уровня 1»). После креста над скалой
-## (scripts/demo_end.gd) сюда передаётся управление:
-##  1. TURN  — тишина, сзади топот босых ног, голову рывком разворачивает к решётке; чекпойнт breakout;
-##  2. RUN   — трое святых бегут по улице, герой в три рывка (ПКМ) растаскивает завал в щели (набор gap_barricade);
-##  3. SQUEEZE — протискивается сам, хватают за плечо, вырывается;
-##  4. TRAIL — тропа (scripts/breakout_trail.gd): толчок, руки из расселины, святой сверху, мостки, обвал;
-##  5. END   — удар в спину, падение, чернота; в тишине грузится уровень 2.
-## Святых ведёт сценарий, а не слух: по улице — по навмешу, по тропе — по её оси, скорость — от расстояния до героя.
-## Поймали — обычное «очнулся» у breakout: on_respawn() возвращает всё на места.
-## В сборке itch прорыва нет (tma/demo/end_at_gate): остаётся конец демо у ворот.
+## Прорыв — концовка уровня 1 в полной игре (этап 8; CLAUDE.md §3 «Концовка уровня 1»): катсцена из глаз героя.
+## Игрок ничего не делает — всё ведёт сценарий, поймать не могут. После креста над скалой (scripts/demo_end.gd):
+##  1. TURN    — сзади шаги; обернулся: в решётке, которую он сам открыл, стоят трое и молчат;
+##  2. GAP     — бежит к завалу в щели (набор gap_barricade) и разбирает его руками: щиты, ящик, брусья, телега; на
+##               грохот трое срываются с места;
+##  3. SQUEEZE — протискивается, хватают за плечо, вырывается;
+##  4. TRAIL   — тропа (scripts/breakout_trail.gd): толчок, руки из расселины, святой сверху, мостки, обвал;
+##  5. END     — удар в спину, падение, чернота; в тишине грузится уровень 2.
+## Герой — кукла: _walk_to / _pace (идёт сам, ноги и камера — обычные), _look_to (взгляд пружиной), _hand (кисти к вещам).
+## Святых ведёт линия «улица — щель — тропа»: у каждого своё место за героем, друг к другу ближе apart м не подходят.
+## Пропуск — зажать E (Cutscenes). В сборке itch прорыва нет (tma/demo/end_at_gate): остаётся конец демо у ворот.
 
 const D := preload("res://data/level_1_western_street.gd")
-enum Phase { IDLE, TURN, RUN, SQUEEZE, TRAIL, END }
+enum Phase { IDLE, TURN, GAP, SQUEEZE, TRAIL, END }
 
 ## Тест: 1 — прорыв есть, 0 — нет, −1 — по настройке проекта.
 static var force := -1
@@ -21,14 +22,15 @@ signal finished
 signal phase_changed(phase: Phase)
 
 var phase := Phase.IDLE
-var pulls := 0
-var catches := 0
 var trail: BreakoutTrail
-## Где герой на тропе (м вдоль, поперёк) и ближайший преследователь — для теста и отладки.
+## Где герой, м: по тропе — плюс, до её начала — минус (сколько осталось); так же — святые.
 var hero_s := 0.0
 var chasers: Array[BreakoutSaint] = []
 var chaser_s := [0.0, 0.0, 0.0]
 var events := {}
+## Для проверки: ближе всего двое святых друг к другу за сцену, м; сколько раз герой упёрся.
+var closest := INF
+var stuck := 0
 
 var _spec: Dictionary = D.BREAKOUT
 var _lvl: Node3D
@@ -36,49 +38,106 @@ var _player: Player
 var _mats: Dictionary
 var _gap := Vector3.ZERO
 var _block: StaticBody3D
-var _back_wall: StaticBody3D
 var _pieces: Node3D
 var _home := {}
 var _solids := {}
 var _debris: BreakoutDebris
+var _stage: OmniLight3D
+var _fill: OmniLight3D
 var _faller: BreakoutSaint
-var _faller_body: StaticBody3D
 var _faller_t := -1.0
 var _faller_s := 0.0
-var _faller_side := 0.0
 var _hands: Array[CutsceneActor] = []
 var _boards: Array[MeshInstance3D] = []
 var _board_home: Array[Transform3D] = []
 var _board_v: Array = []
 var _bridge_body: StaticBody3D
-var _edge_wall: StaticBody3D
 var _broken := false
 var _fallen_v := 0.0
 var _creak := 0.0
 var _front := 0.0
 var _rock_t := 0.0
 var _rumble_t := 0.0
-var _busy_pull := false
-var _hold := 0.0
-var _run_t := 0.0
-var _wait := 0.0
-var _smooth_speed := 0.0
-var _slow_t := 0.0
-var _path: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
-var _repath := 0.0
+var _tweens: Array[Tween] = []
+var _rng := RandomNumberGenerator.new()
+## Туман: 0 — обычный, 1 — отступил; обычные начало и конец.
+var _clear := 0.0
+var _clear_goal := 0.0
+var _fog_was := Vector2.ZERO
+## Номер захода: пропустили или начали заново — ждущие шаги прошлого по нему узнают, что опоздали.
+var _run := 0
+var _over := false
+
+# Святые
+var _street: Line
+var _speed := [0.0, 0.0, 0.0]
+var _running := false
+## Через сколько секунд первый должен быть у плеча героя; сколько первый ещё держится за него.
+var _due := 0.0
+var _lead_hold := 0.0
+var _gone := [0.0, 0.0, 0.0]
+
+# Герой
+var _goal := Vector3.INF
+## Точки пути до цели (обойти сундук, жаровню) — по навмешу.
+var _way := PackedVector3Array()
+var _pace := 0.0
+var _pace_now := 0.0
+var _gaze: Variant = null
+var _gaze_k := 70.0
+var _gaze_v := Vector2.ZERO
+var _grips := {}
+var _still_t := 0.0
+var _still_at := Vector3.ZERO
+var _glance := 0
 var _shake := 0.0
 var _shake_t := 0.0
 var _kick := Vector3.ZERO
 var _kick_v := Vector3.ZERO
 var _roll := 0.0
-var _squeeze := 0.0
-var _tweens: Array[Tween] = []
-var _rng := RandomNumberGenerator.new()
-## Туман у провала: 0 — обычный, 1 — отступил; обычные начало и конец.
-var _clear := 0.0
-var _fog_was := Vector2.ZERO
-## Каждая поимка и каждый старт — новый номер: ждущие шаги прошлого захода по нему узнают, что опоздали.
-var _run := 0
+var _roll_goal := 0.0
+
+
+## Ломаная с отсчётом от конца: d — сколько метров до него осталось.
+class Line:
+	var pts: PackedVector3Array
+	var left := PackedFloat32Array()
+
+	func _init(points: PackedVector3Array) -> void:
+		pts = points
+		left.resize(pts.size())
+		for i in range(pts.size() - 2, -1, -1):
+			left[i] = left[i + 1] + _flat(pts[i + 1] - pts[i]).length()
+
+	static func _flat(v: Vector3) -> Vector3:
+		return Vector3(v.x, 0.0, v.z)
+
+	func _find(d: float) -> Array:
+		for i in pts.size() - 1:
+			if d >= left[i + 1]:
+				return [i, clampf((left[i] - d) / maxf(left[i] - left[i + 1], 1e-4), 0.0, 1.0)]
+		return [pts.size() - 2, 1.0]
+
+	func at(d: float) -> Vector3:
+		var f := _find(d)
+		return pts[f[0]].lerp(pts[f[0] + 1], f[1])
+
+	## Направление — по отрезку в полметра: на изломах поворачивает плавно.
+	func dir(d: float) -> Vector3:
+		return _flat(at(maxf(d - 0.3, 0.0)) - at(d + 0.3)).normalized()
+
+	func nearest(p: Vector3) -> float:
+		var best := INF
+		var out := 0.0
+		for i in pts.size() - 1:
+			var a := _flat(pts[i])
+			var ab := _flat(pts[i + 1]) - a
+			var k := clampf((_flat(p) - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+			var d := _flat(p).distance_to(a + ab * k)
+			if d < best:
+				best = d
+				out = lerpf(left[i], left[i + 1], k)
+		return out
 
 
 static func enabled() -> bool:
@@ -111,10 +170,6 @@ func build(lvl: Node3D, placer: PropPlacer, mats: Dictionary, trail_at: Breakout
 		for i in range(lit, placer.fires.size()):
 			placer.fires[i].energy = float(placer.fires[i].energy) * (float(e[4]) if e.size() > 4 else 1.6)
 	_build_bridge()
-	_back_wall = _wall_at(0.4)
-	_edge_wall = _wall_at(float(_spec.bridge[1]) + 0.05)
-	_set_solid(_back_wall, false)
-	_set_solid(_edge_wall, false)
 
 
 func _solid(parent: Node3D, size: Vector3, offset: Vector3) -> StaticBody3D:
@@ -131,14 +186,6 @@ func _solid(parent: Node3D, size: Vector3, offset: Vector3) -> StaticBody3D:
 
 func _set_solid(b: StaticBody3D, on: bool) -> void:
 	b.collision_layer = 1 if on else 0
-
-
-## Невидимая стена поперёк тропы.
-func _wall_at(s: float) -> StaticBody3D:
-	var b := _solid(self, Vector3(5.0, 4.0, 0.3), Vector3.UP * 1.5)
-	b.global_position = trail.point(s)
-	b.rotation.y = _yaw(trail.forward(s))
-	return b
 
 
 static func _yaw(dir: Vector3) -> float:
@@ -182,18 +229,8 @@ func _build_bridge() -> void:
 func start(player: Player) -> void:
 	_player = player
 	for i in _spec.chasers.size():
-		var e: Array = _spec.chasers[i]
-		chasers.append(_saint(e[0], "Chaser%d" % i))
+		chasers.append(_saint(_spec.chasers[i][0], "Chaser%d" % i))
 	_faller = _saint(1, "Faller")
-	_faller_body = StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	cs.shape = CylinderShape3D.new()
-	cs.shape.radius = 0.42
-	cs.shape.height = 0.7
-	cs.position.y = 0.35
-	_faller_body.add_child(cs)
-	add_child(_faller_body)
-	_set_solid(_faller_body, false)
 	for i in 2:
 		var a := CutsceneActor.new()
 		a.model = ["saint_a", "saint_c"][i]
@@ -212,11 +249,25 @@ func start(player: Player) -> void:
 	_debris.name = "Debris"
 	add_child(_debris)
 	_debris.setup(_mats.rock, 60, Glows.puff_texture())
+	# Свет сцены: на троих в решётке и слабый — у глаз героя (светильник он убирает: нужны обе руки)
+	_stage = _light(Color(0.75, 0.8, 1.0), 7.5)
+	_stage.global_position = _lvl.cell_point(D.KEY_CHAIN.gate.from + 1, _spec.stand_row) + Vector3(0.6, 2.9, -2.6)
+	_fill = _light(Color(1.0, 0.8, 0.62), 3.4)
 	# Разбор клипов — заранее: первый кадр с новым клипом иначе дёргается
 	for sn: BreakoutSaint in chasers + [_faller]:
-		for clip in ["run", "run_fast", "idle_old", "walk_injured_fast", "hold_down", "fall_flat", SceneClips.pick("drop_and_rise")]:
+		for clip in ["run", "run_fast", "idle_old", "fall_back", "fall_flat", SceneClips.pick("drop_and_rise")]:
 			ClipSteps.of(sn.character.skeleton, sn.character.model, clip)
-	Awaken.woke_up.connect(_on_woke_up)
+
+
+func _light(color: Color, reach: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = color
+	l.light_energy = 0.0
+	l.omni_range = reach
+	l.shadow_enabled = false
+	l.visible = false
+	add_child(l)
+	return l
 
 
 func _saint(variant: int, title: String) -> BreakoutSaint:
@@ -231,7 +282,6 @@ func _saint(variant: int, title: String) -> BreakoutSaint:
 	sn.name = title
 	add_child(sn)
 	sn.collision_layer = 0
-	sn.caught_player.connect(func(s: Saint) -> void: Awaken.caught_by_saint(s, _player))
 	sn.rest()
 	return sn
 
@@ -257,229 +307,482 @@ func _rest_all() -> void:
 		sn.rest()
 	_faller.rest()
 	_faller_t = -1.0
-	_set_solid(_faller_body, false)
 	for a in _hands:
 		a.visible = false
 		a.process_mode = Node.PROCESS_MODE_DISABLED
 	_debris.clear()
 
 
-# ─── Начало ──────────────────────────────────────────────────────────────────
+# ─── Запуск ──────────────────────────────────────────────────────────────────
 
-## После креста: пение оборвалось, силуэт ещё над скалой. Топот, рывок головы, управление, чекпойнт.
+## После креста: пение оборвалось, силуэт ещё над скалой.
 func begin() -> void:
 	_run += 1
-	var id := _run
-	_set_phase(Phase.TURN)
-	_player.set_locked(true)
+	_over = false
+	events = {}
+	closest = INF
+	stuck = 0
 	# Остальные святые уровня своё отыграли: в погоне их нет
 	for sn in _lvl.saints():
 		sn.visible = false
 		sn.process_mode = Node.PROCESS_MODE_DISABLED
 	if _player.hands():
 		_player.hands().drop_all()
+	_player.crouch(false)
 	AudioManager.false_alarms_enabled = false
 	_lvl.fire_shadows = false
-	_place_chasers()
-	var far: Vector3 = _lvl.cell_point(_spec.from.x, _spec.from.y)
-	for i in 3:
-		_later(id, float(_spec.steps_before_turn) * i / 3.0, func() -> void: _far_steps(far))
-	await _pause(_spec.steps_before_turn)
-	if id != _run:
+	_street = _make_street()
+	_set_solid(_block, false)
+	for n in _solids:
+		_set_solid(_solids[n], false)
+	Cutscenes.skipped.connect(_on_skipped, CONNECT_ONE_SHOT)
+	Cutscenes.free_eyes = true
+	_scene(_run)
+	await Cutscenes.play([{"until": "scene_over"}], {"target": self, "level": _lvl})
+	Cutscenes.free_eyes = false
+	if Cutscenes.skipped.is_connected(_on_skipped):
+		Cutscenes.skipped.disconnect(_on_skipped)
+	if not _over:
 		return
-	# Рывок: голову разворачивает к решётке, с перелётом
-	var gate: Dictionary = D.KEY_CHAIN.gate
-	var at: Vector3 = _lvl.cell_point((int(gate.from) + int(gate.to)) / 2, gate.row) + Vector3.UP * 1.3
-	var from := _player.get_look()
-	var to := _player.look_at_angles(at)
-	AudioManager.play_2d("shove", {"db": -4.0})
-	_player.footstep.emit(Player.MoveMode.WALK)
-	_shake = 0.5
-	var turn := wrapf(to.x - from.x, -PI, PI)
-	var tw := _tween()
-	tw.tween_method(func(k: float) -> void: _player.set_look(from.x + turn * k, lerpf(from.y, to.y, minf(k, 1.0))), 0.0, 1.06, 0.26) \
-		.set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(k: float) -> void: _player.set_look(from.x + turn * k, to.y), 1.06, 1.0, 0.16)
-	await tw.finished
-	if id != _run:
-		return
-	_player.set_locked(false)
-	_free_hero()
-	# Чекпойнт: лицом к щели — очнувшись, герой сразу видит, куда бежать
-	var spot := _player.global_position
-	_lvl.set_checkpoint("breakout", spot, _yaw(_gap - spot))
-	_start_run()
+	_player.set_locked(true)
+	finished.emit()
+	GameState.to_camp()
 
 
-## Решётка открыта, крест уже был: сразу погоня (отладка) или после «очнулся».
-func _start_run() -> void:
-	_free_hero()
-	_wait = float(_spec.mercy) if catches >= int(_spec.mercy_after) else 0.0
-	_run_t = 0.0
-	_repath = 0.0
-	_set_phase(Phase.RUN)
-	if _wait <= 0.0:
-		_wake_chasers()
+func scene_over() -> bool:
+	return _over
 
 
-func _free_hero() -> void:
-	_player.free_run = true
-	_lvl.hints().only = "run"
-	_player.stamina = _player.stamina_max
-	_player.set("_exhausted", false)
-	_player.pinned = false
-	_player.drive = Vector3.ZERO
-
-
-func _place_chasers() -> void:
-	var from: Vector3 = _lvl.cell_point(_spec.from.x, _spec.from.y)
-	for i in chasers.size():
-		var e: Array = _spec.chasers[i]
-		chasers[i].home = from + Vector3(e[1], 0.0, e[2])
-		chaser_s[i] = -100.0
-
-
-func _wake_chasers() -> void:
-	_place_chasers()
-	for i in chasers.size():
-		chasers[i].wake_at(chasers[i].home, 0.0)
-		_path[i] = PackedVector3Array()
-
-
-func _on_woke_up() -> void:
-	if phase == Phase.IDLE and GameState.current_checkpoint == "breakout" and events.get("respawn", false):
-		events.erase("respawn")
-		_run += 1
-		_start_run()
-
-
-## Уровень возвращает мир к чекпойнту (в черноте): завал, мостки, святые — как были.
-func on_respawn() -> void:
-	if phase == Phase.IDLE and _run == 0:
-		return
+## Пропустили: сразу чернота — и уровень 2.
+func _on_skipped() -> void:
 	_run += 1
+	_stop_tweens()
+	_fog(0.0)
+	TravelBlack.cover(get_tree())
+	_set_phase(Phase.END)
+	_over = true
+
+
+func _stop_tweens() -> void:
 	for tw in _tweens:
 		if tw and tw.is_valid():
 			tw.kill()
 	_tweens.clear()
-	catches += 1
-	_reset_world()
-	events = {"respawn": true}
-	for sn in _lvl.saints():
-		sn.visible = false
-		sn.process_mode = Node.PROCESS_MODE_DISABLED
 
 
-func _reset_world() -> void:
-	_fog(0.0)
-	_set_phase(Phase.IDLE)
-	pulls = 0
-	_busy_pull = false
-	_hold = 0.0
-	hero_s = 0.0
-	_rest_all()
+## Путь троих: от решётки по навмешу к щели, сквозь неё — к началу тропы; углы сглажены.
+func _make_street() -> Line:
+	var from := _stand_spot(0.0)
+	var mouth := _gap + Vector3(0.36, 0.0, 1.7)
+	var way := NavigationServer3D.map_get_path(get_world_3d().navigation_map, from, mouth, true)
+	if way.size() < 2:
+		way = PackedVector3Array([from, mouth])
+	for pass_i in 3:
+		var soft := PackedVector3Array([way[0]])
+		for i in way.size() - 1:
+			soft.append(way[i].lerp(way[i + 1], 0.25))
+			soft.append(way[i].lerp(way[i + 1], 0.75))
+		soft.append(way[-1])
+		way = soft
+	way.append(Vector3(_gap.x + 0.42, _gap.y, _gap.z))
+	way.append(Vector3(_gap.x + 0.44, _gap.y, trail.start.z + 0.5))
+	way.append(trail.point(0.0, 0.42))
+	return Line.new(way)
+
+
+func _stand_spot(side: float) -> Vector3:
+	return _lvl.cell_point(D.KEY_CHAIN.gate.from + 1, _spec.stand_row) + Vector3(side, 0.0, 0.0)
+
+
+# ─── Сценарий ────────────────────────────────────────────────────────────────
+
+func _scene(id: int) -> void:
+	_set_phase(Phase.TURN)
+	# 1. За спиной босые шаги. Подошли — и встали
+	for i in 5:
+		_later(id, 0.3 * i, func() -> void: _far_step(i))
+	if not await _beat(id, 1.75):
+		return
+	_place_chasers()
+	_clear_goal = 1.0
+	_glow(_stage, 1.5, 0.9)
+	AudioManager.play_2d("breath_struggle", {"db": -10.0})
+	# Оборачивается сам, медленно: в открытой решётке — трое. Не идут, не поют
+	var stand := _stand_spot(0.0) + Vector3.UP * 1.45
+	_look_to(stand, 30.0)
+	if not await _beat(id, 1.0):
+		return
+	# Вглядывается
+	_lens(48.0, 1.5)
+	if not await _beat(id, 1.25):
+		return
+	var back := _player.global_position - _stand_spot(0.0)
+	back.y = 0.0
+	_walk_to(_player.global_position + back.normalized() * 0.55, 0.8)
+	if not await _beat(id, 0.95):
+		return
+	# 2. К завалу
+	_set_phase(Phase.GAP)
+	_player.set_lamp(false)
+	_glow(_fill, 0.4, 0.5)
+	_lens(70.0, 0.3)
+	_look_to(_gap + Vector3(0.0, 1.0, 0.0), 120.0)
+	var way: Array = _spec.way.map(func(w: Array) -> Vector3: return _shift(w[0], w[1]))
+	_run_to(way + [_shift(0.06, 1.66)], _spec.run)
+	if not await _arrive(id, 4.0, 0.4):
+		return
+	_pace = 2.4
+	if not await _rip_shields(id):
+		return
+	# На звон трое срываются с места
+	_start_running(4.55)
+	if not await _throw_crate(id):
+		return
+	if not await _tear_beams(id):
+		return
+	if not await _shove_cart(id):
+		return
+	await _squeeze(id)
+
+
+# ─── Завал ───────────────────────────────────────────────────────────────────
+
+func _piece(kind: String, right_most := false) -> MeshInstance3D:
+	var best: MeshInstance3D = null
 	for n: Node3D in _home:
-		n.transform = _home[n]
-	for n in _solids:
-		_set_solid(_solids[n], true)
-	_set_solid(_block, true)
-	_set_solid(_back_wall, false)
-	_set_solid(_edge_wall, false)
-	_set_solid(_bridge_body, true)
-	_broken = false
-	_fallen_v = 0.0
-	for i in _boards.size():
-		_boards[i].global_transform = _board_home[i]
-		_boards[i].visible = true
-		_board_v[i] = Vector3.ZERO
-	_front = 0.0
-	_shake = 0.0
-	_roll = 0.0
-	_kick = Vector3.ZERO
-	_kick_v = Vector3.ZERO
-	_player.body().camera_kick = Vector3.ZERO
-	_player.pinned = false
-	_player.drive = Vector3.ZERO
+		if n.get_meta("kind", "") == kind and (best == null or (n.global_position.x > best.global_position.x) == right_most):
+			best = n
+	return best
 
 
-# ─── Кадр ────────────────────────────────────────────────────────────────────
+func _shift(x: float, z: float) -> Vector3:
+	return Vector3(_gap.x + x, _gap.y, _gap.z + z)
 
-func _physics_process(delta: float) -> void:
-	if _player == null or phase == Phase.IDLE or phase == Phase.END:
+
+## Щиты: обеими руками за верхние края — рвёт на себя, летят за спину.
+func _rip_shields(id: int) -> bool:
+	var l := _piece("shield_leaning")
+	var r := _piece("shield_leaning", true)
+	_look_to(_gap + Vector3(0.0, 0.7, 0.1), 150.0)
+	_hold_piece("Left", l, _shift(-0.5, 0.7) + Vector3.UP * 1.05)
+	_hold_piece("Right", r, _shift(0.5, 0.7) + Vector3.UP * 1.05)
+	_push_camera(Vector3(-0.05, 0.0, 0.0))
+	if not await _beat(id, 0.26):
+		return false
+	_push_camera(Vector3(0.1, 0.0, 0.05))
+	_shake = 0.7
+	AudioManager.play_3d("grab", _gap + Vector3.UP * 0.8, {"db": 0.0, "occlude": false})
+	AudioManager.play_3d("wood_fall", _gap + Vector3.UP * 0.8, {"db": -2.0, "occlude": false})
+	_toss(l, _shift(-2.9, 3.1), 0.8, 0.75, 0.55, "bronze_pan")
+	_toss(r, _shift(-0.75, 4.7), 2.1, 0.95, 0.62, "wood_clack")
+	if not await _beat(id, 0.17):
+		return false
+	_let_go()
+	return await _beat(id, 0.3)
+
+
+## Ящик у скалы: обхватил, рванул, швырнул через левую руку; мешок за ним валится набок.
+func _throw_crate(id: int) -> bool:
+	var c := _piece("crate", true)
+	var at := c.global_position
+	# Нагнулся, обхватил
+	_player.crouch(true)
+	_look_to(at + Vector3(-0.1, 0.3, -0.1), 130.0)
+	_walk_to(_shift(0.34, 1.2), 2.6)
+	_hold_piece("Left", c, at + Vector3(-0.32, 0.44, 0.02), false, false)
+	_hold_piece("Right", c, at + Vector3(0.32, 0.44, 0.02), false, false)
+	_push_camera(Vector3(-0.09, 0.0, 0.0))
+	if not await _beat(id, 0.34):
+		return false
+	_player.crouch(false)
+	_push_camera(Vector3(0.08, 0.05, 0.1))
+	_shake = maxf(_shake, 0.6)
+	AudioManager.play_3d("wood_strain", at, {"db": -2.0, "occlude": false})
+	_toss(c, _shift(-2.5, 4.1), 0.5, 0.95, 0.62, "boards_break", true)
+	_toss(_piece("sack"), _shift(-0.45, 1.75), 1.2, 0.12, 0.45, "body_fall", true)
+	if not await _beat(id, 0.24):
+		return false
+	_let_go()
+	return await _beat(id, 0.06)
+
+
+## Брусья крест-накрест: дёрнул — держат, дёрнул ещё — вылетела вся крестовина.
+func _tear_beams(id: int) -> bool:
+	var a := _piece("gap_beam_a")
+	_look_to(_gap + Vector3(0.05, 1.3, 0.1), 170.0)
+	_walk_to(_shift(0.22, 1.02), 3.0)
+	_hold_piece("Left", a, _shift(-0.22, 0.2) + Vector3.UP * 1.3)
+	_hold_piece("Right", a, _shift(0.42, 0.2) + Vector3.UP * 1.53)
+	if not await _beat(id, 0.32):
+		return false
+	var beams := [a, _piece("gap_beam_b"), _piece("gap_beam_c")]
+	_push_camera(Vector3(0.07, 0.0, -0.03))
+	_shake = maxf(_shake, 0.45)
+	AudioManager.play_3d("beam_creak", _gap + Vector3.UP * 1.3, {"db": 10.0, "occlude": false})
+	AudioManager.play_3d("wood_strain", _gap + Vector3.UP * 1.3, {"db": 2.0, "occlude": false})
+	for i in 3:
+		_nudge(beams[i], Vector3(0.0, 0.01, 0.07 - 0.015 * i), 0.16)
+	if not await _beat(id, 0.32):
+		return false
+	_push_camera(Vector3(0.12, 0.04, 0.08))
+	_shake = maxf(_shake, 0.9)
+	AudioManager.play_3d("boards_break", _gap + Vector3.UP * 1.3, {"db": 5.0, "occlude": false})
+	_debris.puff(_gap + Vector3(0.0, 0.7, -0.2), 0.6)
+	_debris.drop(_shift(0.6, 0.5), 0.2, 1.6, 0.0, Vector3(-0.3, 0.0, 0.6))
+	_toss(a, _shift(-2.0, 2.7), 0.9, 0.0, 0.46, "wood_fall", false, -0.7)
+	_toss(beams[1], _shift(-1.8, 3.4), 0.35, 0.16, 0.56, "wood_clack", false, -0.6)
+	_toss(beams[2], _shift(-1.3, 2.3), 1.35, 0.0, 0.44, "wood_fall", false, -0.35)
+	if not await _beat(id, 0.13):
+		return false
+	_let_go()
+	return await _beat(id, 0.12)
+
+
+## Телега: упёрся — качнулась и вернулась; навалился — отъезжает, как дверь, вокруг западного края.
+func _shove_cart(id: int) -> bool:
+	var c := _piece("cart_side")
+	var box: AABB = c.global_transform * c.mesh.get_aabb()
+	var pivot := Vector3(box.position.x + 0.05, box.position.y, box.position.z + box.size.z * 0.5)
+	var top := box.end.y
+	_look_to(_gap + Vector3(0.3, 0.8, -0.3), 150.0)
+	_walk_to(Vector3(_gap.x + 0.34, _gap.y, box.end.z + 0.66), 3.4)
+	_hold_piece("Left", c, Vector3(_gap.x + 0.12, top - 0.1, box.end.z), true)
+	_hold_piece("Right", c, Vector3(_gap.x + 0.6, top - 0.12, box.end.z), true)
+	if not await _beat(id, 0.3):
+		return false
+	_push_camera(Vector3(-0.1, 0.0, 0.05))
+	_shake = maxf(_shake, 0.8)
+	AudioManager.play_3d("wood_strain", c.global_position, {"db": 2.0, "occlude": false})
+	AudioManager.play_3d("shove", c.global_position, {"db": 6.0, "occlude": false})
+	_debris.puff(box.get_center() + Vector3.DOWN * 0.3, 0.8)
+	_swing(c, pivot, [[0.0, 0.0], [0.13, 0.2], [0.42, 0.1]])
+	if not await _beat(id, 0.42):
+		return false
+	# Держит. Оглянулся, не отпуская: бегут, и уже близко
+	_look_to(func() -> Vector3: return chasers[0].global_position + Vector3.UP * 1.25, 230.0)
+	_lens(52.0, 0.3)
+	AudioManager.play_2d("breath_struggle", {"db": -4.0})
+	if not await _beat(id, 0.85):
+		return false
+	_lens(70.0, 0.15)
+	_look_to(_gap + Vector3(0.3, 0.8, -0.3), 260.0)
+	if not await _beat(id, 0.16):
+		return false
+	# Второй раз — плечом, всем весом
+	_walk_to(Vector3(_gap.x + 0.4, _gap.y, box.end.z + 0.28), 4.2)
+	_push_camera(Vector3(-0.15, 0.06, 0.13))
+	if not await _beat(id, 0.12):
+		return false
+	_shake = 1.1
+	AudioManager.play_3d("boards_break", c.global_position, {"db": 6.0, "occlude": false})
+	AudioManager.play_3d("rubble_fall", c.global_position, {"db": 0.0, "occlude": false})
+	AudioManager.play_2d("struggle", {"db": -6.0})
+	_debris.puff(box.get_center() + Vector3(0.3, -0.3, -0.6), 1.4)
+	_debris.puff(box.get_center() + Vector3(-0.3, -0.2, -1.2), 1.2)
+	_swing(c, pivot, [[0.0, 0.1], [0.16, 0.75], [0.5, 1.46], [0.62, 1.42]])
+	_later(id, 0.5, func() -> void:
+		_shake = maxf(_shake, 0.6)
+		AudioManager.play_3d("wood_fall", pivot + Vector3(0.3, 0.4, -1.2), {"db": 4.0, "occlude": false}))
+	if not await _beat(id, 0.14):
+		return false
+	_let_go()
+	return await _beat(id, 0.1)
+
+
+## Вещь по дуге на землю у floor_at (её середина). roll — кувыркнулась на четверть, иначе легла плашмя; wide — на сколько
+## метров вбок уходит дуга (мимо лица героя).
+func _toss(n: MeshInstance3D, floor_at: Vector3, yaw: float, lift: float, time: float, sound: String, roll := false, wide := 0.0) -> void:
+	var a := n.global_transform
+	var ab := n.mesh.get_aabb()
+	var c := ab.get_center()
+	var scl := a.basis.get_scale()
+	var from := a.basis.get_rotation_quaternion()
+	var lie := Basis(from)
+	if roll:
+		lie = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, PI * 0.5) * lie
+	else:
+		# Самая тонкая сторона — вверх
+		var up := Vector3.ZERO
+		up[(ab.size * scl).min_axis_index()] = 1.0
+		var w := (lie * up).normalized()
+		if w.y < 0.0:
+			w = -w
+		lie = Basis(Vector3.UP, yaw) * (Basis(Quaternion(w, Vector3.UP)) if w.y < 0.9999 else Basis()) * lie
+	var to := lie.get_rotation_quaternion()
+	var low := INF
+	for i in 8:
+		low = minf(low, (lie * ((ab.get_endpoint(i) - c) * scl)).y)
+	var c0 := a * c
+	var c1 := Vector3(floor_at.x, floor_at.y - low + 0.012, floor_at.z)
+	var tw := _tween()
+	tw.tween_method(func(k: float) -> void:
+		var b := Basis(from.slerp(to, smoothstep(0.0, 0.95, k))) * Basis.from_scale(scl)
+		n.global_transform = Transform3D(b, c0.lerp(c1, k) + Vector3(wide, lift, 0.0) * 4.0 * k * (1.0 - k) - b * c), 0.0, 1.0, time)
+	tw.tween_callback(func() -> void:
+		AudioManager.play_3d(sound, c1, {"db": 2.0 if sound != "bronze_pan" else -4.0, "pitch": 1.0 if sound != "bronze_pan" else 0.7,
+			"occlude": false}))
+	# Подпрыгнула
+	tw.tween_method(func(k: float) -> void:
+		n.global_position.y = c1.y - (n.global_basis * c).y + 0.09 * 4.0 * k * (1.0 - k), 0.0, 1.0, 0.16)
+
+
+func _nudge(n: MeshInstance3D, by: Vector3, time: float) -> void:
+	var tw := _tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "global_position", n.global_position + by, time)
+
+
+## Поворот вокруг вертикали через pivot; keys — [время, угол, рад]. Телега поворачивается вдоль торца стены — и отходит от
+## него настолько, чтобы не войти в камень.
+func _swing(n: MeshInstance3D, pivot: Vector3, keys: Array) -> void:
+	var home: Transform3D = _pieces.global_transform * (_home[n] as Transform3D)
+	var wall := _gap.x - 0.9 + 0.02
+	var ab := n.mesh.get_aabb()
+	var tw := _tween()
+	for i in range(1, keys.size()):
+		tw.tween_method(func(a: float) -> void:
+			var b := Basis(Vector3.UP, a)
+			var t := Transform3D(b * home.basis, pivot + b * (home.origin - pivot))
+			t.origin.x += maxf(wall - (t * ab).position.x, 0.0)
+			n.global_transform = t, keys[i - 1][1], keys[i][1],
+			float(keys[i][0]) - float(keys[i - 1][0])).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+# ─── Щель ────────────────────────────────────────────────────────────────────
+
+func _squeeze(id: int) -> void:
+	_set_phase(Phase.SQUEEZE)
+	AudioManager.play_3d("cloth_rustle", _player.global_position + Vector3.UP, {"db": 6.0, "occlude": false})
+	# Боком вдоль скалы, левая — по камню
+	_roll_goal = -0.2
+	_look_to(func() -> Vector3: return trail.point(6.0) + Vector3.UP * 1.3, 90.0)
+	_hold_near("Right", Vector3(0.26, -0.16, -0.34), true)
+	_walk_to(_shift(0.42, -0.15), _spec.squeeze)
+	if not await _arrive(id, 1.6, 0.25):
 		return
-	_camera(delta)
-	if Awaken.busy:
+	_walk_to(_shift(0.44, -1.15), _spec.squeeze)
+	if not await _arrive(id, 1.4, 0.2):
 		return
-	ThreatDirector.report_threat(_player.global_position, 1.0, 30.0, self)
-	var v := Vector2(_player.velocity.x, _player.velocity.z).length()
-	_smooth_speed = lerpf(_smooth_speed, v, 1.0 - exp(-7.0 * delta))
-	match phase:
-		Phase.RUN:
-			_run_phase(delta)
-		Phase.SQUEEZE:
-			_squeeze_phase(delta)
-		Phase.TRAIL:
-			_trail_phase(delta)
+	# Хватают за плечо: рвануло назад — лицо под повязкой у самых глаз
+	events.shoulder = true
+	_let_go("", 0.08)
+	var sn := chasers[0]
+	_lead_hold = float(_spec.grab_time) + 0.55
+	_clear_goal = 0.0
+	_walk_to(_player.global_position + Vector3(-0.1, 0.0, 0.26), 1.7)
+	chaser_s[0] = -_street.nearest(_player.global_position) - 1.2
+	_look_to(func() -> Vector3: return sn.face_point() + Vector3.DOWN * 0.03, 330.0)
+	AudioManager.play_3d("grab", _player.global_position + Vector3.UP * 1.4, {"db": 5.0, "occlude": false})
+	AudioManager.play_3d("saint_growl", _player.global_position + Vector3(0.0, 1.5, 0.8), {"db": 6.0, "occlude": false})
+	AudioManager.play_2d("breath_struggle", {"db": 1.0})
+	_shake = 1.1
+	_roll_goal = 0.12
+	_push_camera(Vector3(0.16, 0.0, 0.2))
+	_player.arms().set_struggle(true)
+	if not await _beat(id, _spec.grab_time):
+		return
+	# Вырвался: оттолкнул — тот отлетел на шаг
+	_speed[0] = -3.0
+	_player.arms().set_struggle(false)
+	AudioManager.play_3d("cloth_rustle", _player.global_position + Vector3.UP, {"db": 9.0, "occlude": false})
+	AudioManager.play_2d("shove", {"db": -2.0})
+	_push_camera(Vector3(-0.12, 0.0, -0.14))
+	_roll_goal = 0.0
+	_look_to(_ahead, 170.0)
+	_goal = Vector3.INF
+	hero_s = -_street.nearest(_player.global_position)
+	_glance = 0
+	_pace = _spec.run
+	_set_phase(Phase.TRAIL)
+	_shake = 0.6
+	_lens(77.0, 0.6)
+	_glow(_stage, 0.85, 1.5)
+	_fill.omni_range = 7.0
+	_glow(_fill, 0.7, 1.5)
 
 
-## Бежит ли герой (или его держит сценарий): тогда его не догоняют.
-func _safe() -> bool:
-	return _smooth_speed > float(_spec.run_speed) or _hold > 0.0 or _player.locked or GameState.god_mode
+# ─── Тропа ───────────────────────────────────────────────────────────────────
+
+## Куда смотрит на бегу: вперёд по тропе, чуть ниже горизонта; голова гуляет.
+func _ahead() -> Vector3:
+	var t := _shake_t
+	var s := maxf(hero_s, 0.0) + 5.5
+	return trail.point(s, _lane(s) * 0.6 + 0.12 * sin(t * 2.1)) + Vector3.UP * (1.22 + 0.08 * sin(t * 3.3 + 1.0))
 
 
-func _run_phase(delta: float) -> void:
-	if _wait > 0.0:
-		_wait -= delta
-		if _wait > 0.0:
-			_far_beat(delta)
-			_prompt()
-			return
-		_wake_chasers()
-	_run_t += delta
-	_far_beat(delta)
-	_repath -= delta
-	var fresh := _repath <= 0.0
-	if fresh:
-		_repath = 0.2
+func _lane(s: float) -> float:
+	var l: Array = _spec.lane
+	for i in l.size() - 1:
+		if s < float(l[i + 1][0]):
+			return lerpf(l[i][1], l[i + 1][1], smoothstep(l[i][0], l[i + 1][0], s))
+	return l[-1][1]
+
+
+func _trail_phase(delta: float) -> void:
+	hero_s = trail.locate(_player.global_position, hero_s).x if hero_s >= 0.0 or _player.global_position.z < trail.start.z \
+		else -_street.nearest(_player.global_position)
+	var g: Array = _spec.glances
+	if _glance < g.size() and hero_s >= float(g[_glance][0]):
+		_look_back(_run, g[_glance][1])
+		_glance += 1
+	_quake()
+	_hands_event()
+	_faller_event(delta)
+	_bridge_event(delta)
+	_collapse_event(delta)
+	if hero_s >= float(_spec.end) and not _over and phase == Phase.TRAIL:
+		_finish(_run)
+
+
+## Оглянулся через плечо, не останавливаясь.
+func _look_back(id: int, time: float) -> void:
+	_look_to(func() -> Vector3:
+		var p := chasers[0].global_position + Vector3.UP * 1.3
+		# Через плечо: дальше 150° от бега голова не идёт
+		var eye := _player.eye_camera().global_position
+		return eye + (p - eye).normalized() * 3.0 + trail.right(maxf(hero_s, 0.0)) * 0.5, 210.0)
+	if await _beat(id, time):
+		_look_to(_ahead, 170.0)
+
+
+# ─── Святые ──────────────────────────────────────────────────────────────────
+
+func _place_chasers() -> void:
+	_running = false
 	for i in chasers.size():
-		_run_to_hero(i, fresh, delta)
-	_prompt()
+		chaser_s[i] = -_street.left[0]
+		_speed[i] = 0.0
+		_gone[i] = 0.0
+		var at := _spot(chaser_s[i], _side(i), _gap.y)
+		chasers[i].wake_at(at, _yaw(_player.global_position - at), false)
+		chasers[i].body.mood = SaintBody.Mood.SCENE
 
 
-## По улице и площади — путь по навмешу к герою.
-func _run_to_hero(i: int, fresh: bool, delta: float) -> void:
-	var sn := chasers[i]
-	if sn.state == Saint.State.CATCH:
-		return
-	var at := sn.global_position
-	var hero := _player.global_position
-	var to := Vector2(hero.x - at.x, hero.z - at.z)
-	if to.length() < 6.0 + i:
-		sn.body.reach_at = hero + Vector3.UP * 1.35
-		sn.body.look_at = sn.body.reach_at
-	if to.length() < float(_spec["catch"]) and not GameState.god_mode and not Awaken.busy:
-		sn.seize()
-		return
-	if fresh or _path[i].is_empty():
-		var map := get_world_3d().navigation_map
-		var side := Vector3((i - 1) * 0.7, 0.0, 0.0) if to.length() > 5.0 else Vector3.ZERO
-		_path[i] = NavigationServer3D.map_get_path(map, at, hero + side, true)
-	var goal := hero
-	if to.length() > 1.6:
-		for p in _path[i]:
-			if Vector2(p.x - at.x, p.z - at.z).length() > 0.45 and p != _path[i][0]:
-				goal = p
-				break
-	var dir := Vector3(goal.x - at.x, 0.0, goal.z - at.z)
-	# Далеко отстал (герой убежал в город) — прибавляет
-	var speed: float = _spec.speed if to.length() < 40.0 else _spec.fast
-	speed *= [1.0, 0.985, 1.01][i]
-	if dir.length() > 0.05:
-		at += dir.normalized() * minf(speed * delta, dir.length())
-	at.y = _floor_y(at)
-	var yaw := lerp_angle(sn.rotation.y, _yaw(dir if dir.length() > 0.05 else hero - at), 1.0 - exp(-10.0 * delta))
-	sn.body.mood = SaintBody.Mood.CHASE
-	sn.drive(at, yaw, speed)
+## Услышали: через due секунд первый должен быть у плеча. С места срываются тогда, когда бежать пора во всю силу.
+func _start_running(due: float) -> void:
+	_running = true
+	_due = due
+	AudioManager.play_3d("saint_growl", chasers[0].global_position + Vector3.UP * 1.5, {"db": 8.0, "occlude": false})
+	for i in chasers.size():
+		chasers[i]._voice("chase")
+
+
+## Сдвиг поперёк: у решётки стоят рядом, на бегу — уже, в щели и на узком — друг за другом.
+func _side(i: int) -> float:
+	var from: float = _spec.chasers[i][1]
+	return lerpf(from, _spec.aside[i], smoothstep(0.5, 6.0, _gone[i]))
+
+
+func _spot(s: float, side: float, y_was: float) -> Vector3:
+	if s >= 0.0:
+		var room := maxf(trail.half(s) - 0.5, 0.0)
+		var p := trail.point(s, lerpf(0.42, clampf(side, -room, room), smoothstep(0.0, 3.0, s)))
+		p.y = trail.smooth_y(s)
+		return p
+	var q := _street.at(-s)
+	# Вправо по ходу — плюс; лицом к герою трое стоят так же
+	q += _street.dir(-s).cross(Vector3.UP) * side * lerpf(0.1, 1.0, smoothstep(1.8, 5.0, -s))
+	q.y = _floor_y(Vector3(q.x, y_was, q.z))
+	return q
 
 
 func _floor_y(at: Vector3) -> float:
@@ -488,355 +791,74 @@ func _floor_y(at: Vector3) -> float:
 	return lerpf(at.y, hit.position.y, 0.5) if not hit.is_empty() else at.y
 
 
-## Топот вдалеке, пока святых не видно в тумане.
-func _far_beat(delta: float) -> void:
-	_creak -= delta
-	if _creak > 0.0:
-		return
-	_creak = 0.17
-	var sn: BreakoutSaint = chasers[_rng.randi() % 3]
-	var at := sn.global_position if sn.visible else sn.home
-	if at.distance_to(_player.global_position) > 9.0:
-		_far_steps(at)
-
-
-func _far_steps(at: Vector3) -> void:
-	AudioManager.play_3d("chase_steps", at + Vector3.UP * 0.1)
-
-
-# ─── Завал ───────────────────────────────────────────────────────────────────
-
-func _near_gap() -> bool:
-	if phase != Phase.RUN or _busy_pull or _player.locked or pulls >= 3:
-		return false
-	var to := _gap + Vector3.UP * 0.9 - _player.eye_camera().global_position
-	var flat := Vector2(to.x, to.z)
-	if flat.length() > float(_spec.reach) + (1.6 if pulls < 2 else 1.0) or absf(_player.global_position.x - _gap.x) > 1.7:
-		return false
-	var look := -_player.eye_camera().global_basis.z
-	return Vector2(look.x, look.z).angle_to(flat) < 1.0 and Vector2(look.x, look.z).angle_to(flat) > -1.0
-
-
-func _prompt() -> void:
-	if _near_gap():
-		_lvl.key_chain()._message("Жми ПКМ — растащить завал %d/3" % (pulls + 1), 0.12)
-
-
-func _input(event: InputEvent) -> void:
-	if phase == Phase.RUN and event.is_action_pressed("interact") and not get_tree().paused and not Awaken.busy and _near_gap():
-		get_viewport().set_input_as_handled()
-		pull()
-
-
-## Рывок: щиты в сторону — рогатки валятся — плечом в телегу, она опрокидывается внутрь.
-func pull() -> void:
-	if _busy_pull or phase != Phase.RUN:
-		return
-	_busy_pull = true
-	pulls += 1
-	var id := _run
-	var n := pulls
-	_player.crouch(false)
-	_player.pinned = true
-	var time: float = _spec.pull_time
-	var at := _gap + Vector3.UP * 0.8
-	if _player.hands():
-		_player.hands().reach_for(_piece_point(n), null, true)
-	if n < 3:
-		# Тянет на себя: корпус вперёд, потом рывок назад
-		_push_camera(Vector3(-0.05, 0.0, 0.03))
-		await _pause(time * 0.36)
-	else:
-		_player.drive = Vector3(_gap.x + 0.15 - _player.global_position.x, 0.0, _gap.z + 0.9 - _player.global_position.z).limit_length(1.0) * 3.0
-		_push_camera(Vector3(-0.08, 0.1, 0.08))
-		await _pause(time * 0.4)
-		_player.drive = Vector3.ZERO
-	if id != _run:
-		return
-	_shake = maxf(_shake, 0.75)
-	_push_camera(Vector3(0.09, 0.03 * (1 if n % 2 else -1), 0.06 * (-1 if n % 2 else 1)))
-	NoiseSystem.make_noise(at, 14.0, "impact", self)
-	_debris.puff(at - Vector3.UP * 0.5, 1.1)
-	_debris.drop(Vector3(_gap.x - 1.3, _gap.y, _gap.z + 0.7), 0.3, 2.6, 0.05, Vector3(-0.4, 0.0, 0.3))
-	match n:
-		1:
-			AudioManager.play_3d("bronze_pan", at, {"db": -4.0, "pitch": 0.7, "occlude": false})
-			AudioManager.play_3d("wood_fall", at, {"occlude": false})
-			_throw_pieces("shield_leaning", [Vector3(-2.6, 0.0, 1.9), Vector3(-2.0, 0.0, 3.0)])
-			_throw_pieces("spear_broken", [Vector3(-2.7, 0.0, 0.8)])
-		2:
-			AudioManager.play_3d("boards_break", at, {"db": 3.0, "occlude": false})
-			AudioManager.play_3d("wood_fall", at, {"db": 3.0, "occlude": false})
-			_throw_pieces("stakes", [Vector3(-1.75, 0.0, 0.5)])
-			for s in _solids:
-				_set_solid(_solids[s], false)
-			_debris.puff(at + Vector3(-1.0, -0.6, 1.4), 1.2)
-		3:
-			AudioManager.play_3d("wood_strain", at, {"db": 0.0, "occlude": false})
-			AudioManager.play_3d("boards_break", at, {"db": 5.0, "occlude": false})
-			AudioManager.play_3d("rubble_fall", at, {"db": 2.0, "occlude": false})
-			_tip_cart()
-			_debris.puff(at + Vector3(0.0, -0.4, -2.0), 1.4)
-	await _pause(time * (0.64 if n < 3 else 0.6))
-	if id != _run:
-		return
-	_busy_pull = false
-	_player.pinned = false
-	if n >= 3:
-		_begin_squeeze()
-
-
-func _piece_point(n: int) -> Vector3:
-	var want: String = ["shield_leaning", "stakes", "cart_side"][n - 1]
-	for p: Node3D in _home:
-		if p.get_meta("kind", "") == want:
-			return p.global_position + Vector3.UP * 0.6
-	return _gap + Vector3.UP
-
-
-## Предметы вида kind отлетают на сдвиги to (от щели, м) и ложатся плашмя.
-func _throw_pieces(kind: String, to: Array) -> void:
-	var i := 0
-	for n: Node3D in _home:
-		if n.get_meta("kind", "") != kind:
-			continue
-		var a: Transform3D = _home[n]
-		var goal: Vector3 = _pieces.to_local(_gap + (to[i % to.size()] as Vector3))
-		var ab: AABB = (n as MeshInstance3D).mesh.get_aabb()
-		# Лечь: самая тонкая сторона — вверх
-		var thin := ab.size.min_axis_index()
-		var up := Vector3.ZERO
-		up[thin] = 1.0
-		var flat := Basis(Quaternion(a.basis.orthonormalized() * up, Vector3.UP)) if thin != Vector3.AXIS_Y \
-			else Basis(Vector3.RIGHT, 0.0)
-		var turn := Basis(Vector3.UP, 0.7 + i * 1.1) * flat * a.basis
-		if kind == "stakes":
-			turn = Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.95) * a.basis
-		var low := 1e9
-		for c in 8:
-			low = minf(low, (turn * ab.get_endpoint(c)).y)
-		goal.y = _pieces.to_local(Vector3(0.0, _gap.y - 0.02, 0.0)).y - low + 0.015
-		var lift := 0.8 if kind == "shield_leaning" else 0.25
-		var tw := _tween()
-		tw.tween_method(func(k: float) -> void:
-			var q := a.basis.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), minf(k * 1.1, 1.0))
-			n.transform = Transform3D(Basis(q).scaled(a.basis.get_scale()), a.origin.lerp(goal, k) + Vector3.UP * lift * 4.0 * k * (1.0 - k)),
-			0.0, 1.0, 0.42 if kind != "stakes" else 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func() -> void:
-			AudioManager.play_3d("wood_clack" if kind != "stakes" else "wood_fall", n.global_position, {"db": 2.0, "occlude": false}))
-		i += 1
-
-
-## Телега опрокидывается внутрь: заваливается на север и встаёт у западного откоса — у скалы остаётся проход.
-func _tip_cart() -> void:
-	for n: Node3D in _home:
-		if n.get_meta("kind", "") != "cart_side":
-			continue
-		var a: Transform3D = _home[n]
-		var goal := _pieces.to_local(trail.point(1.9, -0.86))
-		var turn := Basis(Vector3.UP, 0.06) * Basis(Vector3.FORWARD, -0.5) * a.basis
-		var ab: AABB = (n as MeshInstance3D).mesh.get_aabb()
-		var low := 1e9
-		for c in 8:
-			low = minf(low, (turn * ab.get_endpoint(c)).y)
-		goal.y = _pieces.to_local(trail.point(1.9)).y - low * 0.75
-		var tw := _tween()
-		tw.tween_method(func(k: float) -> void:
-			var q := a.basis.get_rotation_quaternion().slerp(turn.get_rotation_quaternion(), k)
-			n.transform = Transform3D(Basis(q).scaled(a.basis.get_scale()), a.origin.lerp(goal, k) + Vector3.UP * 0.7 * 4.0 * k * (1.0 - k)),
-			0.0, 1.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_callback(func() -> void:
-			_shake = maxf(_shake, 0.6)
-			AudioManager.play_3d("wood_fall", n.global_position, {"db": 4.0, "occlude": false}))
-
-
-# ─── Щель ────────────────────────────────────────────────────────────────────
-
-func _begin_squeeze() -> void:
-	_set_solid(_block, false)
-	_player.set_locked(true)
-	_squeeze = 0.0
-	events.shoulder = false
-	_set_phase(Phase.SQUEEZE)
-	AudioManager.play_3d("cloth_rustle", _player.global_position + Vector3.UP, {"db": 6.0, "occlude": false})
-
-
-func _squeeze_phase(delta: float) -> void:
-	var id := _run
-	# Путь: к щели, вдоль скалы, на первую ступень
-	var way := [Vector3(_gap.x + 0.32, 0.0, _gap.z), Vector3(_gap.x + 0.42, 0.0, trail.start.z + 0.3), trail.point(0.0, 0.42), trail.point(1.15, 0.45)]
-	var at := _player.global_position
-	var i := int(_squeeze)
-	while i < way.size() - 1 and Vector2(way[i].x - at.x, way[i].z - at.z).length() < 0.3:
-		i += 1
-	_squeeze = maxf(_squeeze, float(i))
-	if _hold > 0.0:
-		_hold -= delta
-	else:
-		var to := Vector3(way[i].x - at.x, 0.0, way[i].z - at.z)
-		_player.drive = to.normalized() * float(_spec.squeeze_speed)
-		# Боком: корпус к стене, взгляд вперёд
-		_roll = lerpf(_roll, -0.2, 1.0 - exp(-8.0 * delta))
-		var look := _player.get_look()
-		var want := _player.look_at_angles(trail.point(6.0) + Vector3.UP * 1.3)
-		_player.set_look(lerp_angle(look.x, want.x, 1.0 - exp(-7.0 * delta)), lerpf(look.y, want.y, 1.0 - exp(-7.0 * delta)))
-	# Святые уже у щели: первый — вплотную за спиной (герой туда не смотрит)
-	var z_from := _gap.z + 1.0
-	var k := clampf((z_from - at.z) / (z_from - way[-1].z), 0.0, 1.0)
-	_chase_line(delta)
-	if k >= float(_spec.grab_at) and not events.shoulder:
-		events.shoulder = true
-		_shoulder(id)
-	elif Vector2(way[-1].x - at.x, way[-1].z - at.z).length() < 0.35 and _hold <= 0.0 and events.shoulder:
-		_player.drive = Vector3.ZERO
-		_player.set_locked(false)
-		_set_solid(_back_wall, true)
-		_roll = 0.0
-		hero_s = trail.locate(at).x
-		_smooth_speed = 5.0
-		events.grace = float(_spec.grace)
-		_lvl.hints().request("run")
-		_set_phase(Phase.TRAIL)
-
-
-## Хватают за плечо: голову дёргает назад — белая рука, лицо под повязкой, — вырвался.
-func _shoulder(id: int) -> void:
-	_hold = 9.0
-	_player.drive = Vector3.ZERO
-	var sn := chasers[0]
-	var s := trail.locate(_player.global_position).x
-	chaser_s[0] = s - 0.95
-	sn.global_position = _chaser_spot(chaser_s[0], 0.1, trail.start.y)
-	events.lead_hold = float(_spec.grab_time) + 0.75
-	AudioManager.play_3d("grab", _player.global_position + Vector3.UP * 1.4, {"db": 5.0, "occlude": false})
-	AudioManager.play_3d("saint_growl", _player.global_position + Vector3(0.0, 1.5, 0.8), {"db": 6.0, "occlude": false})
-	AudioManager.play_2d("breath_struggle", {"db": 1.0})
-	_shake = 1.0
-	_push_camera(Vector3(0.12, 0.0, 0.16))
-	sn.body.reach_at = _player.global_position + Vector3.UP * 1.45
-	await _yank(sn.global_position + Vector3(0.0, 1.5, 0.0), _spec.grab_time)
-	if id != _run:
-		return
-	AudioManager.play_3d("cloth_rustle", _player.global_position + Vector3.UP, {"db": 8.0, "occlude": false})
-	_push_camera(Vector3(-0.1, 0.0, -0.1))
-	_hold = 0.0
-	sn.body.reach_at = Vector3.INF
-
-
-# ─── Тропа ───────────────────────────────────────────────────────────────────
-
-func _trail_phase(delta: float) -> void:
-	var at := _player.global_position
-	var where := trail.locate(at, hero_s)
-	hero_s = where.x
-	if _hold > 0.0:
-		_hold -= delta
-		if _hold <= 0.0:
-			_player.pinned = false
-			_player.drive = Vector3.ZERO
-	_chase_line(delta)
-	_quake()
-	_hands_event(delta)
-	_faller_event(delta)
-	_bridge_event(delta)
-	_collapse_event(delta)
-	if hero_s >= float(_spec.end):
-		_finish()
-
-
-## Преследователи на оси тропы. Первый держит расстояние, остальные — за ним, каждый со своей стороны.
-func _chase_line(delta: float) -> void:
-	var s := trail.locate(_player.global_position, hero_s if phase == Phase.TRAIL else -1.0).x if phase == Phase.TRAIL \
-		else _south_s(_player.global_position)
-	var grace: float = events.get("grace", 0.0)
-	if grace > 0.0:
-		events.grace = grace - delta
-	var safe := _safe() or grace > 0.0
-	_slow_t = 0.0 if safe else _slow_t + delta
-	var hold: float = events.get("lead_hold", 0.0)
-	if hold > 0.0:
-		events.lead_hold = hold - delta
+func _move_chasers(delta: float) -> void:
+	_due = maxf(_due - delta, 0.0)
+	_lead_hold = maxf(_lead_hold - delta, 0.0)
+	var hero := _player.global_position
+	var hs := hero_s if phase == Phase.TRAIL else -_street.nearest(hero)
 	for i in chasers.size():
 		var sn := chasers[i]
-		if sn.state == Saint.State.CATCH or not sn.visible or (_broken and i == 0):
+		if not sn.visible or (_broken and i == 0):
 			continue
-		if chaser_s[i] < -90.0:
-			# С площади — на ось: сколько ему бежать до щели, но к рывку за плечо успевает
-			chaser_s[i] = clampf(_south_s(sn.global_position), s - 7.5 - i, s - 2.4 - i * 1.3)
-		var gap: float = s - chaser_s[i] - i * 1.5
-		var speed := remap(clampf(gap, _spec.near, _spec.far), _spec.near, _spec.far, _spec.slow, _spec.fast)
-		if not safe:
-			speed = maxf(speed, _spec.speed)
-		if i == 0 and hold > 0.0:
-			speed = 0.0
-		var limit := s - (0.2 if _slow_t > 0.35 else float(_spec.keep)) - (0.0 if _slow_t > 0.35 else i * 1.1)
-		var edge := float(_spec.bridge[0]) - 0.62 - 0.12 * i
-		if _broken:
-			limit = minf(limit, edge)
-		elif i > 0:
-			# На мостки — по одному: первый, остальные ждут, пока он не пройдёт
-			limit = minf(limit, edge if chaser_s[0] < float(_spec.bridge[1]) else INF)
-		var next := chaser_s[i] as float
-		if next < limit:
-			next = minf(next + speed * delta, limit)
-		elif i == 0 and hold <= 0.0 and safe and phase == Phase.TRAIL:
-			# Подошёл ближе, чем можно к бегущему, — отстаёт (не пятится: просто медленнее героя)
-			next += minf(speed, 3.4) * delta * 0.6
-		var v := (next - (chaser_s[i] as float)) / maxf(delta, 1e-4)
+		var s: float = chaser_s[i]
+		var want := 0.0
+		if not _running:
+			want = 0.0
+		elif phase == Phase.TRAIL:
+			# За героем, каждый на своём расстоянии; отстал — прибавит, догнал — сбавит
+			var place: float = hs - float(_spec.behind[i]) + 0.25 * sin(_shake_t * (1.3 + 0.4 * i) + i * 2.0)
+			want = clampf(_pace_now + (place - s) * 1.5, 0.0, _spec.fast)
+		else:
+			# К щели — ровно к тому мигу, когда схватит первый
+			var place := -_street.nearest(_shift(0.44, -1.15)) - 1.2 - float(_spec.apart) * 1.05 * i
+			if (_gone[i] as float) > 0.0 or place - s > _due * float(_spec.fast) * 0.9:
+				want = clampf((place - s) / maxf(_due, 0.25), 0.0, _spec.fast)
+		var holds := i == 0 and _lead_hold > 0.0
+		if holds:
+			want = 0.0
+		_speed[i] = lerpf(_speed[i], want, 1.0 - exp(-7.0 * delta))
+		var next := s + (_speed[i] as float) * delta
+		# Друг к другу — не ближе apart (стоящие рядом у решётки ещё не разбежались)
+		if i > 0 and chasers[i - 1].visible and (_gone[i] as float) > 4.0:
+			next = minf(next, maxf(s, (chaser_s[i - 1] as float) - float(_spec.apart)))
+		var edge := float(_spec.bridge[0]) - 0.55
+		if i > 0:
+			# На мостки — по одному, а первый там и остался: двое встают у края
+			next = minf(next, maxf(s, edge - 0.25 * (i - 1)))
+		if not _broken:
+			next = minf(next, maxf(s, hs - (1.5 if phase == Phase.TRAIL else 1.15)))
+		var v := (next - s) / maxf(delta, 1e-4)
+		_gone[i] += next - s
 		chaser_s[i] = next
-		var wide: float = minf(trail.half(maxf(next, 0.0)) - 0.55, [0.0, 0.62, 0.62][i])
-		var side: float = [0.1, -1.0, 1.0][i] * maxf(wide, 0.0) if i > 0 else 0.1
-		if i > 0 and next > edge - 1.5 and next < edge + 1.0:
-			# Двое у края — порознь, в свете жаровни (она справа), лицом через провал
-			side = [0.0, -0.75, 0.2][i]
-		if _faller_t >= 0.0 and absf(next - _faller_s) < 2.5:
-			side = maxf(side, 0.55)
-		var p := _chaser_spot(next, side, lerpf(sn.global_position.y, trail.start.y, minf(8.0 * delta, 1.0)))
-		var stopped := v < 0.2
-		var yaw := _yaw(trail.forward(maxf(next, 0.0)))
-		var hero := _player.global_position
-		if stopped:
-			yaw = _yaw(hero - p)
-		sn.body.mood = SaintBody.Mood.CHASE if not (_broken and stopped) else SaintBody.Mood.HEARD
+		var side := _side(i)
+		if i > 0 and next > edge - 2.0:
+			# У края — порознь, в свете жаровни (она справа), лицом через провал
+			side = lerpf(side, [0.0, -0.72, 0.3][i], smoothstep(edge - 2.0, edge - 0.4, next))
+		var p := _spot(next, side, sn.global_position.y)
 		var near := p.distance_to(hero)
-		sn.body.reach_at = hero + Vector3.UP * 1.35 if near < 5.0 and not _broken else Vector3.INF
-		sn.body.look_at = hero + Vector3.UP * 1.4 if near < 16.0 else Vector3.INF
-		sn.drive(p, lerp_angle(sn.rotation.y, yaw, 1.0 - exp(-12.0 * delta)), v, "run_fast" if v > 5.4 else "run")
-		if near < float(_spec["catch"]) and phase == Phase.TRAIL and not safe and _slow_t > 0.3 and not Awaken.busy:
-			sn.seize()
-			return
+		var to_hero := _yaw(hero - p)
+		var ahead := _yaw(trail.forward(next)) if next >= 0.0 else _yaw(_street.dir(-next))
+		var yaw := ahead if v > 0.4 and near > 1.6 else to_hero
+		sn.body.mood = SaintBody.Mood.GRAB if holds else (SaintBody.Mood.SCENE if not _running \
+			else (SaintBody.Mood.HEARD if _broken else SaintBody.Mood.CHASE))
+		sn.body.reach_at = hero + Vector3.UP * 1.4 if _running and near < 4.6 and not _broken else Vector3.INF
+		sn.body.look_at = hero + Vector3.UP * 1.45 if near < 20.0 else Vector3.INF
+		sn.drive(p, lerp_angle(sn.rotation.y, yaw, 1.0 - exp(-11.0 * delta)), v, "run_fast" if v > 5.2 else "run")
+	for i in chasers.size():
+		for k in i:
+			if chasers[i].visible and chasers[k].visible and not (_broken and k == 0):
+				closest = minf(closest, chasers[i].global_position.distance_to(chasers[k].global_position))
 
 
-## Где стоит преследователь: на тропе — по её оси, в щели — вдоль скалы.
-func _chaser_spot(s: float, side: float, south_y: float) -> Vector3:
-	if s >= 0.0:
-		var p := trail.point(s, side)
-		p.y = trail.smooth_y(s)
-		return p
-	var q := trail.point(0.0) + Vector3(0.35 + side * 0.4, 0.0, -s)
-	q.y = south_y
-	return q
+## Шаги за спиной до того, как обернулся: подходят и встают.
+func _far_step(i: int) -> void:
+	var at := _stand_spot([0.0, -0.9, 0.9][i % 3])
+	AudioManager.play_3d("chase_steps", at + Vector3(0.0, 0.1, 3.0 - 0.6 * i), {"db": -5.0})
 
 
-## Голову дёргает к точке, держит hold с и отпускает: взгляд возвращается сам.
-func _yank(at: Vector3, hold: float) -> void:
-	var from := _player.get_look()
-	var to := _player.look_at_angles(at)
-	var turn := wrapf(to.x - from.x, -PI, PI)
-	var look := func(k: float) -> void: _player.set_look(from.x + turn * k, lerpf(from.y, to.y, k))
-	var tw := _tween()
-	tw.tween_method(look, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(maxf(hold - 0.16, 0.05))
-	tw.tween_method(look, 1.0, 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
+# ─── События на тропе ────────────────────────────────────────────────────────
 
-
-## s для точки к югу от начала тропы (в щели и на площади) — отрицательное.
-func _south_s(p: Vector3) -> float:
-	return trail.start.z - p.z if p.z > trail.start.z else trail.locate(p).x
-
-
-## 1. Толчок: с края скалы сыплются камни, пыль.
+## 1. Толчок: с края скалы сыплются камни, пыль; закрылся рукой.
 func _quake() -> void:
 	if events.has("quake") or hero_s < float(_spec.quake):
 		return
@@ -845,14 +867,17 @@ func _quake() -> void:
 	AudioManager.play_3d("quake", _player.global_position + Vector3(0.0, 2.0, -4.0), {"occlude": false})
 	for i in 14:
 		var s := hero_s + 2.5 + i * 0.75
-		var side := (-1.0 if i % 3 == 0 else 1.0) * trail.half(s) * _rng.randf_range(0.55, 0.95)
-		_debris.drop(trail.point(s, side), _rng.randf_range(0.18, 0.62), 7.0, 0.1 + i * 0.07, Vector3.ZERO, i % 2 == 0)
+		var side := (-1.0 if i % 3 == 0 else 1.0) * trail.half(s) * _rng.randf_range(0.6, 0.98)
+		_debris.drop(trail.point(s, side), _rng.randf_range(0.18, 0.55), 7.0, 0.1 + i * 0.07, Vector3.ZERO, i % 2 == 0)
 	for i in 3:
 		_debris.puff(trail.point(hero_s + 3.0 + i * 2.6, 0.8) + Vector3.UP * 0.4, 1.3)
+	_hold_near("Left", Vector3(-0.06, 0.13, -0.3))
+	_push_camera(Vector3(-0.12, 0.05, 0.06))
+	_later(_run, 1.15, func() -> void: _let_go("Left", 0.3))
 
 
 ## 2. Расселина: белые руки тянутся сбоку и дёргают.
-func _hands_event(_delta: float) -> void:
+func _hands_event() -> void:
 	var hs: float = _spec.hands[0]
 	var side: float = _spec.hands[1]
 	var near := hero_s > hs - 11.0 and hero_s < hs + 9.0
@@ -871,84 +896,82 @@ func _hands_event(_delta: float) -> void:
 			var grope := trail.point(hs + 0.25 * sin(Time.get_ticks_msec() * 0.004 + i * 2.0), side * (trail.half(hs) - 0.35)) + Vector3.UP * (1.25 + 0.2 * i)
 			a.body.reach_at = grope.lerp(hero + Vector3.UP * (1.35 - 0.3 * i), clampf(1.6 - d, 0.0, 1.0))
 			a.body.look_at = hero + Vector3.UP * 1.4
-	if events.has("hands") or hero_s < hs - 0.1:
+	if events.has("hands") or hero_s < hs - 0.25:
 		return
 	events.hands = true
-	_hold = 0.52
-	_player.pinned = true
+	_grabbed(_run, hs, side)
+
+
+func _grabbed(id: int, hs: float, side: float) -> void:
 	var pull := trail.right(hs) * side
-	var room := trail.half(hs) - 0.42 - side * trail.locate(_player.global_position, hero_s).y
-	_player.drive = pull * clampf(room, 0.0, 0.6) * 4.0
-	_later(_run, 0.16, func() -> void: _player.drive = Vector3.ZERO)
-	_shake = maxf(_shake, 0.9)
 	var at := _player.global_position + Vector3.UP * 1.3 + pull * 0.5
-	_push_camera(Vector3(0.06, 0.0, 0.2))
-	_yank(trail.point(hs, side * (trail.half(hs) + 0.6)) + Vector3.UP * 1.45, 0.34)
+	_pace = 0.0
+	_walk_to(trail.point(hs + 0.1, side * (trail.half(hs) - 0.5)), 2.6)
+	_look_to(trail.point(hs, side * (trail.half(hs) + 0.6)) + Vector3.UP * 1.45, 320.0)
+	_shake = maxf(_shake, 1.0)
+	_push_camera(Vector3(0.06, 0.0, 0.22))
 	AudioManager.play_3d("grab", at, {"db": 5.0, "occlude": false})
 	AudioManager.play_3d("saint_growl", at, {"db": 5.0, "occlude": false})
 	AudioManager.play_2d("struggle", {"db": -4.0})
+	_player.arms().set_struggle(true)
+	if not await _beat(id, 0.62):
+		return
+	_player.arms().set_struggle(false)
+	_push_camera(Vector3(-0.06, 0.0, -0.18))
+	AudioManager.play_3d("cloth_rustle", at, {"db": 8.0, "occlude": false})
+	_goal = Vector3.INF
+	_pace = _spec.run
+	_look_to(_ahead, 170.0)
 
 
-## 3. Святой срывается сверху впереди, секунду лежит, встаёт — обогнуть.
+## 3. Святой срывается сверху впереди, лежит, поднимается — герой обегает.
 func _faller_event(delta: float) -> void:
 	if not events.has("faller") and hero_s >= float(_spec.faller[0]):
 		events.faller = true
-		_faller_s = hero_s + float(_spec.faller[1]) + 3.2
-		var lat := trail.locate(_player.global_position, hero_s).y
-		_faller_side = -0.75 if lat > -0.2 else 0.75
+		_faller_s = float(_spec.faller[0]) + float(_spec.faller[1])
 		_faller_t = 0.0
-		var p := trail.point(_faller_s, _faller_side)
-		_faller.wake_at(p + Vector3.UP * 6.0, _yaw(-trail.right(_faller_s) * signf(_faller_side)), false)
+		var p := trail.point(_faller_s, _spec.faller[2])
+		_faller.wake_at(p + Vector3.UP * 6.0, _yaw(trail.right(_faller_s)), false)
 		_faller.stand_clip = "fall_flat"
 		_faller.body.stand("fall_flat", true, 1.3)
-		_debris.drop(trail.point(_faller_s - 0.6, _faller_side * 1.6), 0.35, 6.0, 0.1)
-		_debris.drop(trail.point(_faller_s + 0.7, _faller_side * 1.7), 0.25, 6.0, 0.25)
+		_debris.drop(trail.point(_faller_s - 0.6, -1.2), 0.35, 6.0, 0.1)
+		_debris.drop(trail.point(_faller_s + 0.7, -1.3), 0.25, 6.0, 0.25)
 		AudioManager.play_3d("stone_drop", p + Vector3.UP * 5.0, {"db": 3.0, "occlude": false})
 	if _faller_t < 0.0:
 		return
 	var was := _faller_t
 	_faller_t += delta
-	var ground := trail.point(_faller_s, _faller_side)
-	const FALL := 0.7
+	var ground := trail.point(_faller_s, _spec.faller[2])
+	const FALL := 0.62
 	_faller.body.mood = SaintBody.Mood.SCENE
 	if _faller_t < FALL:
 		var k := _faller_t / FALL
 		_faller.drive(ground + Vector3.UP * 6.0 * (1.0 - k * k), _faller.rotation.y, 0.0)
 		return
 	if was < FALL:
-		_shake = maxf(_shake, 0.7)
+		_shake = maxf(_shake, 0.8)
+		_push_camera(Vector3(0.05, 0.0, 0.08))
 		AudioManager.play_3d("body_fall", ground, {"db": 10.0, "occlude": false})
-		_debris.puff(ground + Vector3.UP * 0.2, 1.1)
-		_faller_body.global_position = ground
-		_set_solid(_faller_body, true)
+		_debris.puff(ground + Vector3.UP * 0.1 - trail.forward(_faller_s) * 0.5, 0.45)
+		_look_to(func() -> Vector3: return _faller.global_position + Vector3.UP * 0.5, 160.0)
+		_later(_run, 0.75, func() -> void: _look_to(_ahead, 150.0))
 	var t := _faller_t - FALL
-	if t < 1.0:
+	if t < 0.45:
 		_faller.drive(ground, _faller.rotation.y, 0.0)
 		return
-	if was - FALL < 1.0:
+	if was - FALL < 0.45:
 		_faller.stand_clip = SceneClips.pick("drop_and_rise")
 		_faller.character.reset_motion()
-		_faller.body.stand(_faller.stand_clip, true, 1.7)
+		_faller.body.stand(_faller.stand_clip, true, 1.9)
 		_faller._voice("chase")
 		AudioManager.play_3d("saint_growl", ground + Vector3.UP * 0.5, {"db": 4.0, "occlude": false})
-	var up := t > 2.6
-	if up:
-		_faller.body.mood = SaintBody.Mood.CHASE
-		_faller.body.look_at = _player.global_position + Vector3.UP * 1.4
-		if _faller.stand_clip != "idle_old":
-			_faller.stand_clip = "idle_old"
-			_faller.character.reset_motion()
-	_faller.drive(ground, _faller.rotation.y if not up else lerp_angle(_faller.rotation.y, _yaw(_player.global_position - ground), 4.0 * delta), 0.0)
-	var near := _faller.global_position.distance_to(_player.global_position)
-	if t > 1.6 and near < 1.05 and not _safe() and not Awaken.busy:
-		_faller.seize()
-	elif hero_s > _faller_s + 13.0:
+	_faller.drive(ground, _faller.rotation.y, 0.0)
+	if hero_s > _faller_s + 9.0:
 		_faller.rest()
-		_set_solid(_faller_body, false)
 		_faller_t = -1.0
 
 
-## 4. Мостки: трещат под героем, под первым преследователем ломаются.
+## 4. Мостки: трещат под героем; за ними он оборачивается — ломаются под первым, двое остаются у края.
 func _bridge_event(delta: float) -> void:
 	var s0: float = _spec.bridge[0]
 	var s1: float = _spec.bridge[1]
@@ -960,16 +983,24 @@ func _bridge_event(delta: float) -> void:
 				AudioManager.play_3d("beam_creak", _player.global_position, {"db": 8.0, "occlude": false})
 				if _rng.randf() < 0.5:
 					AudioManager.play_3d("wood_strain", _player.global_position, {"db": 0.0, "occlude": false})
-				_shake = maxf(_shake, 0.35)
+				_shake = maxf(_shake, 0.4)
 		if hero_s > s0 - 2.0 and hero_s < s1 + 4.0:
 			for i in _boards.size() - 2:
 				var home := _board_home[i]
 				var d := Vector2(home.origin.x - _player.global_position.x, home.origin.z - _player.global_position.z).length()
 				_boards[i].global_position = home.origin - Vector3.UP * 0.07 * exp(-d * d * 1.6)
-		if (chaser_s[0] as float) > s0 + 1.7 and hero_s > s1 + 0.5:
+		if hero_s > s0 + 2.0 and not events.has("dip"):
+			# Доска просела под ногой
+			events.dip = true
+			_push_camera(Vector3(-0.16, 0.0, 0.1))
+			_shake = maxf(_shake, 0.8)
+			AudioManager.play_3d("boards_break", _player.global_position, {"db": 0.0, "occlude": false})
+		if hero_s > s1 + 0.9 and not events.has("turn"):
+			events.turn = true
+			_at_edge(_run)
+		if (chaser_s[0] as float) > s0 + 2.1 and events.has("turn"):
 			_break_bridge()
 	else:
-		_fog(move_toward(_clear, 1.0 if hero_s < float(_spec.collapse) + 1.5 else 0.0, delta * 1.4))
 		for i in _boards.size():
 			var b := _boards[i]
 			if not b.visible:
@@ -980,62 +1011,90 @@ func _bridge_event(delta: float) -> void:
 			if b.global_position.y < _board_home[i].origin.y - float(_spec.chasm_depth) - 1.0:
 				b.visible = false
 		var sn := chasers[0]
-		if sn.visible and sn.state != Saint.State.CATCH:
-			# Падает молча
-			_fallen_v += 12.0 * delta
-			sn.drive(sn.global_position + Vector3.DOWN * _fallen_v * delta + trail.forward(s0) * 1.2 * delta, sn.rotation.y, 0.0)
+		if sn.visible:
+			# Падает молча, руки — к герою
+			_fallen_v += 9.0 * delta
+			sn.drive(sn.global_position + Vector3.DOWN * _fallen_v * delta + trail.forward(s0) * 0.9 * delta, sn.rotation.y, 0.0)
 			if sn.global_position.y < trail.point(s0).y - float(_spec.chasm_depth) - 1.0:
 				AudioManager.play_3d("body_fall", sn.global_position, {"db": 6.0, "occlude": false})
 				sn.rest()
+
+
+## Остановился за провалом, обернулся, смотрит — пока скала снова не вздрогнет.
+func _at_edge(id: int) -> void:
+	_pace = 0.0
+	_walk_to(trail.point(float(_spec.bridge[1]) + 2.1, 0.1), 2.0)
+	_clear_goal = 1.0
+	_lens(70.0, 0.3)
+	_look_to(func() -> Vector3:
+		return chasers[0].global_position + Vector3.UP * 1.1 if chasers[0].visible and chasers[0].global_position.y > trail.point(47.0).y - 3.0 \
+			else trail.point(float(_spec.bridge[0]) - 0.6) + Vector3.UP * 1.25, 130.0)
+	if not await _beat(id, 1.1):
+		return
+	# Двое стоят у края. И снова запели
+	_lens(50.0, 1.6)
+	for i in [1, 2]:
+		chasers[i]._voice("normal")
+	if not await _beat(id, float(_spec.look_back) - 1.1):
+		return
+	_clear_goal = 0.0
+	_lens(77.0, 0.35)
+	for i in [1, 2]:
+		chasers[i].hush()
+	_shake = 1.2
+	AudioManager.play_3d("quake", _player.global_position + Vector3(0.0, 3.0, 2.0), {"db": 2.0, "occlude": false})
+	_push_camera(Vector3(-0.1, 0.0, 0.1))
+	if not await _beat(id, 0.35):
+		return
+	_goal = Vector3.INF
+	_pace = float(_spec.run) + 0.2
+	_look_to(_ahead, 170.0)
 
 
 func _break_bridge() -> void:
 	_broken = true
 	events.bridge = true
 	_set_solid(_bridge_body, false)
-	_set_solid(_edge_wall, true)
-	var at := trail.point((chaser_s[0] as float))
+	var at := trail.point(chaser_s[0])
 	AudioManager.play_3d("boards_break", at, {"db": 9.0, "occlude": false})
 	AudioManager.play_3d("wood_fall", at, {"db": 4.0, "occlude": false})
-	_shake = maxf(_shake, 0.6)
+	_shake = maxf(_shake, 0.7)
 	_debris.puff(at, 1.2)
 	for i in _boards.size():
 		_board_v[i] = Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(-0.4, 1.6), _rng.randf_range(-0.6, 0.6))
 	var sn := chasers[0]
 	sn.hush()
-	sn.body.reach_at = Vector3.INF
-	sn.body.look_at = Vector3.INF
+	sn.body.look_at = _player.global_position + Vector3.UP * 1.4
 	sn.stand_clip = "fall_back"
 	_fallen_v = 0.0
 	for i in [1, 2]:
 		chasers[i].hush()
 
 
-## Пока герой за провалом один, туман отступает: видно тех, кто остался на том краю. Дальше — опять густой.
+## Туман отступает (видно троих в решётке, двоих у края) и сгущается обратно.
 func _fog(k: float) -> void:
 	if is_equal_approx(k, _clear):
 		return
 	if _clear <= 0.0:
 		_fog_was = Vector2(PsxMaterial.global_param("psx_fog_start"), PsxMaterial.global_param("psx_fog_end"))
 	_clear = k
-	PsxMaterial.set_global("psx_fog_start", lerpf(_fog_was.x, 6.0, k))
-	PsxMaterial.set_global("psx_fog_end", lerpf(_fog_was.y, 17.0, k))
+	PsxMaterial.set_global("psx_fog_start", lerpf(_fog_was.x, 7.0, k))
+	PsxMaterial.set_global("psx_fog_end", lerpf(_fog_was.y, 21.0, k))
 
 
-## 5. Последние метры рушится сама скала: обвал идёт за спиной, встал — накрыло.
+## 5. Последние метры рушится сама скала: обвал идёт за спиной.
 func _collapse_event(delta: float) -> void:
-	if hero_s < float(_spec.collapse) and not events.has("collapse"):
-		return
 	if not events.has("collapse"):
+		if hero_s < float(_spec.collapse):
+			return
 		events.collapse = true
-		_front = hero_s - 6.0
+		_front = hero_s - 7.0
 		_rumble_t = 0.0
 		_rock_t = 0.0
 		_shake = 1.4
 	var gap := hero_s - _front
-	var speed := remap(clampf(gap, 2.5, 9.0), 2.5, 9.0, 3.9, 6.5)
-	_front = _front + speed * delta if not _safe() else minf(_front + speed * delta, maxf(_front, hero_s - 2.4))
-	_shake = maxf(_shake, 0.75)
+	_front = minf(_front + remap(clampf(gap, 2.5, 9.0), 2.5, 9.0, 4.2, 6.5) * delta, maxf(_front, hero_s - 2.4))
+	_shake = maxf(_shake, 0.8)
 	_rumble_t -= delta
 	if _rumble_t <= 0.0:
 		_rumble_t = 1.5
@@ -1051,24 +1110,21 @@ func _collapse_event(delta: float) -> void:
 			var size := _rng.randf_range(0.25, 1.15)
 			var side := (1.0 if _rng.randf() < 0.5 else -1.0) * (trail.half(f) - _rng.randf_range(-0.35, 0.1) + size * 0.25)
 			_debris.drop(trail.point(f, side), size, 6.5, 0.0, trail.right(f) * -signf(side) * _rng.randf_range(0.0, 0.5))
-	if gap < 0.45 and not _safe() and not Awaken.busy:
-		_shake = 1.0
-		AudioManager.play_2d("hit_head")
-		Awaken.pass_out(_player)
+	if hero_s > float(_spec.end) - 8.0 and not events.has("arm"):
+		events.arm = true
+		_hold_near("Left", Vector3(-0.05, 0.15, -0.3))
 
 
 # ─── Конец ───────────────────────────────────────────────────────────────────
 
 ## Удар в спину, падение, чернота. Дальше — полная тишина и загрузка уровня 2 (GameState.to_camp).
-func _finish() -> void:
-	_run += 1
-	var id := _run
+func _finish(id: int) -> void:
 	_set_phase(Phase.END)
 	_fog(0.0)
+	_let_go("", 0.05)
 	for cts in get_tree().get_nodes_in_group("click_to_start"):
 		cts.blocked = true
-	_player.set_locked(true)
-	_player.pinned = false
+	_pace = 0.0
 	_player.drive = Vector3.ZERO
 	var eye := _player.eye_camera()
 	eye.rotation = Vector3.ZERO
@@ -1100,9 +1156,193 @@ func _finish() -> void:
 	if id != _run:
 		return
 	AudioManager.play_2d("body_fall")
-	await _pause(0.12)
-	finished.emit()
-	GameState.to_camp()
+	if not await _beat(id, 0.12):
+		return
+	TravelBlack.cover(get_tree())
+	_over = true
+
+
+# ─── Герой: идёт, смотрит, берётся ───────────────────────────────────────────
+
+func _physics_process(delta: float) -> void:
+	if _player == null or phase == Phase.IDLE or phase == Phase.END:
+		return
+	ThreatDirector.report_threat(_player.global_position, 1.0, 30.0, self)
+	_camera(delta)
+	if phase == Phase.TRAIL:
+		_trail_phase(delta)
+		if phase != Phase.TRAIL:
+			return
+	_drive_hero(delta)
+	_move_chasers(delta)
+	if _clear != _clear_goal:
+		_fog(move_toward(_clear, _clear_goal, delta * 1.1))
+	if _running and not _broken:
+		# Свет троих бежит вместе с ними: оглянулся — видно, кто сзади
+		_stage.global_position = _stage.global_position.lerp(chasers[0].global_position.lerp(_player.global_position, 0.2) + Vector3.UP * 2.3,
+			1.0 - exp(-9.0 * delta))
+	# На тропе — впереди героя: видно, куда бежит
+	var ahead := trail.forward(maxf(hero_s, 0.0)) * 2.4 if phase == Phase.TRAIL else Vector3.ZERO
+	_fill.global_position = _fill.global_position.lerp(_player.eye_camera().global_position + Vector3.UP * 0.3 + ahead, 1.0 - exp(-8.0 * delta))
+
+
+func _walk_to(at: Vector3, speed: float) -> void:
+	_way.clear()
+	_goal = at
+	_pace = speed
+
+
+## Бежит через точки points: до первой — по навмешу (где бы ни стоял), дальше — прямо.
+func _run_to(points: Array, speed: float) -> void:
+	_way = NavigationServer3D.map_get_path(get_world_3d().navigation_map, _player.global_position, points[0], true)
+	if _way.size() > 1:
+		_way.remove_at(0)
+	_way.append_array(points)
+	_goal = _way[0]
+	_pace = speed
+
+
+## Дошёл до точки пути — к следующей.
+func _next_goal() -> void:
+	if _way.is_empty():
+		return
+	var d := _way[0] - _player.global_position
+	if Vector2(d.x, d.z).length() < 0.45:
+		_way.remove_at(0)
+		if not _way.is_empty():
+			_goal = _way[0]
+
+
+func _lens(fov: float, time: float) -> void:
+	_tween().set_trans(Tween.TRANS_SINE).tween_property(_player.eye_camera(), "fov", fov, time)
+
+
+func _drive_hero(delta: float) -> void:
+	_pace_now = move_toward(_pace_now, _pace, delta * 16.0)
+	_next_goal()
+	var at := _player.global_position
+	var to := Vector3.ZERO
+	if _goal != Vector3.INF:
+		to = Vector3(_goal.x - at.x, 0.0, _goal.z - at.z)
+		var d := to.length()
+		_player.drive = to / d * minf(_pace_now, d * 8.0 if _way.size() < 2 else INF) if d > 0.05 else Vector3.ZERO
+	elif phase == Phase.TRAIL and _pace_now > 0.05:
+		var s := hero_s + 1.3
+		to = trail.point(s, _lane(s)) - at if s >= 0.0 else _street.at(-s) - at
+		to.y = 0.0
+		_player.drive = to.normalized() * _pace_now
+	else:
+		_player.drive = Vector3.ZERO
+	# Зацепился (не должен) — переставить вперёд: сцена не встанет никогда
+	_still_t += delta
+	if _still_at.distance_to(at) > 0.25 or _player.drive.length() < 1.0:
+		_still_t = 0.0
+		_still_at = at
+	elif _still_t > 0.5:
+		stuck += 1
+		_still_t = 0.0
+		var on := _goal if _goal != Vector3.INF else trail.point(maxf(hero_s, 0.0) + 0.6, _lane(hero_s))
+		_player.global_position = Vector3(on.x, maxf(on.y, at.y) + 0.05, on.z)
+
+
+## Дошёл до цели (или прошло limit с). false — сцену прервали.
+func _arrive(id: int, limit: float, near := 0.2) -> bool:
+	var t := 0.0
+	while t < limit:
+		await get_tree().physics_frame
+		if id != _run or not is_inside_tree():
+			return false
+		if get_tree().paused:
+			continue
+		t += get_physics_process_delta_time()
+		var d := _goal - _player.global_position
+		if _way.size() < 2 and Vector2(d.x, d.z).length() < near:
+			break
+	return true
+
+
+## Смотреть на точку (Vector3 или Callable); k — жёсткость пружины: 30 — медленно, 120 — быстро, 300 — рывком.
+func _look_to(target: Variant, k: float) -> void:
+	_gaze = target
+	_gaze_k = k
+
+
+func _process(delta: float) -> void:
+	if _player == null or phase == Phase.IDLE or phase == Phase.END or get_tree().paused:
+		return
+	if _gaze != null:
+		var p: Vector3 = _gaze.call() if _gaze is Callable else _gaze
+		var want := _player.look_at_angles(p)
+		var now := _player.get_look()
+		var steps := maxi(ceili(delta * 120.0), 1)
+		var dt := delta / steps
+		var c := 2.0 * 0.74 * sqrt(_gaze_k)
+		for i in steps:
+			var d := Vector2(wrapf(want.x - now.x, -PI, PI), want.y - now.y)
+			_gaze_v += (d * _gaze_k - _gaze_v * c) * dt
+			now += _gaze_v * dt
+		_player.set_look(now.x, now.y)
+	_update_hands(delta)
+
+
+## Кисть side — к точке at (мир), и дальше едет вместе с вещью n. push — упёрся ладонью, иначе взялся; snap — точка
+## примерная: взяться за ближайший край.
+func _hold_piece(side: String, n: Node3D, at: Vector3, push := false, snap := true) -> void:
+	var l := n.global_transform.affine_inverse() * (_rim(n, at) if snap else at)
+	_grips[side] = {"at": func() -> Vector3: return n.global_transform * l, "push": push, "w": _grips.get(side, {}).get("w", 0.0),
+		"to": 1.0, "rate": 1.0 / 0.16}
+
+
+## Кисть в осях камеры: заслонился, ведёт рукой по скале (push — ладонью наружу).
+func _hold_near(side: String, off: Vector3, push := false) -> void:
+	_grips[side] = {"at": func() -> Vector3: return _player.eye_camera().global_transform * off, "push": push,
+		"w": _grips.get(side, {}).get("w", 0.0), "to": 1.0, "rate": 1.0 / 0.2}
+
+
+func _let_go(side := "", time := 0.2) -> void:
+	for sd: String in _grips:
+		if side == "" or sd == side:
+			_grips[sd].to = 0.0
+			_grips[sd].rate = 1.0 / maxf(time, 0.01)
+
+
+## Вершина меша, ближайшая к точке: за неё и берётся.
+func _rim(n: Node3D, at: Vector3) -> Vector3:
+	var m := (n as MeshInstance3D).mesh
+	var l := n.global_transform.affine_inverse() * at
+	var best := INF
+	var out := l
+	for si in m.get_surface_count():
+		for v: Vector3 in m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+			var d := v.distance_squared_to(l)
+			if d < best:
+				best = d
+				out = v
+	return n.global_transform * out
+
+
+func _update_hands(delta: float) -> void:
+	var arms := _player.arms()
+	for side: String in _grips.keys():
+		var g: Dictionary = _grips[side]
+		g.w = move_toward(g.w, g.to, delta * float(g.rate))
+		if g.w <= 0.0 and g.to <= 0.0:
+			_grips.erase(side)
+			arms.script_hands.erase(side)
+			continue
+		var mir := -1.0 if side == "Left" else 1.0
+		var look := _player.global_basis
+		var shoulder := _player.eye_camera().global_position + look * Vector3(0.2 * mir, -0.25, 0.02)
+		var at: Vector3 = g.at.call()
+		var to := (at - shoulder).normalized()
+		var dir := to
+		var palm := (look * Vector3(-0.6 * mir, -0.8, 0.0)).normalized()
+		if g.push:
+			# Ладонь вперёд, пальцы вверх и чуть внутрь
+			palm = (look * Vector3(0.0, 0.0, -1.0)).normalized()
+			dir = (look * Vector3(-0.25 * mir, 1.0, -0.15)).normalized()
+		var wrist := at - dir * 0.09 - (palm * 0.03 if g.push else Vector3.ZERO)
+		arms.script_hands[side] = {"at": wrist, "dir": dir, "palm": palm, "w": smoothstep(0.0, 1.0, g.w), "curl": 18.0 if g.push else 62.0}
 
 
 # ─── Камера, помощники ───────────────────────────────────────────────────────
@@ -1120,8 +1360,7 @@ func _camera(delta: float) -> void:
 		var dt := delta / steps
 		_kick_v += (-150.0 * _kick - 17.0 * _kick_v) * dt
 		_kick += _kick_v * dt
-	if phase != Phase.SQUEEZE:
-		_roll = lerpf(_roll, 0.0, 1.0 - exp(-6.0 * delta))
+	_roll = lerpf(_roll, _roll_goal, 1.0 - exp(-7.0 * delta))
 	var a := minf(_shake, 1.2) * 0.02
 	var t := _shake_t
 	_player.body().camera_kick = _kick + Vector3(sin(t * 41.0) * a, sin(t * 33.0 + 1.7) * a, _roll + sin(t * 27.0 + 4.0) * a * 1.2)
@@ -1134,19 +1373,25 @@ func _set_phase(p: Phase) -> void:
 	phase_changed.emit(p)
 
 
+func _glow(l: OmniLight3D, energy: float, time: float) -> void:
+	l.visible = true
+	_tween().tween_property(l, "light_energy", energy, time)
+
+
 func _tween() -> Tween:
 	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_tweens.append(tw)
 	return tw
 
 
-func _pause(t: float) -> void:
+## Пауза сценария; false — сцену за это время прервали.
+func _beat(id: int, t: float) -> bool:
 	await get_tree().create_timer(t, false, true).timeout
+	return id == _run and is_inside_tree()
 
 
 func _later(id: int, t: float, f: Callable) -> void:
-	await _pause(t)
-	if id == _run and is_inside_tree():
+	if await _beat(id, t):
 		f.call()
 
 
@@ -1155,13 +1400,41 @@ func _later(id: int, t: float, f: Callable) -> void:
 ## Поставить прорыв в начало, как будто его ещё не было.
 func rewind() -> void:
 	_run += 1
-	for tw in _tweens:
-		if tw and tw.is_valid():
-			tw.kill()
-	_tweens.clear()
-	catches = 0
-	if _player:
-		_reset_world()
-		_player.free_run = false
-		_lvl.hints().only = ""
+	_stop_tweens()
 	events = {}
+	if _player == null:
+		return
+	_fog(0.0)
+	_clear_goal = 0.0
+	_set_phase(Phase.IDLE)
+	_rest_all()
+	for n: Node3D in _home:
+		n.transform = _home[n]
+	for n in _solids:
+		_set_solid(_solids[n], true)
+	_set_solid(_block, true)
+	_set_solid(_bridge_body, true)
+	_broken = false
+	_fallen_v = 0.0
+	for i in _boards.size():
+		_boards[i].global_transform = _board_home[i]
+		_boards[i].visible = true
+		_board_v[i] = Vector3.ZERO
+	_stage.visible = false
+	_fill.visible = false
+	_grips.clear()
+	_player.arms().script_hands.clear()
+	_player.arms().set_struggle(false)
+	_gaze = null
+	_goal = Vector3.INF
+	_way.clear()
+	_pace = 0.0
+	_player.eye_camera().fov = 70.0
+	_fill.omni_range = 3.4
+	_player.crouch(false)
+	_roll = 0.0
+	_roll_goal = 0.0
+	_kick = Vector3.ZERO
+	_kick_v = Vector3.ZERO
+	_player.body().camera_kick = Vector3.ZERO
+	_player.drive = Vector3.ZERO

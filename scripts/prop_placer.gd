@@ -755,7 +755,8 @@ func emit(kind: String, xf: Transform3D, indoor: bool) -> void:
 			"sound": f.get("sound", ""), "at": fp, "kind": kind})
 	if inf.has("sign"):
 		var sg: Array = inf.sign
-		signs.append([sg[0], xf * (sg[1] as Vector3), (xf.basis * Vector3.BACK).normalized()])
+		# Третье — куда смотрит надпись (без него — к +Z предмета)
+		signs.append([sg[0], xf * (sg[1] as Vector3), (xf.basis * (sg[2] if sg.size() > 2 else Vector3.BACK)).normalized()])
 	# Тень-пятно под предметом (жаровни): общий меш пятен строителя
 	if inf.has("blob"):
 		builder.blobs.add(xf, PropLibrary.mesh(kind).get_aabb(), float(inf.blob))
@@ -986,9 +987,13 @@ func _is_solid(kind: String) -> bool:
 	return not inf.get("flat", false) and not inf.get("low", false)
 
 
+## Комнаты уровня без карты квартала (лагерь): x, z — небо их не освещает.
+var rooms: Array[Rect2] = []
+
+
 func _indoor_at(p: Vector3) -> bool:
 	if quarter == null:
-		return false
+		return rooms.any(func(r: Rect2) -> bool: return r.has_point(Vector2(p.x, p.z)))
 	var c := floori(p.x - quarter.x0)
 	var r := floori(p.z - quarter.z0)
 	return quarter.cell(c, r) in QuarterBuilder.INDOOR

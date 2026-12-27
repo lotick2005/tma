@@ -1,7 +1,8 @@
 extends SceneTree
 ## Кадры уровня 2 (лагерь) из глаз героя.
 ## Запуск: xvfb-run -a <godot> --path . --fixed-fps 30 -s tools/tests/qa_camp.gd -- <папка> [начало|лагерь|общий]
-## «начало» — холм, катсцена, вопрос сотнику; «лагерь» — точки по пути к воротам; «общий» — сверху без тумана (отладка).
+## «начало» — холм, катсцена, вопрос сотнику; «лагерь» — точки по пути к воротам; «общий» — сверху без тумана (отладка);
+## «сбор» — рог, строй, ворота; «точка x,z,x2,z2,высота,свет(0/1),глаза» … — свои точки (сколько угодно).
 
 var _out := ""
 var _n := 0
@@ -55,6 +56,15 @@ func _run() -> void:
 			await _opening()
 		"лагерь":
 			await _camp()
+		"точка":
+			await _skip_opening()
+			root.get_node("/root/GameState").god_mode = true
+			for i in range(2, args.size()):
+				var v := args[i].split_floats(",")
+				await _view(Vector2(v[0], v[1]), Vector2(v[2], v[3]), str(i), v[5] > 0.5 if v.size() > 5 else false,
+					v[4] if v.size() > 4 else 1.2, v[6] if v.size() > 6 else 1.6)
+		"сбор":
+			await _muster()
 		_:
 			await _plan()
 	print("больше всего треугольников %d, вызовов %d" % _worst)
@@ -127,16 +137,46 @@ func _camp() -> void:
 	await _skip_opening()
 	for sn in _lvl.saints():
 		sn.set_physics_process(true)
+	root.get_node("/root/GameState").god_mode = true
 	for e: Array in _lvl.D.QA_VIEWS:
-		var at: Vector3 = _lvl.on_ground(e[0])
-		var to: Vector3 = _lvl.on_ground(e[1]) + Vector3.UP * float(e[4] if e.size() > 4 else 1.2)
-		_pl.set_lamp(e[3], true)
-		var eye := at + Vector3.UP * 1.6
-		var d := to - eye
-		_pl.teleport(at + Vector3.UP * 0.05, atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
-		root.get_node("/root/GameState").god_mode = true
-		await _frames(24)
-		await _shot(e[2])
+		await _view(e[0], e[1], e[2], e[3], e[4] if e.size() > 4 else 1.2)
+
+
+func _view(from: Vector2, look: Vector2, label: String, lamp: bool, high: float, eyes := 1.6) -> void:
+	var at: Vector3 = _lvl.on_ground(from) + Vector3.UP * (eyes - 1.6)
+	var to: Vector3 = _lvl.on_ground(look) + Vector3.UP * high
+	_pl.set_lamp(lamp, true)
+	var d := to - (at + Vector3.UP * 1.6)
+	_pl.teleport(at + Vector3.UP * 0.05, atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+	await _frames(24)
+	await _shot(label)
+
+
+## Рог на плацу: снял, трубит, святые в строю; потом ворота.
+func _muster() -> void:
+	await _skip_opening()
+	var h: Vector3 = _lvl.D.MUSTER.horn
+	_pl.teleport(Vector3(h.x + 0.2, h.y + 0.05, h.z + 1.5), 0.0, -0.1)
+	await _frames(30)
+	await _shot("у_рога")
+	_lvl.use.blow()
+	for t: float in [0.3, 0.6, 1.0, 1.4, 1.8, 2.2, 3.0, 6.6, 7.7, 8.1, 9.2]:
+		await _frames(int(60.0 * (t - _t)))
+		_t = t
+		await _shot("рог_%.1f" % t)
+	for i in 5:
+		await _frames(150)
+		await _shot("сходятся_%d" % i)
+	while not _lvl.people.in_ranks:
+		await process_frame
+	await _shot("строй_с_помоста")
+	await _view(Vector2(41.5, -27.0), Vector2(35.0, -31.0), "строй_сбоку", false, 1.0)
+	await _view(Vector2(35.2, -23.0), Vector2(35.2, -31.0), "строй_сзади", false, 1.0)
+	await _view(Vector2(37.0, -9.0), Vector2(37.1, 2.0), "ворота_свободны", false, 1.2)
+	await _view(Vector2(37.0, 0.4), Vector2(37.1, 6.0), "вторая_дверь", false, 1.2)
+
+
+var _t := 0.0
 
 
 func _plan() -> void:

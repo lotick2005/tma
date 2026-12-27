@@ -91,6 +91,8 @@ static func mesh(kind: String) -> Mesh:
 		var maker := "_make_" + kind
 		if _static_has(maker):
 			m = Callable(PropLibrary, maker).call()
+		elif CampProps.has(kind):
+			m = CampProps.mesh(kind)
 		elif CampStubs.has(kind) and not info(kind).has("model"):
 			m = CampStubs.mesh(kind)
 		else:
@@ -1039,6 +1041,30 @@ static func _make_beam() -> Mesh:
 	b.box(Vector3(0, 0.25, 0), Vector3(0.2, 0.18, 2.6), Tile.WOOD_DARK, Basis(Vector3.RIGHT, 0.18))
 	b.box(Vector3(0.05, 0.12, -1.1), Vector3(0.4, 0.24, 0.35), Tile.STONE)
 	return b.commit()
+
+
+## Брус поперёк щели у ворот Антонии (набор gap_barricade): от стены (−X) до скалы (+X), края утоплены в них.
+static func _gap_beam(from: Vector3, to: Vector3, thick: float, tile: int) -> Mesh:
+	var b := PB.new()
+	var bs := Basis.looking_at(to - from, Vector3.UP)
+	var n := 3
+	# Из трёх кусков: текстура не тянется на два метра
+	for i in n:
+		var c := from.lerp(to, (i + 0.5) / n)
+		b.box(c, Vector3(thick, thick * 0.8, from.distance_to(to) / n), tile, bs)
+	return b.commit()
+
+
+static func _make_gap_beam_a() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.02, 0.0), Vector3(0.99, 1.72, 0.0), 0.15, Tile.WOOD_DARK)
+
+
+static func _make_gap_beam_b() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.78, 0.0), Vector3(0.99, 1.1, 0.0), 0.14, Tile.WOOD)
+
+
+static func _make_gap_beam_c() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.3, 0.0), Vector3(0.99, 1.42, 0.0), 0.17, Tile.WOOD_DARK)
 
 
 ## Разбитый кувшин: черепки дугами на земле.

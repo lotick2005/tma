@@ -63,12 +63,12 @@ static func stained(src: ShaderMaterial) -> ShaderMaterial:
 	return mat
 
 
-## Склеп стоит на ровном полу, без записи в запекание уровня.
-static func place_resting(p: PropPlacer, at: Vector3, model: String, pose: String, heading: float) -> void:
+## Склеп и лагерь стоят на ровном полу, без записи в запекание уровня. lift — на сколько выше опоры (подстилка), м.
+static func place_resting(p: PropPlacer, at: Vector3, model: String, pose: String, heading: float, lift := 0.0) -> void:
 	var pm := pose_mesh(model, pose)
-	var y := p.world.floor_at(at)
+	var y := p.world.floor_at(at) + lift
 	var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(heading) - float(pm.head_yaw)), Vector3(at.x, y, at.z))
-	p.emit_mesh("corpse_" + model, pm.mesh, stained(CharacterModel.material(model)), xf, false)
+	p.emit_mesh("corpse_" + model, pm.mesh, stained(CharacterModel.material(model)), xf, p._indoor_at(xf.origin))
 	p.bodies.append([xf, pm.mesh.get_aabb()])
 	p.builder.blobs.add(xf, pm.mesh.get_aabb(), 0.9)
 
