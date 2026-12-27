@@ -146,8 +146,8 @@ def pose(name,t,duration,rig):
         tracks[j,'rotation']=local.as_quat()
     return tracks
 
-def export(name,duration,loop):
-    src,raw=read('models/'+('centurion' if name.startswith('crucified') else 'saint_a'))
+def export(name,duration,loop,pose=pose,actor='saint_a'):
+    src,raw=read('models/'+('centurion' if name.startswith('crucified') else actor))
     rig=rest(src)
     doc,template=read('animations/idle')
     assert [n['name'] for n in src['nodes'][:34]]==[n['name'] for n in doc['nodes'][:34]]
