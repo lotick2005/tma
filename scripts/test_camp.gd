@@ -41,6 +41,7 @@ func _ready() -> void:
 		views[kind] = [tent.position + Vector3(1.95, 1.52, -4.4)*k, tent.position + Vector3.UP*0.83*k]
 	views.fire = views.tent
 	_actors()
+	_fittings()
 	_show_view()
 	if "--qa" in OS.get_cmdline_user_args():
 		await get_tree().physics_frame
@@ -139,3 +140,15 @@ func _actors() -> void:
 		var eye := Vector3(1.43,1.79,3.4) if cross else Vector3(-1.78,1.13,1.68)
 		var aim := Vector3(0,1.55,0) if cross else Vector3(0,0.71,0.17)
 		views[key] = [actor.position + eye, actor.position + aim]
+
+
+func _fittings() -> void:
+	var at := Vector3(-9,0,0)
+	for kind in ["signum", "camp_altar", "anvil"]:
+		_prop(kind, self, at)
+		if kind == "signum":
+			views.signum = [at + Vector3(0.67,1.81,-3.15), at + Vector3.UP*1.45]
+			views.palm = [at + Vector3(0.41,2.4,-1.23), at + Vector3.UP*2.35]
+		else:
+			views[kind] = [at + Vector3(0.76,1.25,-1.21), at + Vector3.UP*0.49]
+		at.x -= 5
