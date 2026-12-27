@@ -37,7 +37,7 @@ func make_noise(pos: Vector3, radius: float, source: String, maker: Object = nul
 	if radius <= 0.01:
 		return
 	# Режим бога: шаги героя не слышны (брошенное — слышно: проверять отвлечение)
-	if GameState.god_mode and maker is Player:
+	if maker is Player and (GameState.god_mode or (maker as Player).sanctuary):
 		return
 	last_event = [pos, radius, source]
 	noise.emit(pos, radius, source, maker)

@@ -149,3 +149,9 @@
 | `thud_far_new_01…04`, `body_fall_new_01…04`, `hit_head_new_01`, `grab_new_01…03`, `hit_wet_new_01…05`, `heartbeat_new_01…03`, `pot_wobble_new_01…04`, `wood_fall_new_01…04`, `wood_clack_new_01…05`, `breath_tired_new_01…07`, `breath_calm_new_01…03`, `crowd_panic_new`, `crowd_stampede_new` | замены записей выше; старые файлы лежат рядом и включаются кнопкой в панели (0) |
 
 Пока старые файлы в игре, их авторы остаются в титрах. Если новые оставляем насовсем и старые удаляем — уходят обе записи с NC (`breath_tired`, `breath_calm`) и несколько строк «⏳ уточняется».
+
+## Рог сбора (27.12.2026)
+
+| Файл | Что это |
+|---|---|
+| `cornu_call_01.ogg` | рог на плацу уровня 2: синтез (`tools/audio/cornu.py`), чужих записей нет. Моно 32 кГц, OGG Vorbis q4 |

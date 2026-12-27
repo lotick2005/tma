@@ -82,8 +82,12 @@ var cover: Node3D
 var nook := ""
 var nook_eye := 0.0
 
+## Там, куда святые не заходят (лупанар, уровень 2): не видят, не слышат, погоня у порога кончается.
+var sanctuary := false
+
+
 func concealed_from(observer: Vector3) -> bool:
-	if nook != "":
+	if nook != "" or sanctuary:
 		return true
 	if not cover or not _crouched or GameState.lamp_out or carrying:
 		return false

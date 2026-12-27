@@ -23,6 +23,8 @@ var cell := 1.0
 var layer := 1
 ## true — следующие меши «местные» (см. выше).
 var local := false
+## true — всё, что на внутреннем слое, тоже местное: издали в дома не заглянешь (лагерь).
+var inner_local := false
 ## Свой размер куска, м (0 — по виду пакета). На один меш движок светит не больше восьми огней, остальные молча пропадают:
 ## где огней много (тропа прорыва, лагерь), куски мельче.
 var chunk := 0.0
@@ -69,7 +71,8 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	if SceneLog.enabled:
 		SceneLog.add(mesh, xform)
 	var center := xform * mesh.get_aabb().get_center()
-	var size := chunk if chunk > 0.0 else (LOCAL_CHUNK if local else CHUNK)
+	var near := local or (inner_local and layer == INTERIOR_LAYER)
+	var size := chunk if chunk > 0.0 else (LOCAL_CHUNK if near else CHUNK)
 	var cx := floori(center.x / size)
 	var cz := floori(center.z / size)
 	# Меш из нескольких поверхностей (модель с несколькими материалами): каждая — в пакет своего материала
@@ -77,14 +80,14 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 		var smat: Material = mesh.surface_get_material(s) if mesh.get_surface_count() > 1 else null
 		if smat == null:
 			smat = mat
-		var key := "%d:%d:%d:%.1f:%d:%d" % [smat.get_instance_id(), layer, int(local), size, cx, cz]
+		var key := "%d:%d:%d:%.1f:%d:%d" % [smat.get_instance_id(), layer, int(near), size, cx, cz]
 		var st: SurfaceTool = _batches.get(key)
 		if st == null:
 			st = SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			_batches[key] = st
 			# Узел ставится в середину куска: дальность видимости считается от него
-			_batch_info[key] = [smat, layer, local, Vector3((cx + 0.5) * size, 0.0, (cz + 0.5) * size)]
+			_batch_info[key] = [smat, layer, near, Vector3((cx + 0.5) * size, 0.0, (cz + 0.5) * size)]
 		var origin: Vector3 = _batch_info[key][3]
 		st.append_from(mesh, s, Transform3D(Basis(), -origin) * xform)
 
@@ -93,11 +96,12 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 func add_instance(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	if SceneLog.enabled:
 		SceneLog.add(mesh, xform)
-	var cx := floori(xform.origin.x / INSTANCE_CHUNK)
-	var cz := floori(xform.origin.z / INSTANCE_CHUNK)
+	var size := chunk if chunk > 0.0 else INSTANCE_CHUNK
+	var cx := floori(xform.origin.x / size)
+	var cz := floori(xform.origin.z / size)
 	var key := "%d:%d:%d:%d" % [mesh.get_instance_id(), layer, cx, cz]
 	if not _instances.has(key):
-		_instances[key] = [mesh, mat, layer, Vector3((cx + 0.5) * INSTANCE_CHUNK, 0.0, (cz + 0.5) * INSTANCE_CHUNK), []]
+		_instances[key] = [mesh, mat, layer, Vector3((cx + 0.5) * size, 0.0, (cz + 0.5) * size), []]
 	var entry: Array = _instances[key]
 	(entry[4] as Array).append(Transform3D(xform.basis, xform.origin - entry[3]))
 

@@ -1,6 +1,8 @@
 extends SceneTree
 ## godot --fixed-fps 30 -s tools/tests/notes_check.gd (дисплей нужен для захвата мыши)
 const DATA := preload("res://data/notes/notes.gd")
+const CAMP := preload("res://data/level_2_camp.gd")
+const CAMP_PROPS := preload("res://data/props_camp.gd")
 var errors := 0
 
 func _initialize() -> void:
@@ -34,6 +36,13 @@ func _run() -> void:
 	root.content_scale_size = Vector2i(320, 240)
 	RenderingServer.render_loop_enabled = false
 	var gs := root.get_node("GameState")
+	# Записки и надписи уровня 2 проверяет camp_check.gd
+	var other := {}
+	for e: Array in CAMP.NOTES:
+		other[e[0]] = true
+	for kind: String in CAMP_PROPS.PROPS:
+		if CAMP_PROPS.PROPS[kind].has("sign"):
+			other[CAMP_PROPS.PROPS[kind].sign[0]] = true
 	for menu in [true, false]:
 		gs.intro_done = not menu
 		gs.clicked_once = not menu
@@ -87,7 +96,8 @@ func _run() -> void:
 				if paused:
 					quit(1)
 					return
-		_check(seen.size() == DATA.NOTES.size() + DATA.SIGNS.size(), "не все записки")
+		for id: String in DATA.NOTES.keys() + DATA.SIGNS.keys():
+			_check(seen.has(id) != other.has(id), "на уровне нет записки " + id if not other.has(id) else "записка уровня 2 на уровне 1: " + id)
 		print("Меню ", menu, " проверено ", seen.size())
 	unload_current_scene()
 	var audio = root.get_node("AudioManager")

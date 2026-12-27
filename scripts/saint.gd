@@ -534,6 +534,8 @@ func _in_firelight(chest: Vector3) -> bool:
 ## Укрылся: светильник убран и между головой святого и героем (на высоте груди: стоя или в приседе) — стена,
 ## край проёма или ящик (один луч за кадр, только в погоне).
 func _player_hidden() -> bool:
+	if _player and _player.sanctuary:
+		return true
 	if _player == null or GameState.lamp_out:
 		return false
 	if _player.concealed_from(global_position):

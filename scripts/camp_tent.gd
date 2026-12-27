@@ -30,6 +30,15 @@ func _ready() -> void:
 		body.add_child(lintel)
 
 
+## Внутри горит светильник: стенки просвечивают, на них — тень (шейдер).
+func set_lit(on: bool) -> void:
+	if on:
+		_skin.set_shader_parameter("to_tent", global_transform.affine_inverse())
+		_skin.set_shader_parameter("lit", 1.0)
+		return
+	create_tween().tween_method(func(k: float) -> void: _skin.set_shader_parameter("lit", k), 0.5, 0.0, 0.12)
+
+
 func ignite() -> void:
 	if _burning:
 		return

@@ -17,6 +17,13 @@ func _ready() -> void:
 	_noise.seed = randi()
 
 
+## Разгорелся: ярче в times раз, светит на reach метров — за sec секунд.
+func swell(times: float, reach: float, sec: float) -> void:
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(self, "_base", _base * times, sec)
+	tw.tween_property(self, "omni_range", reach, sec)
+
+
 func _process(delta: float) -> void:
 	_time += delta * flicker_speed
 	# Низкочастотное движение фитиля отделено от быстрых всплесков яркости.
