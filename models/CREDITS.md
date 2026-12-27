@@ -111,5 +111,6 @@
 - prop_tent, prop_tent_closed, prop_tent_fallen, prop_tent_command — собственные модели и текстуры, Blender, tools/models/camp.py.
 - saint_run, edge_stand, bridge_fall — собственная анимация IK на ригах проекта, tools/models/chase_acts.py.
 - prop_cross, prop_hammer, prop_nail — собственные модели, tools/models/camp_cross.py. centurion_camp — повторный импорт centurion с Mixamo BoneMap, авторство исходной модели без изменений. Клипы лагеря — собственные движения, tools/models/camp_motion.py.
+- cornu, cornu_stand, boots, sella, vexillum, pila_rack, torch_post, bunk, cot, pallet, medic_tools, bandages — собственные модели и текстуры, Blender, tools/models/camp_props_1.py.
 - prop_signum, prop_camp_altar, prop_anvil — собственные модели и текстуры, Blender, tools/models/camp_fittings.py.
 - tuck_blanket, wash_body, wring_cloth, kneel_light_a, kneel_light_b, kneel_light_c, rank_stand_a, rank_stand_b — собственная анимация IK на ригах проекта, tools/models/camp_acts.py.
