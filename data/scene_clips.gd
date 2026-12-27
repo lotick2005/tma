@@ -22,3 +22,14 @@ static func has(clip: String) -> bool:
 
 static func pick(clip: String) -> String:
 	return clip if has(clip) else String(CLIPS.get(clip, clip))
+
+
+## Модель роли: первая, что есть в models/ (у centurion.glb скелет без привязки к клипам — нужна centurion_camp.glb).
+const MODELS := {"centurion": ["centurion_camp", "soldier"]}
+
+
+static func model(role: String) -> String:
+	for m: String in MODELS[role]:
+		if ResourceLoader.exists(CharacterModel.MODEL_DIR + m + ".glb"):
+			return m
+	return ""

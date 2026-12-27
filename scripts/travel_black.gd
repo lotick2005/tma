@@ -42,9 +42,12 @@ static func uncover(tree: SceneTree, time := 0.0) -> void:
 
 ## Название, через паузу — «В главное меню (ПКМ)». Игра на паузе, звука нет.
 func show_title() -> void:
-	get_tree().paused = true
 	for cts in get_tree().get_nodes_in_group("click_to_start"):
 		cts.blocked = true
+	# Esc в последние полторы секунды: экран паузы, закрываясь, снимает свою паузу — ставим нашу после него
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().paused = true
 	var title := _line(UIFonts.GAME_TITLE, 96.0, UIFonts.TITLE_SIZE, UIFonts.BONE)
 	title.add_theme_font_override("font", UIFonts.TITLE_FONT)
 	title.size.y = 32.0

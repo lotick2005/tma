@@ -372,6 +372,23 @@ const PROPS := {
 	# ни во что не входит глубже 9 мм) — при правке меша оссуария или черепа подобрать заново
 	"ossuary": {"model": "prop_ossuary", "collide": Vector3(0.62, 0.32, 0.32), "also": [["skull", Vector3(0.06, 0.1542, 0.0), 3.316]]},
 	"skull": {"collide": Vector3.ZERO, "model": "prop_skull"},
+	# Лагерь когорты (уровень 2). Моделей пока нет — простые формы scripts/camp_stubs.gd; файл data/props_camp.gd
+	# (модели) дополняет эти строки сам (PropLibrary.registry). Палатка — вход к −Z; коллизию палаткам даёт уровень
+	"tent": {"collide": Vector3.ZERO, "stable": true, "upright_only": true, "rot": "fixed"},
+	"tent_closed": {"collide": Vector3.ZERO, "stable": true, "upright_only": true, "rot": "fixed"},
+	"tent_fallen": {"collide": Vector3.ZERO, "stable": true, "upright_only": true, "rot": "fixed"},
+	"tent_command": {"collide": Vector3.ZERO, "stable": true, "upright_only": true, "rot": "fixed"},
+	# Столб — 3,1 м над землёй, перекладина 1,9 м на 2,45 м; начало координат — земля у столба
+	"cross": {"collide": Vector3(0.17, 3.1, 0.17), "stable": true, "rot": "fixed", "rest": false},
+	"hammer": {"collide": Vector3.ZERO, "low": true, "rest": false},
+	"nail": {"collide": Vector3.ZERO, "low": true, "rest": false},
+	"signum": {"collide": Vector3.ZERO, "low": true, "fell": true, "settle": true},
+	"camp_altar": {"collide": Vector3(0.5, 1.0, 0.5), "stable": true, "upright_only": true},
+	"anvil": {"collide": Vector3(0.44, 0.78, 0.44), "stable": true, "upright_only": true},
+	# Костёр из поленьев в кругу камней: огонь и треск — как у жаровни
+	"campfire": {"collide": Vector3(0.9, 0.35, 0.9), "stable": true, "upright_only": true,
+		"smoke": [[Vector3(0.0, 0.7, 0.0), 0.35]],
+		"fire": {"at": Vector3(0.0, 0.42, 0.0), "size": 1.5, "dim": 1.0, "light": [1.3, 1.25, 13.0], "sound": "fire_crackle"}},
 }
 
 
@@ -380,6 +397,17 @@ const PROPS := {
 ## поворот ° относительно набора (null — по правилу реестра), {опции расстановщика}]. Расстановщик ставит каждый сам:
 ## опускает на землю, сдвигает от стен и друг от друга.
 const SETS := {
+	# Лагерь когорты (уровень 2): кузница, склад зерна, стена щитов у хозяйственных ворот, ужин у костра
+	"camp_smithy": [["anvil", 0.0, 0.0, 10.0], ["brazier", -1.5, -0.3, 0.0], ["table", 1.7, 0.3, 90.0], ["bucket", 0.75, -0.75, null],
+		["spear_fallen", 0.3, 1.2, 80.0], ["helmet", 1.7, 0.1, 120.0, {"on": "table"}], ["shield", -1.0, 1.3, 25.0]],
+	"camp_granary": [["grain_sacks", 0.0, 0.0, 0.0], ["storage_jar", 1.35, 0.1, null], ["storage_jar", 1.9, 0.15, null], ["sack", -1.2, 0.2, null],
+		["sack_fallen", -0.9, 1.25, 30.0], ["grain_spill", -0.2, 1.4, 20.0], ["basket_crushed", 1.2, 1.1, 70.0]],
+	"camp_shields": [["stakes_fallen", -1.9, 0.2, 12.0], ["shield", -0.9, 0.9, 15.0], ["shield", 0.1, 1.2, 100.0], ["shield", 1.3, 0.7, 170.0],
+		["stakes_fallen", 2.6, -0.3, -30.0], ["spear_broken", 0.6, 2.0, 35.0], ["helmet", -0.4, 2.1, 60.0], ["helmet", 1.9, 1.9, 200.0],
+		["cloak", -3.0, 1.6, 40.0], ["blood_pool", 0.3, 0.3, 0.0]],
+	"camp_hitching": [["hitching_rail", 0.0, 0.0, 0.0, {"on": "over"}], ["water_trough", 0.3, 1.0, 0.0], ["rope_coil", 2.0, 0.6, 0.0]],
+	"camp_supper": [["cooking_pot", 0.95, 0.25, null], ["bowl_food", -0.9, 0.55, null], ["bowl_food", 0.35, 1.15, null], ["cup", -0.4, 1.0, null, {"on": "floor"}],
+		["stool", 1.35, -0.75, null], ["mat", -1.35, -0.5, 60.0]],
 	# Брошенный римский пост: тлеющая жаровня, щит на земле, шлем на боку, плащ (солдаты отступали к Антонии)
 	"post": [["brazier_smoldering", 0.0, 0.0, 0.0], ["shield", 1.1, 0.9, 60.0], ["helmet", 0.9, -0.7, 140.0], ["cloak", -1.0, 0.8, 30.0]],
 	# Тот же пост, но жаровня опрокинута

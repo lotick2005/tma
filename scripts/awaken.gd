@@ -156,8 +156,8 @@ func pass_out(player: Player) -> void:
 	busy = false
 
 
-## Очнулся: веки поднимаются рывками, мутно, вдох; встаёт, достаёт светильник, управление возвращается.
-func wake(player: Player) -> void:
+## Глаза открываются: веки рывками, муть, вдох и кряхтение, шины перестают глохнуть. Вернёт твин мути (идёт дольше век).
+func open_eyes() -> Tween:
 	_set_lids(0.0)
 	_top.visible = true
 	_bottom.visible = true
@@ -178,7 +178,6 @@ func wake(player: Player) -> void:
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
 	var first := true
 	var open := 0.0
-	var start_look := player.get_look()
 	for step: Array in lids:
 		if first:
 			AudioManager.play_2d("gasp_wake", {"db": float(wk.gasp_db)})
@@ -191,6 +190,20 @@ func wake(player: Player) -> void:
 		first = false
 	_top.visible = false
 	_bottom.visible = false
+	return blur_tw
+
+
+## Муть сошла (сцена, где герой не встаёт: уровень 2).
+func clear_blur() -> void:
+	_blur.visible = false
+	_top.visible = false
+	_bottom.visible = false
+
+
+## Очнулся: веки поднимаются рывками, мутно, вдох; встаёт, достаёт светильник, управление возвращается.
+func wake(player: Player) -> void:
+	var start_look := player.get_look()
+	var blur_tw: Tween = await open_eyes()
 	# Поднимает голову и встаёт
 	var tw2 := create_tween()
 	tw2.tween_method(func(k: float) -> void:

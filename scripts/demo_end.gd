@@ -288,7 +288,7 @@ func _set_glow(a: float) -> void:
 
 
 ## Мягкое пятно 32×32: ярче в середине, к краям в ноль.
-func _glow_texture() -> ImageTexture:
+static func _glow_texture() -> ImageTexture:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y in 32:
 		for x in 32:

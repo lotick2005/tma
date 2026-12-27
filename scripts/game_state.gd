@@ -143,6 +143,12 @@ func to_camp() -> void:
 	_enter_camp()
 
 
+## Панель (0), кнопка «Лагерь»: сразу на уровень 2, с начала.
+func debug_to_camp() -> void:
+	if not Awaken.busy:
+		_travel(LEVEL_2)
+
+
 func _enter_camp() -> void:
 	Awaken.respawn_handler = Callable()
 	has_checkpoint = false

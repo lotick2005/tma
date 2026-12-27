@@ -80,7 +80,7 @@ func build(level: Node3D, entries: Array, nodes: Array) -> void:
 
 
 func _add_item(label: String, kind: String, xf: Transform3D, mesh: Mesh, body: bool, on := "") -> void:
-	var inf: Dictionary = P.PROPS.get(kind, {})
+	var inf: Dictionary = PropLibrary.registry().get(kind, {})
 	var verts := PackedVector3Array()
 	var seen := {}
 	for s in mesh.get_surface_count():
@@ -157,7 +157,7 @@ func check(it: Dictionary) -> String:
 	var kind: String = it.kind
 	if kind in INSET or it.on in ["over"]:
 		return ""
-	if P.PROPS.get(kind, {}).has("drape"):
+	if PropLibrary.registry().get(kind, {}).has("drape"):
 		return check_cloth(it)
 	var verts: PackedVector3Array = it.verts
 	var out := PackedStringArray()
@@ -215,12 +215,12 @@ func check(it: Dictionary) -> String:
 			out.append("прислонённое: не касается %s" % ("предмета" if it.on == "prop" else "стены"))
 		return "; ".join(out)
 	# Плоское или высокое само не стоит (полировка демо 9, п. 4): толщина < 20 % высоты — нужна опора сбоку
-	if not it.flat and not it.body and it.on not in ["wall"] and not P.PROPS.get(kind, {}).get("stable", false):
+	if not it.flat and not it.body and it.on not in ["wall"] and not PropLibrary.registry().get(kind, {}).get("stable", false):
 		var side := _side_support(it)
 		if side != "":
 			out.append(side)
 	# Опора (у того, что стоит или лежит; на стене — нет; содержимое корзины — нет)
-	if not it.flat and it.on not in ["wall"] and not P.PROPS.get(kind, {}).get("contents", false):
+	if not it.flat and it.on not in ["wall"] and not PropLibrary.registry().get(kind, {}).get("contents", false):
 		# Касания — вершины, под которыми опора (пол, предмет, другое тело) не дальше TOL: у тела в груде рука может
 		# свисать ниже точек, на которых оно лежит, поэтому смотрим все вершины снизу, а не только самые нижние
 		var lo := INF
@@ -339,7 +339,7 @@ func check_cloth(it: Dictionary) -> String:
 ## Вернёт "" или что не так.
 func check_glow(p: Vector3) -> String:
 	for it: Dictionary in items:
-		var inf: Dictionary = P.PROPS.get(it.kind, {})
+		var inf: Dictionary = PropLibrary.registry().get(it.kind, {})
 		if inf.has("flame") or inf.has("glow") or inf.has("fire") or it.body:
 			continue
 		if not it.has("aabb"):

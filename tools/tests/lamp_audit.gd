@@ -30,8 +30,8 @@ func _initialize() -> void:
 
 static func fire_kinds() -> Array:
 	var out := []
-	for k: String in P.PROPS:
-		var inf: Dictionary = P.PROPS[k]
+	for k: String in PropLibrary.registry():
+		var inf: Dictionary = PropLibrary.registry()[k]
 		if inf.has("glow") or inf.has("fire") or inf.has("flame"):
 			out.append(k)
 	return out + UNLIT_OK + UNLIT_BAD
@@ -63,7 +63,7 @@ func _run() -> void:
 			continue
 		list.append(it)
 		var xf: Transform3D = it[1]
-		var inf: Dictionary = P.PROPS[kind]
+		var inf: Dictionary = PropLibrary.registry()[kind]
 		counts[kind] = int(counts.get(kind, 0)) + 1
 		var where := _where(xf.origin)
 		if UNLIT_OK.has(kind):
@@ -116,7 +116,7 @@ func _run() -> void:
 		await qa.setup()
 		for it: Array in list:
 			var xf: Transform3D = it[1]
-			var inf: Dictionary = P.PROPS[it[0]]
+			var inf: Dictionary = PropLibrary.registry()[it[0]]
 			var at := xf.origin
 			if inf.has("glow"):
 				at = xf * ((inf.glow[0][0]) as Vector3)

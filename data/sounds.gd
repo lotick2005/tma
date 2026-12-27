@@ -111,6 +111,10 @@ const _POT_WOBBLE := [
 const _STONE_DROP := [
 	"res://audio/stone_drop_01.ogg", "res://audio/stone_drop_02.ogg", "res://audio/stone_drop_03.ogg", "res://audio/stone_drop_04.ogg", "res://audio/stone_drop_05.ogg",
 ]
+const _HAMMER_NAIL := [
+	"res://audio/hammer_nail_01.ogg", "res://audio/hammer_nail_02.ogg", "res://audio/hammer_nail_03.ogg",
+	"res://audio/hammer_nail_04.ogg", "res://audio/hammer_nail_05.ogg", "res://audio/hammer_nail_06.ogg",
+]
 const _HAMMER_FAR := [
 	"res://audio/hammer_nail_07.ogg", "res://audio/hammer_nail_08.ogg", "res://audio/hammer_nail_09.ogg",
 ]
@@ -431,6 +435,8 @@ const SOUNDS := {
 	## Тот же огонь за скалой в конце демо (≈15 м, DemoEnd прибавляет ROCK_DB): обычно ≈ −44, щелчки до −30 дБFS.
 	"fire_crackle_far": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true,
 		"unit": 8.0, "range": 70.0},
+	## Молоток вблизи (уровень 2, крест): удары те же, без «улицы».
+	"hammer_nail": {"file": _HAMMER_NAIL, "bus": "SFX", "db": 0.0, "db_rand": 1.0, "unit": 4.0, "range": 60.0, "pitch": 0.04},
 	"hammer_far": {"file": _HAMMER_FAR, "bus": "SFX", "db": 2.0, "unit": 8.0, "range": 70.0, "pitch": 0.04},
 	"scream_pain": {"file": _SCREAM_PAIN, "bus": "Voices", "db": -2.0, "unit": 6.0, "range": 70.0, "pitch": 0.03},
 	"groan_pain": {"file": _GROAN_PAIN, "bus": "Voices", "db": 0.0, "unit": 6.0, "range": 60.0, "pitch": 0.03},
