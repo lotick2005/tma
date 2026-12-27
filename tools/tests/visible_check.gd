@@ -49,7 +49,7 @@ func build(level: Node3D, entries: Array, nodes: Array) -> void:
 			_add_item(label if label != "" else kind, kind, xf, mesh, label != "", ctx.get("on", ""))
 	for n: MeshInstance3D in nodes:
 		var k: String = n.get_meta("kind", PropLibrary.kind_of(n.mesh))
-		_add_item(k + " (узел)", k, n.global_transform, n.mesh, false)
+		_add_item(k + " (узел)", k, n.global_transform, n.mesh, false, n.get_meta("on", ""))
 		items[items.size() - 1].node = true
 	var gb := StaticBody3D.new()
 	gb.collision_layer = GEO_LAYER

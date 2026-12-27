@@ -40,6 +40,9 @@ var _gap_fire := Vector3.INF
 var _rock_top := 0.0
 var _rock_rect := Rect2()
 var _gap_block := AABB()
+## Прорыв (этап 8): тропа за щелью и концовка после креста. В сборке itch — null.
+var _trail: BreakoutTrail
+var _breakout: Breakout
 var _keys: KeyChain
 var _intro: Intro
 ## Главное меню, пока оно открыто (иначе null).
@@ -290,7 +293,11 @@ func _build_props() -> void:
 	_build_dead_cellar()
 	# Завал в щели между стеной у ворот и скалой (землетрясение): телега на боку, балки, щиты, рогатки
 	if _gap_at != Vector3.INF:
-		_placer.place_set("gap_barricade", _gap_at, 0.0)
+		# Каждый предмет — свой узел: в прорыве герой их растаскивает
+		var pieces := Node3D.new()
+		pieces.name = "GapBarricade"
+		add_child(pieces)
+		_placer.place_set("gap_barricade", _gap_at, 0.0, {"node": pieces, "solid": true})
 		var body := StaticBody3D.new()
 		body.name = "GapBlock"
 		var cs := CollisionShape3D.new()
@@ -300,6 +307,10 @@ func _build_props() -> void:
 		body.add_child(cs)
 		add_child(body)
 		body.global_position = _gap_block.get_center()
+		if _trail:
+			_breakout = Breakout.new()
+			add_child(_breakout)
+			_breakout.build(self, _placer, _m, _trail, _gap_at, pieces, body)
 	# Цепочка ключей заставы: ключи, лестница, решётка с замками, дверь на засове (scripts/key_chain.gd)
 	_keys = KeyChain.new()
 	add_child(_keys)
@@ -639,6 +650,8 @@ func _start_stealth() -> void:
 	_stealth = true
 	_refuge.player = _player
 	_siege.start(_player, _keys)
+	if _breakout:
+		_breakout.start(_player)
 	_phys = PhysProps.new()
 	_phys.name = "PhysProps"
 	add_child(_phys)
@@ -773,6 +786,10 @@ func _victim_head() -> Vector3:
 	return cell_point(v.x, v.y) + Vector3.UP * 0.15
 
 
+func set_checkpoint(id: String, at: Vector3, yaw: float) -> void:
+	_set_checkpoint(id, at, yaw)
+
+
 ## Чекпойнт сохраняется только когда игрок сам управляет героем: пройдён во время катсцены, обморока или «очнулся» —
 ## ждёт, пока управление вернётся (_process), и тогда сохраняется со вспышкой.
 ## Рука снимается в момент входа в зону (held_at_entry — [вид, сколько]), а не когда чекпойнт сохранится: полировка
@@ -793,7 +810,9 @@ func _set_checkpoint(id: String, at: Vector3, yaw: float, held_at_entry: Array =
 	GameState.checkpoint_yaw = yaw
 	GameState.has_checkpoint = true
 	_take_snapshot(held_at_entry)
-	_flash_checkpoint()
+	# В прорыве голову как раз дёрнуло назад: вспышка закрыла бы улицу
+	if id != "breakout":
+		_flash_checkpoint()
 
 
 func _control_busy() -> bool:
@@ -879,6 +898,8 @@ func _respawn() -> void:
 		if sn != _first_saint:
 			sn.reset()
 	_place_first_saint()
+	if _breakout:
+		_breakout.on_respawn()
 
 
 ## Первый святой: герой ближе trigger_radius к устью переулка и видит его (в поле зрения, не за стеной) — катсцена.
@@ -1073,6 +1094,36 @@ func saints() -> Array[Saint]:
 
 func phys_props() -> PhysProps:
 	return _phys
+
+
+func breakout() -> Breakout:
+	return _breakout
+
+
+func key_chain() -> KeyChain:
+	return _keys
+
+
+func hints() -> Hints:
+	return _hints
+
+
+## Отладка (панель 0, «К воротам»): решётка открыта, герой у ворот Антонии, концовка — ещё впереди.
+func debug_to_gate() -> void:
+	if Awaken.busy or _is_day:
+		return
+	_keys.debug_open()
+	var end := get_node_or_null("DemoEnd")
+	if end:
+		end.queue_free()
+		end.name = "DemoEndOld"
+	_player.set_locked(false)
+	if _breakout:
+		_breakout.rewind()
+	_first_scene = true
+	_finished = false
+	var g: Dictionary = D.ANTONIA_GATE
+	_player.teleport(_gate_point + Vector3(0.6, 0.1, float(g.thickness) + float(g.trigger_depth) + 3.5), 0.0)
 
 
 ## Точка карты (x, y) на мостовой площади A.
@@ -1608,9 +1659,10 @@ func _build_antonia() -> void:
 	# Западная грань — с юга на север; у стены с воротами — щель (вровень), вдоль тропы — почти вровень
 	var u_wall := z_s - zg0
 	var ht0: float = g0.thickness * 0.5
-	var u_trail_end: float = u_wall + ht0 + float(g0.trail) + 1.0
+	# Тропа прорыва идёт вдоль скалы до её северного угла
+	var u_trail_end: float = z_s - z_n if Breakout.enabled() else u_wall + ht0 + float(g0.trail) + 1.0
 	rk.face(Vector3(x0, sy - 2.0, z_s), Vector3.FORWARD, Vector3.LEFT, z_s - z_n, sy - 2.0, sy, rock_top,
-		[[u_wall - ht0 - 1.2, u_wall + ht0 + 0.5, 0.05], [u_wall + ht0 + 0.5, u_trail_end, 0.3]])
+		[[u_wall - ht0 - 1.2, u_wall + ht0 + 0.5, 0.05], [u_wall + ht0 + 0.5, u_trail_end, 0.05 if Breakout.enabled() else 0.3]])
 	# Южная грань — с востока на запад (видна над крышами квартала)
 	rk.face(Vector3(x1, sy - 2.0, z_s), Vector3.LEFT, Vector3.BACK, x1 - x0, sy - 2.0, sy, rock_top)
 	var rm: Array = rk.commit()
@@ -1715,21 +1767,28 @@ func _build_gap_trail(g: Dictionary, rock_x: float, zg: float, gy: float, ht: fl
 		var y := gy + 0.2 + rise * (i + 1) / steps
 		_b.box_between(Vector3(rock_x - w - 0.2, gy - 1.0, za + 0.02), Vector3(rock_x + 0.4, y, zb), _m.paving_dark, 2.0, true)
 	# Откос с запада: каменистый, выше тропы (тропа видна только из щели)
-	var bank := AntoniaRock.new(int(D.ANTONIA.rock_seed) + 5)
-	bank.face(Vector3(rock_x - w, gy - 1.0, z0 - length - 1.0), Vector3.BACK, Vector3.RIGHT, length + 1.0, gy - 1.0,
-		gy + 0.4, gy + rise + 3.2, [], 1.0)
-	var bm: Array = bank.commit()
-	_b.mesh_with_trimesh(bm[0], Transform3D(), _m.rock, false)
+	# В полной игре его строит BreakoutTrail: там по тропе бегут, стене нельзя выступать
+	if not Breakout.enabled():
+		var bank := AntoniaRock.new(int(D.ANTONIA.rock_seed) + 5)
+		bank.face(Vector3(rock_x - w, gy - 1.0, z0 - length - 1.0), Vector3.BACK, Vector3.RIGHT, length + 1.0, gy - 1.0,
+			gy + 0.4, gy + rise + 3.2, [], 1.0)
+		var bm: Array = bank.commit()
+		_b.mesh_with_trimesh(bm[0], Transform3D(), _m.rock, false)
 	# Невидимая стена в щели — завал в рост, не пройти (видимое — набор gap_barricade); ставится после предметов
 	# (_build_props), иначе расстановщик принял бы её за стену и не поставил завал
 	var gap_w := rock_x - wall_end
 	_gap_block = AABB(Vector3(wall_end - 0.2, gy, zg - ht), Vector3(gap_w + 0.4, 3.0, ht * 2.0))
 	_gap_at = Vector3(wall_end + gap_w * 0.5, gy + 0.2, zg + ht - 0.6)
 	# За завалом — отсвет огня над тропой и тихий треск
-	var fire := Vector3(rock_x - w * 0.5, gy + rise * 0.5 + 1.2, z0 - length * 0.55)
-	_gap_fire = fire
-	_glows.add(fire, 1.6, Glows.Kind.NEAR, Glows.FIRE, 0.9)
-	_glows.add(fire + Vector3(0.0, 1.5, 2.0), 4.0, Glows.Kind.FAR, Color(0.9, 0.42, 0.15), 0.55)
+	if Breakout.enabled():
+		# Тропа проходимая: огонь — настоящая жаровня (BREAKOUT.fires), дальше — ущелье
+		_trail = BreakoutTrail.new(D.BREAKOUT, Vector3(rock_x - w * 0.5, gy + 0.2, z0), length, rise, steps)
+		_trail.build(_b, _m)
+	else:
+		var fire := Vector3(rock_x - w * 0.5, gy + rise * 0.5 + 1.2, z0 - length * 0.55)
+		_gap_fire = fire
+		_glows.add(fire, 1.6, Glows.Kind.NEAR, Glows.FIRE, 0.9)
+		_glows.add(fire + Vector3(0.0, 1.5, 2.0), 4.0, Glows.Kind.FAR, Color(0.9, 0.42, 0.15), 0.55)
 	# Отсвет огня лагеря по верхнему краю скалы над щелью и тропой: слабые тёплые пятна в полосе между краем и стеной здания, низом ниже
 	# края — рваный силуэт скалы читается на чёрном небе (тепла в запечённый свет не дают)
 	for i in ROCK_EDGE_GLOWS:
@@ -1868,4 +1927,4 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	add_child(end)
 	var g: Dictionary = D.ANTONIA_GATE
 	var zg := WorldCoords.gz(g.y)
-	end.run(self, _player, _gate_point, _gate_point + g.sound_offset, _saints, _skyline_boxes, _gap_at)
+	end.run(self, _player, _gate_point, _gate_point + g.sound_offset, _saints, _skyline_boxes, _gap_at, _breakout)

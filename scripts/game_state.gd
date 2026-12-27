@@ -80,7 +80,7 @@ func to_main_menu() -> void:
 		AudioManager.clear_layer(layer_id, 0.2)
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), false)
 	get_tree().paused = false
-	if current_level == "test_angel":
+	if current_level != "level_1":
 		get_tree().change_scene_to_file(LEVEL_1)
 	else:
 		get_tree().reload_current_scene()
@@ -124,3 +124,30 @@ func _travel(path: String) -> void:
 	# Клик по кнопке — жест игрока: браузер разрешает захватить курсор сразу
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().change_scene_to_file(path)
+
+
+# ─── Уровень 2 (этап 8) ───────────────────────────────────────────────────────
+
+const LEVEL_2 := "res://scenes/levels/level_2_camp.tscn"
+
+
+## Из прорыва: чернота уже на экране. Загрузка в браузере рвёт звук, поэтому — в полной тишине; звук включает уровень 2.
+func to_camp() -> void:
+	var black := TravelBlack.cover(get_tree())
+	AudioManager.stop_one_shots()
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
+	if not ResourceLoader.exists(LEVEL_2):
+		black.show_title()
+		return
+	await get_tree().create_timer(0.4, true).timeout
+	_enter_camp()
+
+
+func _enter_camp() -> void:
+	Awaken.respawn_handler = Callable()
+	has_checkpoint = false
+	current_checkpoint = ""
+	for layer_id in ["cellar", "menu", "bg", "wind"]:
+		AudioManager.clear_layer(layer_id, 0.0)
+	get_tree().paused = false
+	get_tree().change_scene_to_file(LEVEL_2)

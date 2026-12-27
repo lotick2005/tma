@@ -235,3 +235,5 @@ psx_gamma={
 
 debug/keys=true
 debug/keys.itch=false
+demo/end_at_gate=false
+demo/end_at_gate.itch=true

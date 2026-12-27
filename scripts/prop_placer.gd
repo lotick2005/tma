@@ -111,7 +111,7 @@ func set_builder(level_builder: LevelBuilder, level_glows: Glows) -> void:
 ## opts: on — куда (floor, wall, table, shelf, niche, roof, over), side — направление к стене (Vector3),
 ## scale — масштаб, indoor — слой «внутри» (по умолчанию по клетке), phys — предмет с физикой,
 ## below — искать опору ниже approx (подвал под комнатой), tag — подпись в отчёте, no_shift — не сдвигать,
-## node — поставить отдельным узлом MeshInstance3D в этот узел (не в пакет), solo — не проверять соседей.
+## node — поставить отдельным узлом MeshInstance3D в этот узел (не в пакет), solid — такому узлу своя коллизия, solo — не проверять соседей.
 ## Вернёт Transform3D или null (не встал — в отчёте).
 func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {}) -> Variant:
 	if suppress:
@@ -181,11 +181,17 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 		mi.name = "Prop_" + kind
 		# Ткань — по полу; solo (днём вместо того, что здесь после тьмы) — не по чужим предметам
 		mi.mesh = drape(kind, xf, opts.get("solo", false)) if inf.has("drape") else PropLibrary.mesh(kind)
+		if _mesh_override:
+			mi.mesh = _mesh_override
+			_mesh_override = null
 		mi.material_override = PropLibrary.material_for(kind)
 		mi.set_meta("placed_by", "prop_placer")
 		mi.set_meta("kind", kind)
+		mi.set_meta("on", on)
 		(opts.node as Node).add_child(mi)
 		mi.global_transform = xf
+		if opts.get("solid", false):
+			(placed[placed.size() - 1] as Array).append(_node_box(mi, inf, xf))
 		if opts.get("indoor", _indoor_at(xf.origin)):
 			mi.layers = 1 << (LevelBuilder.INTERIOR_LAYER - 1)
 		PropRegistry.add(kind, xf)
@@ -199,6 +205,27 @@ func place(kind: String, approx: Vector3, yaw: float = NAN, opts: Dictionary = {
 		SceneLog.context = {}
 		(placed[placed.size() - 1] as Array).append(_last_box)
 	return xf
+
+
+## Узел с коллизией (опция solid): коробка реестра — своим StaticBody3D под узлом и препятствием для следующих
+## предметов (к нему можно прислонить). Номер коробки или −1.
+func _node_box(mi: MeshInstance3D, inf: Dictionary, xf: Transform3D) -> int:
+	var size: Vector3 = inf.get("collide", Vector3.ZERO)
+	if size == Vector3.ZERO:
+		return -1
+	var scl := xf.basis.get_scale().x
+	var at: Vector3 = inf.get("collide_at", Vector3.ZERO)
+	var cxf := Transform3D(xf.basis.orthonormalized(), xf.origin + xf.basis * at + Vector3.UP * size.y * scl * 0.5)
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size * scl
+	cs.shape = box
+	body.add_child(cs)
+	mi.add_child(body)
+	body.global_transform = cxf
+	return world.add_box(cxf, size * scl)
 
 
 ## Предмет отдельным узлом MeshInstance3D в parent (см. опцию node в place): вернёт узел или null (не встал).

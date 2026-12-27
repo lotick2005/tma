@@ -197,6 +197,11 @@ func _build() -> void:
 	keys_btn.text = "Выдать 4 ключа (застава уровня 1)"
 	keys_btn.pressed.connect(func() -> void: get_tree().call_group("key_chain", "debug_give_keys"))
 	pic.add_child(keys_btn)
+	if _level and _level.has_method("debug_to_gate"):
+		var gate_btn := Button.new()
+		gate_btn.text = "К воротам (решётка открыта, концовка уровня 1)"
+		gate_btn.pressed.connect(_level.debug_to_gate)
+		pic.add_child(gate_btn)
 	var labels_btn := CheckButton.new()
 	labels_btn.text = "Подписи предметов (имя под прицелом)"
 	labels_btn.button_pressed = _labels_on
