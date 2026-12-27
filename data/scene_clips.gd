@@ -12,6 +12,19 @@ const CLIPS := {
 	"hammer_feet": "kneel_fix",
 	"hold_feet": "kneel_inspect",
 	"drag_body": "walk_back",
+	# Лагерь: чем заняты. Пока записей нет — ближайшее из того, что есть
+	"tuck_blanket": "kneel_fix",
+	"wash_body": "kneel_fix",
+	"wring_cloth": "idle_old",
+	"kneel_light_a": "pray_kneel",
+	"kneel_light_b": "pray_kneel",
+	"kneel_light_c": "pray_kneel",
+	"rank_stand_a": "idle_old",
+	"rank_stand_b": "idle_old",
+	# Прорыв
+	"saint_run": "run_fast",
+	"edge_stand": "idle_old",
+	"bridge_fall": "fall_back",
 }
 
 

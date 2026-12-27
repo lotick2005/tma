@@ -2,7 +2,7 @@ extends SceneTree
 ## Кадры уровня 2 (лагерь) из глаз героя.
 ## Запуск: xvfb-run -a <godot> --path . --fixed-fps 30 -s tools/tests/qa_camp.gd -- <папка> [начало|лагерь|общий]
 ## «начало» — холм, катсцена, вопрос сотнику; «лагерь» — точки по пути к воротам; «общий» — сверху без тумана (отладка);
-## «сбор» — рог, строй, ворота; «точка x,z,x2,z2,высота,свет(0/1),глаза» … — свои точки (сколько угодно).
+## «дела» — кто чем занят, вблизи и на свету (проверка клипов); «сбор» — рог, строй, ворота; «точка x,z,x2,z2,высота,свет(0/1),глаза» … — свои точки (сколько угодно).
 
 var _out := ""
 var _n := 0
@@ -65,6 +65,8 @@ func _run() -> void:
 					v[4] if v.size() > 4 else 1.2, v[6] if v.size() > 6 else 1.6)
 		"сбор":
 			await _muster()
+		"дела":
+			await _acts()
 		_:
 			await _plan()
 	print("больше всего треугольников %d, вызовов %d" % _worst)
@@ -177,6 +179,53 @@ func _muster() -> void:
 
 
 var _t := 0.0
+
+
+## Святые за делом: свободная камера, свой свет, туман убран. По шесть кадров на сценку.
+func _acts() -> void:
+	await _skip_opening()
+	root.get_node("/root/GameState").god_mode = true
+	var pp = _lvl.people
+	_lvl.set_process(false)
+	pp.set_range(60.0)
+	var ps = load("res://scripts/psx_material.gd")
+	ps.set_global("psx_fog_start", 30.0)
+	ps.set_global("psx_fog_end", 60.0)
+	var cam := Camera3D.new()
+	_lvl.add_child(cam)
+	cam.fov = 45.0
+	cam.current = true
+	var lamp := OmniLight3D.new()
+	_lvl.add_child(lamp)
+	lamp.omni_range = 9.0
+	lamp.light_energy = 2.2
+	lamp.light_color = Color(1.0, 0.82, 0.62)
+	var strip := func(label: String, step: int, from: Callable, to: Callable) -> void:
+		for k in 6:
+			for i in step:
+				await physics_frame
+			var a: Vector3 = from.call()
+			cam.look_at_from_position(a, to.call())
+			lamp.position = a + Vector3.UP * 0.4
+			await _shot("%s_%d" % [label, k])
+	for i in 4:
+		pp.saints[i].process_mode = Node.PROCESS_MODE_DISABLED
+		pp.saints[i].visible = false
+	var fix := func(v: Vector3) -> Callable: return func() -> Vector3: return v
+	await strip.call("одеяла", 70, fix.call(Vector3(15.9, 1.5, -34.65)), fix.call(Vector3(13.4, 0.35, -35.7)))
+	await strip.call("моет", 45, fix.call(Vector3(18.9, 0.95, -11.35)), fix.call(Vector3(17.3, 0.15, -10.0)))
+	await strip.call("полощет", 45, fix.call(Vector3(17.6, 0.7, -6.6)), fix.call(Vector3(18.9, 0.1, -8.4)))
+	await strip.call("у_света", 60, fix.call(Vector3(37.1, 1.5, 1.2)), fix.call(Vector3(36.9, 0.8, -2.0)))
+	pp._start_drag()
+	var c := func() -> Vector3: return pp.dragger.global_position + Vector3.UP * 0.5
+	await strip.call("тащит", 24, func() -> Vector3: return c.call() + Vector3(1.7, 0.45, 0.5), func() -> Vector3: return c.call() + Vector3(0.0, -0.1, -0.5))
+	for i in 4:
+		pp.saints[i].process_mode = Node.PROCESS_MODE_INHERIT
+		pp.saints[i].visible = true
+	pp.muster()
+	while not pp.in_ranks:
+		await physics_frame
+	await strip.call("строй", 60, fix.call(Vector3(36.6, 1.5, -34.2)), fix.call(Vector3(35.0, 0.9, -31.2)))
 
 
 func _plan() -> void:

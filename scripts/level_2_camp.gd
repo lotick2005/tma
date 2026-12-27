@@ -424,6 +424,8 @@ func _build_props() -> void:
 		var at := on_ground(Vector2(e[1], e[2])) + Vector3.UP * 0.4
 		CorpsePlacer.place_resting(_placer, at, e[0], "laid", e[3], 0.09)
 		_placer.place(e[4], at, deg_to_rad(e[3]), {"on": "over"})
+	var w: Array = D.WASHED
+	CorpsePlacer.place_resting(_placer, on_ground(Vector2(w[2], w[3])) + Vector3.UP * 0.4, w[0], w[1], w[4])
 	for e: Array in D.PHYS:
 		var xf: Variant = _placer.place(e[0], on_ground(Vector2(e[1], e[2])), NAN, {"phys": true})
 		if xf != null:

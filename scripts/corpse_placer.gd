@@ -171,7 +171,7 @@ static func pose_mesh(model: String, pose_name: String) -> Dictionary:
 	var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var c: Vector3 = turn * (g[skel.find_bone("Hips")] as Transform3D).origin
 	turn.origin = Vector3(-c.x, 0.0, -c.z)
-	var mesh := _bake_mesh(m, g, turn, variant)
+	var mesh := _bake_mesh(m, g, turn, variant, LEG_LIFT.has(pose_name))
 	var low := mesh.get_aabb().position.y
 	var lift := Transform3D(Basis(), Vector3(0.0, -low, 0.0))
 	mesh = _transformed(mesh, lift)
@@ -248,12 +248,16 @@ const LIMBS := [
 	[31, 65, 16, 8, 55, 92, 12, 18], [22, 25, 5, 7, 7, 12, 8, 12],
 	[8, 11, 4, 3, 12, 17, 5, 3], [24, 49, 4, 7, 12, 27, 14, 10],
 	[8, 40, 10, 5, 36, 76, 8, 9], [6, 9, 3, 4, 7, 10, 4, 2],
+	[152, 166, 1, -2, 160, 174, 1, -2],
 ]
+## Ноги подняты от земли, ° (поза «волокут»).
+const LEG_LIFT := {"dragged": 37.0}
 
 static func _resting_pose(sk: Skeleton3D, variant: int, pose: String, skirt: bool) -> Array:
 	var angles: Array = LIMBS[variant]
 	var prone := pose in ["collapse", "fallen", "doorway", "hit_collapse"]
 	var base := Basis(Vector3.RIGHT, PI * (0.5 if prone else -0.5))
+	var raise := deg_to_rad(float(LEG_LIFT.get(pose, 0.0)))
 	var rotations := {}
 	for side in ["Left", "Right"]:
 		var sign_x := 1.0 if side == "Left" else -1.0
@@ -267,6 +271,8 @@ static func _resting_pose(sk: Skeleton3D, variant: int, pose: String, skirt: boo
 				if skirt and chain[2] == "Foot":
 					angle *= 0.36
 				var to := Vector3(sin(angle), -cos(angle), 0)
+				if chain[2] == "Foot" and raise > 0.0:
+					to = Vector3(to.x, to.y * cos(raise), -to.y * sin(raise))
 				# Не скручиваем бедро и подол вместе со стопой.
 				var align := base * Basis(Quaternion(from.normalized(), to))
 				rotations[b] = align
@@ -290,7 +296,8 @@ static func _resting_pose(sk: Skeleton3D, variant: int, pose: String, skirt: boo
 	return g
 
 
-static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> ArrayMesh:
+## legs_up — ноги на весу: к полу не подводятся, едут вместе с тазом.
+static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int, legs_up := false) -> ArrayMesh:
 	var skel: Skeleton3D = m[1]
 	var mi: MeshInstance3D = m[2]
 	var skin := mi.skin
@@ -341,6 +348,10 @@ static func _bake_mesh(m: Array, g: Array, turn: Transform3D, variant: int) -> A
 				var offset: float = offsets.get(part,0.0)
 				low[part] = maxf(low[part],offset-limit)
 				offsets[part] = offset-low[part]
+			if legs_up:
+				for part: String in low:
+					if "leg" in part or "foot" in part:
+						low[part] = low.torso
 			for i in v.size():
 				var dy := 0.0
 				for k in per:
