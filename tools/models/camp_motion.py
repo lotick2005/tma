@@ -30,6 +30,9 @@ def tilt(x=0,y=0,z=0):
     return R.from_euler('xyz',[x,y,z],degrees=True)
 
 def pose(name,t,duration,rig):
+    if name in ("saint_run","edge_stand","bridge_fall"):
+        from chase_acts import chase
+        return chase(name,t,duration,rig)
     # Joint order of the project rigs (children precede parents).
     rest_pos,rest_rot,parent=rig
     offset={j:rest_pos[j]-rest_pos[p] for j,p in parent.items()}
@@ -146,8 +149,8 @@ def pose(name,t,duration,rig):
         tracks[j,'rotation']=local.as_quat()
     return tracks
 
-def export(name,duration,loop):
-    src,raw=read('models/'+('centurion' if name.startswith('crucified') else 'saint_a'))
+def export(name,duration,loop,pose=pose,actor='saint_a'):
+    src,raw=read('models/'+('centurion' if name.startswith('crucified') else actor))
     rig=rest(src)
     doc,template=read('animations/idle')
     assert [n['name'] for n in src['nodes'][:34]]==[n['name'] for n in doc['nodes'][:34]]

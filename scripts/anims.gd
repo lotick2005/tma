@@ -11,6 +11,9 @@ const DIR := "res://animations/"
 ## Имя → [тип, скорость записи м/с (0 — на месте)]. Тип: loop — цикл на месте, once — разово
 ## (смещение в кости Root, root motion), pose — один кадр.
 const LIST := {
+	"saint_run": ["loop", 5.6],
+	"edge_stand": ["loop", 0.0],
+	"bridge_fall": ["once", 0.0],
 	"idle": ["loop", 0.0], "idle_old": ["loop", 0.0], "idle_sway": ["loop", 0.0], "idle_sway_2": ["loop", 0.0],
 	"idle_defeated": ["loop", 0.0],
 	"walk": ["loop", 1.66], "walk_slow": ["loop", 0.53], "walk_calm": ["loop", 0.92], "walk_sad": ["loop", 0.76],
@@ -44,6 +47,14 @@ const LIST := {
 	"crucified_speak": ["loop", 0.0], "crucified_die": ["once", 0.0],
 	"hammer_feet": ["loop", 0.0], "hold_feet": ["loop", 0.0],
 	"drag_body": ["loop", 0.7], "drop_and_rise": ["once", 0.0],
+	"tuck_blanket": ["loop", 0.0],
+	"wash_body": ["loop", 0.0],
+	"wring_cloth": ["loop", 0.0],
+	"kneel_light_a": ["loop", 0.0],
+	"kneel_light_b": ["loop", 0.0],
+	"kneel_light_c": ["loop", 0.0],
+	"rank_stand_a": ["loop", 0.0],
+	"rank_stand_b": ["loop", 0.0],
 }
 
 ## Дорожка кости Root — для AnimationMixer.root_motion_track.
