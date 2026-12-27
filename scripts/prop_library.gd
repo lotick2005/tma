@@ -91,7 +91,7 @@ static func mesh(kind: String) -> Mesh:
 		var maker := "_make_" + kind
 		if _static_has(maker):
 			m = Callable(PropLibrary, maker).call()
-		elif CampProps.has(kind):
+		elif CampProps.has(kind) and not info(kind).has("model"):
 			m = CampProps.mesh(kind)
 		elif CampStubs.has(kind) and not info(kind).has("model"):
 			m = CampStubs.mesh(kind)

@@ -35,7 +35,8 @@ paths:
 - Код: `scripts/level_2_camp.gd` (сборка уровня), `camp_builder.gd` (дом, навес, частокол, вышка — по строкам `HOUSES`, `PORCHES`, `PALISADES`), `camp_props.gd` (вещи лагеря кодом: `make_<вид>`), `camp_people.gd` (кто где и что делает, сбор, возврат после поимки), `camp_saint.gd`, `camp_use.gd` (ПКМ: укрытия, рог), `camp_opening.gd` (холм, крест, вопрос), `crucified.gd`, `hero_prone.gd`, `pose_rig.gd`; все числа — `data/level_2_camp.gd`. Земля — клетками по метру (`GROUND`), последняя строка красит.
 - **Свет:** огней много, на один меш их не больше 16 (`limits/opengl/max_lights_per_object`; по умолчанию 8, лишние молча пропадают). Поэтому куски уровня по 12 м (`LevelBuilder.chunk`). Внутренности домов, мелочь и святые дальше тумана не рисуются (`inner_local`, `CampPeople.set_range`).
 - **Модели лагеря** — виды в `data/props_camp.gd` (`const PROPS`, формат как в `data/props.gd`; читать виды только через `PropLibrary.registry()`). Нет модели — форма из `camp_props.gd` или `camp_stubs.gd`. Палатка — `scripts/camp_tent.gd`, вода купальни — `scripts/pool_water.gd`.
-- После правок — `tools/tests/camp_check.gd` (`ONLY=start|route|notes|catch|horn|place`), кадры — `tools/tests/qa_camp.gd` (`начало|лагерь|сбор|общий|точка`) → `docs/qa/level2/`.
+- **Движения и модели лагеря переделывает ChatGPT** (моё решение 27.12.2026), задание — `docs/CHATGPT.md`. Место под них готово: клип — имя в `data/scene_clips.gd` (пока файла нет, играет замена), модель — `"model"` в `data/props_camp.gd` (главнее формы из кода). Пришёл PR — проверить касания рук и тел (`qa_camp.gd … дела`), потом сливать.
+- После правок — `tools/tests/camp_check.gd` (`ONLY=start|route|work|notes|catch|horn|place`), кадры — `tools/tests/qa_camp.gd` (`начало|лагерь|дела|сбор|общий|точка`) → `docs/qa/level2/`.
 
 **B. Крепость Антония (уровень 3 — гарнизон)**
 - Стоит на скале высотой ~26 м, облицованной гладкими плитами, чтобы нельзя было залезть. Перед зданием низкая стенка.

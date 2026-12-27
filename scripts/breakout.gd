@@ -255,7 +255,8 @@ func start(player: Player) -> void:
 	_fill = _light(Color(1.0, 0.8, 0.62), 3.4)
 	# Разбор клипов — заранее: первый кадр с новым клипом иначе дёргается
 	for sn: BreakoutSaint in chasers + [_faller]:
-		for clip in ["run", "run_fast", "idle_old", "fall_back", "fall_flat", SceneClips.pick("drop_and_rise")]:
+		for clip in ["run", "idle_old", "fall_flat", SceneClips.pick("saint_run"), SceneClips.pick("edge_stand"), SceneClips.pick("bridge_fall"),
+				SceneClips.pick("drop_and_rise")]:
 			ClipSteps.of(sn.character.skeleton, sn.character.model, clip)
 
 
@@ -843,7 +844,8 @@ func _move_chasers(delta: float) -> void:
 			else (SaintBody.Mood.HEARD if _broken else SaintBody.Mood.CHASE))
 		sn.body.reach_at = hero + Vector3.UP * 1.4 if _running and near < 4.6 and not _broken else Vector3.INF
 		sn.body.look_at = hero + Vector3.UP * 1.45 if near < 20.0 else Vector3.INF
-		sn.drive(p, lerp_angle(sn.rotation.y, yaw, 1.0 - exp(-11.0 * delta)), v, "run_fast" if v > 5.2 else "run")
+		sn.drive(p, lerp_angle(sn.rotation.y, yaw, 1.0 - exp(-11.0 * delta)), v,
+			SceneClips.pick("saint_run") if v > 5.2 or SceneClips.has("saint_run") else "run")
 	for i in chasers.size():
 		for k in i:
 			if chasers[i].visible and chasers[k].visible and not (_broken and k == 0):
@@ -1065,10 +1067,11 @@ func _break_bridge() -> void:
 	var sn := chasers[0]
 	sn.hush()
 	sn.body.look_at = _player.global_position + Vector3.UP * 1.4
-	sn.stand_clip = "fall_back"
+	sn.stand_clip = SceneClips.pick("bridge_fall")
 	_fallen_v = 0.0
 	for i in [1, 2]:
 		chasers[i].hush()
+		chasers[i].stand_clip = SceneClips.pick("edge_stand")
 
 
 ## Туман отступает (видно троих в решётке, двоих у края) и сгущается обратно.

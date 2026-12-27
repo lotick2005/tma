@@ -269,6 +269,14 @@ func head_point() -> Vector3:
 	return _frame * _at[_id.Head]
 
 
+## Середина между кистями, как их видно (мир).
+func grip_point() -> Vector3:
+	var out := Vector3.ZERO
+	for bn: String in ["LeftHand", "RightHand"]:
+		out += 0.5 * (_frame * _at[_id[bn]] if active_near else _skel.global_transform * _skel.get_bone_global_pose(_id[bn]).origin)
+	return out
+
+
 func _behind(f: int) -> float:
 	return -(_frame.affine_inverse() * (ball[f] as Vector3)).z
 

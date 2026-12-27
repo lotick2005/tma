@@ -61,19 +61,21 @@ func spawn() -> void:
 		spawn_saint(e[0], pts[0], 0.0, pts, Saint.State.WANDER)
 	var tk := _points(D.TUCKER[1])
 	var tucker := spawn_saint(D.TUCKER[0], tk[0], 0.0, tk, Saint.State.WANDER)
-	tucker.pause_anim = "kneel_fix"
+	tucker.pause_anim = SceneClips.pick(D.TUCKER[3])
+	tucker.pause_yaw = deg_to_rad(D.TUCKER[2])
 	tucker.wander_pause_min = 5.0
 	tucker.wander_pause_max = 9.0
 	for e: Array in D.WASHERS:
 		var at := _level.placer().world.floor_at(Vector3(e[1], 0.4, e[2]), 0.4, 2.0)
 		var w := spawn_saint(e[0], Vector3(e[1], at, e[2]), deg_to_rad(e[3]), [], Saint.State.PRAY)
-		w.pray_anim = e[4]
+		w.pray_anim = SceneClips.pick(e[4])
 		w.hold_ground = true
 		# Плеск глушит шаги
 		w.hearing = 0.6
 	for e: Array in D.GATE_CROWD:
 		var g := spawn_saint(e[0], _level.on_ground(Vector2(e[1], e[2])), PI, [], Saint.State.PRAY)
-		g.pray_anim = "pray_kneel"
+		g.pray_anim = SceneClips.pick(CampSaint.KNEEL[crowd.size() % CampSaint.KNEEL.size()])
+		g.scatter = true
 		g.deaf = true
 		crowd.append(g)
 	_spawn_dragger()
@@ -87,14 +89,18 @@ func _spawn_dragger() -> void:
 	dragger.visible = false
 	dragger.hush()
 	dragger.process_mode = Node.PROCESS_MODE_DISABLED
-	var pm := CorpsePlacer.pose_mesh(d.body[0], d.body[1])
+	# Две позы: ноги в руках у святого — и просто лежит, когда выпустил
+	CorpsePlacer.pose_mesh(d.body[0], d.body[1])
+	var pm := CorpsePlacer.pose_mesh(d.body[0], "dragged")
 	var mi := MeshInstance3D.new()
 	mi.name = "DragBody"
 	mi.mesh = pm.mesh
 	mi.material_override = CorpsePlacer.stained(CharacterModel.material(d.body[0]))
 	mi.set_meta("placed_by", "corpse_placer")
-	mi.set_meta("head_yaw", pm.head_yaw)
+	mi.set_meta("feet", (pm.bones.LeftFoot + pm.bones.RightFoot) * 0.5)
+	mi.set_meta("head", pm.bones.Head)
 	mi.visible = false
+	dragger.body_dropped.connect(_on_dropped)
 	add_child(mi)
 	mi.global_position = path[0] - (path[1] - path[0]).normalized() * 1.4
 	BlobShadow.attach(mi, Vector2(0.6, 1.5))
@@ -110,8 +116,16 @@ func _start_drag() -> void:
 	var pts := _points(d.patrol)
 	dragger.patrol = pts
 	dragger.home = pts[0]
-	# Ногами или головой к кистям: головой — тащит за руки
-	dragger.start_drag(_load, PI - float(_load.get_meta("head_yaw")), _points(d.path), d.speed)
+	dragger.start_drag(_load, _points(d.path), d.speed)
+
+
+## Выпустил: ноги упали, тело лежит там же и так же повёрнуто.
+func _on_dropped() -> void:
+	var b: Array = D.DRAGGER.body
+	var was: float = _load.rotation.y + float(CorpsePlacer.pose_mesh(b[0], "dragged").head_yaw)
+	var pm := CorpsePlacer.pose_mesh(b[0], b[1])
+	(_load as MeshInstance3D).mesh = pm.mesh
+	_load.rotation.y = was - float(pm.head_yaw)
 
 
 ## Дальше far метров святых не рисовать: их всё равно закрыл туман. Те, что у ворот, — тени на белом свету, видны дальше.

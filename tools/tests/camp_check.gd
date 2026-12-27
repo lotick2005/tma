@@ -4,11 +4,12 @@ extends "res://tools/tests/breakout_check.gd"
 ##  start — начало целиком: чернота, холм, катсцена, удары молотка, святые ушли; вопрос сотнику — один, последние слова, умер;
 ##  route — катсцена пропущена (зажать E): то же состояние; навмеш до каждого места, бот ногами обходит лагерь: ворота,
 ##          харчевня, лупанар, лечебница, штаб, плац, казарма, конюшня, купальня, вышка по лестнице;
+##  work  — заняты делом: одеяла, мытьё, тащат за щиколотки (клип играет, а не стоит на первом кадре; тело — под руками);
 ##  notes — каждую записку и надпись можно прочитать, в каждое укрытие залезть и вылезти;
 ##  catch — тащат тело, слышат бег, поймали — очнулся у чекпойнта; в лупанар не заходят и погоню у порога бросают;
 ##  horn  — у ворот не пройти (схватили), рог, тишина, строй за пустой обувью, ворота свободны, конец уровня, чернота, титр;
 ##  place — предметы и тела стоят как надо (visible_check по видимой модели), всё через расстановщик.
-## ONLY=start|route|notes|catch|horn|place — одна часть. Итог — «ЛАГЕРЬ: ошибок N» (должно быть 0).
+## ONLY=start|route|work|notes|catch|horn|place — одна часть. Итог — «ЛАГЕРЬ: ошибок N» (должно быть 0).
 
 const C := preload("res://data/level_2_camp.gd")
 const VISIBLE := "res://tools/tests/visible_check.gd"
@@ -25,7 +26,7 @@ func _run() -> void:
 	_gs.clicked_once = true
 	root.get_node("/root/AudioManager").unlock()
 	var only := OS.get_environment("ONLY")
-	for part: String in ["start", "route", "notes", "catch", "horn", "place"]:
+	for part: String in ["start", "route", "work", "notes", "catch", "horn", "place"]:
 		if only in ["", part]:
 			print("── ", part)
 			await _camp()
@@ -235,6 +236,32 @@ func _calm() -> void:
 		sn.process_mode = Node.PROCESS_MODE_DISABLED
 		sn.collision_layer = 0
 	_lvl.people._drag_started = true
+
+
+## Кто чем занят: одеяла поправляет стоя на коленях, тело моет перед собой, тащит — держа за щиколотки.
+func _part_work() -> void:
+	_check(await _skip(), "начало пропущено")
+	_gs.god_mode = true
+	var pp = _lvl.people
+	var tk = pp.saints[4]
+	var longest := 0.0
+	for i in 60 * 14:
+		await physics_frame
+		if tk.character.current == tk.pause_anim:
+			longest = maxf(longest, tk.character.anim.current_animation_position)
+	_check(longest > 2.0, "поправляет одеяло: клип идёт, а не начинается заново (%.1f с)" % longest)
+	var w: Array = C.WASHED
+	var there := false
+	for b: Array in _lvl.placer().bodies:
+		there = there or Vector2(b[0].origin.x - w[2], b[0].origin.z - w[3]).length() < 0.3
+	_check(there, "тело у купальни лежит")
+	var to: Vector3 = Vector3(w[2], 0.0, w[3]) - pp.saints[5].global_position
+	to.y = 0.0
+	_check(to.length() < 0.9 and (-pp.saints[5].global_basis.z).dot(to.normalized()) > 0.85, "моет то, что перед ним: %.2f м" % to.length())
+	pp._start_drag()
+	await _frames(150)
+	var gap: float = (pp._load.global_transform * (pp._load.get_meta("feet") as Vector3)).distance_to(pp.dragger.body.grip_point())
+	_check(gap < 0.25, "тащит за щиколотки: от кистей %.2f м" % gap)
 
 
 func _part_notes() -> void:

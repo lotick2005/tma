@@ -12,7 +12,6 @@ const DRAG_CLIP := "drag_body"
 var dragging := false
 ## Тело: узел, где от него кисти (в осях святого: вперёд, м).
 var _load: Node3D
-var _load_yaw := 0.0
 var _path: Array[Vector3] = []
 var _path_i := 0
 var _pace := 0.7
@@ -54,10 +53,9 @@ func skip_to_work(points: Array[Vector3]) -> void:
 	_patrol_i = mini(1, points.size() - 1)
 
 
-## Тащит load_node по path спиной вперёд, лицом к телу.
-func start_drag(load_node: Node3D, load_yaw: float, path: Array[Vector3], pace: float) -> void:
+## Тащит load_node по path спиной вперёд, лицом к телу. У тела в метаданных — где щиколотки и голова (в его осях).
+func start_drag(load_node: Node3D, path: Array[Vector3], pace: float) -> void:
 	_load = load_node
-	_load_yaw = load_yaw
 	_path = path
 	_path_i = 1
 	_pace = pace
@@ -89,8 +87,14 @@ var called := false
 var in_line := false
 ## На коленях у ворот: на стук и шаги не оборачивается, только если подойти вплотную.
 var deaf := false
-## Чем занят на остановках (пусто — обычное).
+## Чем занят на остановках (пусто — обычное) и лицом куда (рад).
 var pause_anim := ""
+var pause_yaw := 0.0
+## Клип начать со случайного места: толпа не дышит в такт.
+var scatter := false
+## На коленях перед светом; в строю.
+const KNEEL := ["kneel_light_a", "kneel_light_b", "kneel_light_c"]
+const RANK := ["rank_stand_a", "rank_stand_b"]
 ## В строю и у ворот: ближе этого, м, — схватил.
 const TOUCH := 1.05
 
@@ -122,7 +126,7 @@ func stand_in_line() -> void:
 	home_yaw = _slot_yaw
 	patrol.clear()
 	start_state = State.PRAY
-	pray_anim = "idle_old"
+	pray_anim = _rank_clip()
 	reset()
 	in_line = true
 	_voice("silent")
@@ -135,10 +139,14 @@ func dismiss(at: Vector3, yaw: float, speed: float) -> void:
 	home = at
 	home_yaw = yaw
 	wander_speed = speed
-	pray_anim = "pray_kneel"
+	pray_anim = SceneClips.pick(KNEEL[get_index() % KNEEL.size()])
 	deaf = true
 	_returning = true
 	_enter(State.PRAY, true)
+
+
+func _rank_clip() -> String:
+	return SceneClips.pick(RANK[get_index() % RANK.size()])
 
 
 func _voice(mode: String) -> void:
@@ -156,7 +164,7 @@ func _update_call(delta: float) -> void:
 			home_yaw = _slot_yaw
 			patrol.clear()
 			start_state = State.PRAY
-			pray_anim = "idle_old"
+			pray_anim = _rank_clip()
 			wander_speed = _march
 			_returning = true
 			_repath = true
@@ -185,9 +193,17 @@ func _look(delta: float) -> void:
 
 
 func _update_anim(speed: float) -> void:
-	super(speed)
-	if pause_anim != "" and state == State.WANDER and not _moving and _timer > 0.6:
+	if pause_anim != "" and state == State.WANDER and not _moving and _timer > 0.9:
+		body.reach_at = Vector3.INF
+		body.look_at = Vector3.INF
+		body.mood = SaintBody.Mood.SCENE
+		_turn_to_yaw(pause_yaw, get_physics_process_delta_time())
 		body.stand(pause_anim)
+		return
+	super(speed)
+	if scatter and character.anim and character.anim.is_playing():
+		scatter = false
+		character.randomize_phase()
 
 
 func _on_noise(pos: Vector3, radius: float, source: String, maker: Object) -> void:
@@ -231,7 +247,7 @@ func _physics_process(delta: float) -> void:
 	_walked += pull * delta
 	body.mood = SaintBody.Mood.SCENE
 	body.walk(SceneClips.pick(DRAG_CLIP), pull)
-	_follow_load(delta)
+	_follow_load()
 	_update_sounds(delta)
 	_report_threat()
 	# Наткнулся на героя: бросает тело — и за ним
@@ -241,15 +257,17 @@ func _physics_process(delta: float) -> void:
 		hear(_player.global_position)
 
 
-## Тело волочится следом: конец у кистей, остальное догоняет, как на верёвке.
-func _follow_load(delta: float) -> void:
-	var grip := global_position - global_basis.z * 0.75
-	var tail := _load.global_position - grip
+## Тело волочится следом: щиколотки в кистях, голова догоняет, как на верёвке.
+func _follow_load() -> void:
+	var grip := body.grip_point()
+	var feet: Vector3 = _load.get_meta("feet")
+	var head: Vector3 = _load.get_meta("head")
+	var tail := _load.global_transform * head - grip
 	tail.y = 0.0
 	var dir := tail.normalized() if tail.length() > 0.05 else -global_basis.z
-	var want := grip + dir * 0.85
-	_load.global_position = Vector3(want.x, 0.0, want.z)
-	_load.rotation.y = rotate_toward(_load.rotation.y, atan2(dir.x, dir.z) + _load_yaw, delta * 2.5)
+	_load.rotation.y = atan2(dir.x, dir.z) - atan2(head.x - feet.x, head.z - feet.z)
+	var at := grip - _load.global_basis * feet
+	_load.global_position = Vector3(at.x, 0.0, at.z)
 
 
 ## «Очнулся»: если ещё тащит — тащит дальше с того же места, иначе — как все.
