@@ -1,5 +1,5 @@
 extends Node3D
-## Space cycles views. F lights the tent.
+## Space cycles views. F lights the tent. R sends a ripple across the pool.
 var camera := Camera3D.new()
 var views := {}
 var index := 0
@@ -42,6 +42,7 @@ func _ready() -> void:
 	views.fire = views.tent
 	_actors()
 	_fittings()
+	_pool()
 	_show_view()
 	if "--qa" in OS.get_cmdline_user_args():
 		await get_tree().physics_frame
@@ -65,11 +66,19 @@ func _ready() -> void:
 					print("impact ", hit)
 					assert(hit.distance_to(Vector3(-0.045,0.85,0.45)) < 0.02)
 				print(key," ",actor.anim.current_animation_length," ",sk.get_bone_global_pose(sk.find_bone("RightHand")).origin," ",sk.get_bone_global_pose(sk.find_bone("LeftFoot")).origin)
+			if key == "splash":
+				assert(pool.mesh.get_faces().size() == 12 * 8 * 6)
+				pool.splash(pool.global_position + Vector3.RIGHT * 10)
+				assert(not pool.is_processing())
+				pool.splash(pool.global_position, 1.4)
+				await get_tree().create_timer(0.52).timeout
 			if key == "fire":
 				first.ignite()
 				await get_tree().create_timer(1.8).timeout
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("res://docs/qa/camp/%s.jpg" % key, 0.92)
+		await get_tree().create_timer(1.3).timeout
+		assert(not pool.is_processing())
 		get_tree().quit()
 
 
@@ -97,6 +106,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE:
 			index = (index + 1) % views.size()
 			_show_view()
+		if event.keycode == KEY_R:
+			pool.splash(pool.global_position, 1.4)
 		if event.keycode == KEY_F:
 			first.ignite()
 
@@ -152,3 +163,44 @@ func _fittings() -> void:
 		else:
 			views[kind] = [at + Vector3(0.76,1.25,-1.21), at + Vector3.UP*0.49]
 		at.x -= 5
+
+
+var pool := PoolWater.new()
+
+
+func _pool() -> void:
+	pool.position = Vector3(0,0.12,-14)
+	add_child(pool)
+	var edge := StandardMaterial3D.new()
+	edge.albedo_color = Color("695244")
+	for s in [-1,1]:
+		for side in [true,false]:
+			var block := MeshInstance3D.new()
+			var shape := BoxMesh.new()
+			shape.size = Vector3(0.3,0.31,4.0) if side else Vector3(6.6,0.31,0.3)
+			block.mesh = shape
+			block.material_override = edge
+			block.position = pool.position + Vector3(3.15*s if side else 0,0.035,0 if side else 2.15*s)
+			add_child(block)
+	var glows := Glows.new()
+	var lights := PackedVector3Array()
+	for x in [-2.2,-0.65,1.53]:
+		var stand := MeshInstance3D.new()
+		var pillar := BoxMesh.new()
+		pillar.size = Vector3(0.25,0.39,0.25)
+		stand.mesh = pillar
+		stand.material_override = edge
+		stand.position = pool.position + Vector3(x,0.365,2.18)
+		add_child(stand)
+		var pos := stand.position + Vector3.UP*0.25
+		lights.append(pos)
+		glows.add(pos,0.18)
+		var fire := OmniLight3D.new()
+		fire.position = pos
+		fire.light_color = Glows.FIRE
+		fire.omni_range = 1.7
+		add_child(fire)
+	glows.commit(self)
+	pool.set_fires(lights)
+	views.water = [pool.position + Vector3(0,1.62,-4.35),pool.position]
+	views.splash = [pool.position + Vector3(1.39,1.35,-2.61),pool.position]
