@@ -95,7 +95,7 @@ func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/smoke_particles.gdshader")
 	if not _puff:
-		_puff = _puff_texture()
+		_puff = puff_texture()
 	mat.set_shader_parameter("puff_texture", _puff)
 	p.material_override = mat
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -105,7 +105,7 @@ func _smoke_particles(pos: Vector3, radius: float) -> CPUParticles3D:
 
 
 ## Мягкий клуб: круг с размытым краем и неровной плотностью, 32×32.
-static func _puff_texture() -> ImageTexture:
+static func puff_texture() -> ImageTexture:
 	var n := 32
 	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:

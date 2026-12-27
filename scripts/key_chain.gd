@@ -600,3 +600,17 @@ func debug_give_keys() -> void:
 			elif _key_nodes[i] != null:
 				(_key_nodes[i] as Node).queue_free()
 				_key_nodes[i] = null
+
+
+## Отладка (панель 0, «К воротам»): ключи найдены, замки сняты, решётка открыта.
+func debug_open() -> void:
+	debug_give_keys()
+	if GameState.gate_open:
+		return
+	GameState.locks_open = LOCK_HEIGHTS.size()
+	GameState.gate_open = true
+	for n in _locks:
+		if n:
+			n.queue_free()
+	_locks.clear()
+	_open_gate(true)

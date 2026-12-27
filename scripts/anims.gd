@@ -40,6 +40,10 @@ const LIST := {
 	"kneel_fix": ["loop", 0.0], "sword_attack": ["once", 0.0],
 	# Полировка демо 6: падение замертво (тела — scripts/corpse_placer.gd)
 	"death01": ["once", 0.0],
+	"crucified": ["loop", 0.0], "crucified_scream": ["once", 0.0],
+	"crucified_speak": ["loop", 0.0], "crucified_die": ["once", 0.0],
+	"hammer_feet": ["loop", 0.0], "hold_feet": ["loop", 0.0],
+	"drag_body": ["loop", 0.7], "drop_and_rise": ["once", 0.0],
 }
 
 ## Дорожка кости Root — для AnimationMixer.root_motion_track.

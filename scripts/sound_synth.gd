@@ -659,6 +659,22 @@ func distant_thud() -> AudioStreamWAV:
 	return _wav(_normalize(_edges(out, 0.003), 0.9))
 
 
+## Толчок землетрясения, рушится скала (прорыв): низкий гул волнами, глухие удары глыб, сверху — каменная крошка.
+func quake() -> AudioStreamWAV:
+	var sec := 3.4
+	var out := _lp(_lp(_noise(sec), 90.0), 160.0)
+	for i in out.size():
+		var t := float(i) / _rate
+		out[i] *= 5.0 * minf(t / 0.12, 1.0) * exp(-t / 1.5) * (0.7 + 0.3 * sin(t * 23.0 + 2.0 * sin(t * 5.0)))
+	for k in 7:
+		var at := 0.05 + k * 0.3 + _rng.randf_range(0.0, 0.22)
+		_thump(out, at, _rng.randf_range(75.0, 110.0), 34.0, 0.13, 0.9 * exp(-at / 1.6))
+		_burst(out, at, 0.07, 0.5 * exp(-at / 1.6), 900.0)
+	for k in 26:
+		_burst(out, _rng.randf_range(0.05, sec - 0.7), 0.012, _rng.randf_range(0.05, 0.16), 3200.0)
+	return _wav(_normalize(_edges(out, 0.01), 0.9))
+
+
 ## Шарканье: кто-то медленно волочит ноги по камню.
 func shuffle() -> AudioStreamWAV:
 	var sec := 3.2

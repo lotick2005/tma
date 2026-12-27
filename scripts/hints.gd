@@ -14,6 +14,8 @@ const TEXT := {
 	"journal": "Tab — журнал",
 	"peek": "Q / E — выглянуть",
 	"cover": "Пробел — закрыть глаза",
+	"run": "Shift — беги",
+	"ask": "ПКМ — спросить",
 }
 ## Сколько строка видна, с; появление и угасание; пауза между двумя подсказками подряд.
 const SHOW_TIME := 4.0
@@ -21,6 +23,8 @@ const THREAT_FROM := 0.3
 var _player: Player
 var _label: Label
 var _shown_id := ""
+## Прорыв: показывать только эту подсказку, остальные подождут.
+var only := ""
 var _requests := {}
 var _elapsed := 0.0
 
@@ -78,6 +82,8 @@ func _current() -> String:
 	if not hands:
 		return ""
 	var done := GameState.hints_shown
+	if only != "":
+		return only if _requests.has(only) and not done.has(only) else ""
 	if _player.cover and not _player.carrying:
 		var id := "hide_dark" if GameState.lamp_out else ("hidden" if _player.is_crouched() else "hide_low")
 		return "" if done.has(id) else id

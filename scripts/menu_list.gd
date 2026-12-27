@@ -16,6 +16,8 @@ var selected := 0
 var items: Array[Label] = []
 ## Клавиатура (W / S / Enter) — у этого списка (на странице настроек ею ведает сама страница).
 var keyboard := true
+## false — мышь только взгляд: выбор W / S, выбрать — ПКМ где угодно (вопросы сотнику, camp_opening.gd).
+var mouse := true
 ## Клик мимо пунктов не пропускать дальше (на странице настроек — пропускать к ползункам).
 var eat_outside := true
 var _flame: MenuFlame
@@ -100,6 +102,12 @@ func item_at(p: Vector2) -> int:
 
 func _input(event: InputEvent) -> void:
 	if not GameState.clicked_once or not is_visible_in_tree() or items.is_empty():
+		return
+	if not mouse and (event is InputEventMouse or event.is_action("interact")):
+		if event.is_action_pressed("interact"):
+			get_viewport().set_input_as_handled()
+			_sound("menu_select")
+			activated.emit(selected)
 		return
 	if event is InputEventMouseMotion:
 		var k := item_at((event as InputEventMouseMotion).position)

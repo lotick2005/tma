@@ -193,10 +193,25 @@ func _build() -> void:
 		if pl and pl.has_method("set_god"):
 			pl.set_god(on))
 	pic.add_child(god_btn)
+	# Переходы — первой строкой: страница длиннее экрана (320×240), низ мышью не достать
+	var jumps := HBoxContainer.new()
+	pic.add_child(jumps)
+	pic.move_child(jumps, 0)
 	var keys_btn := Button.new()
-	keys_btn.text = "Выдать 4 ключа (застава уровня 1)"
+	keys_btn.text = "4 ключа"
 	keys_btn.pressed.connect(func() -> void: get_tree().call_group("key_chain", "debug_give_keys"))
-	pic.add_child(keys_btn)
+	jumps.add_child(keys_btn)
+	if _level and _level.has_method("debug_to_gate"):
+		var gate_btn := Button.new()
+		gate_btn.text = "К воротам"
+		gate_btn.pressed.connect(func() -> void:
+			_level.debug_to_gate()
+			_set_open(false))
+		jumps.add_child(gate_btn)
+	var camp_btn := Button.new()
+	camp_btn.text = "Лагерь"
+	camp_btn.pressed.connect(GameState.debug_to_camp)
+	jumps.add_child(camp_btn)
 	var labels_btn := CheckButton.new()
 	labels_btn.text = "Подписи предметов (имя под прицелом)"
 	labels_btn.button_pressed = _labels_on

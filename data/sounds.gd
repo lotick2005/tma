@@ -111,6 +111,10 @@ const _POT_WOBBLE := [
 const _STONE_DROP := [
 	"res://audio/stone_drop_01.ogg", "res://audio/stone_drop_02.ogg", "res://audio/stone_drop_03.ogg", "res://audio/stone_drop_04.ogg", "res://audio/stone_drop_05.ogg",
 ]
+const _HAMMER_NAIL := [
+	"res://audio/hammer_nail_01.ogg", "res://audio/hammer_nail_02.ogg", "res://audio/hammer_nail_03.ogg",
+	"res://audio/hammer_nail_04.ogg", "res://audio/hammer_nail_05.ogg", "res://audio/hammer_nail_06.ogg",
+]
 const _HAMMER_FAR := [
 	"res://audio/hammer_nail_07.ogg", "res://audio/hammer_nail_08.ogg", "res://audio/hammer_nail_09.ogg",
 ]
@@ -135,6 +139,11 @@ const _WOOD_CLACK := [
 ]
 const _HEARTBEAT := ["res://audio/heartbeat_01.ogg", "res://audio/heartbeat_02.ogg", "res://audio/heartbeat_03.ogg"]
 const _SHARD_BREAK := ["res://audio/shard_break_01.ogg", "res://audio/shard_break_02.ogg", "res://audio/shard_break_03.ogg", "res://audio/shard_break_04.ogg", "res://audio/shard_break_05.ogg", "res://audio/shard_break_06.ogg", "res://audio/shard_break_07.ogg", "res://audio/shard_break_08.ogg", "res://audio/shard_break_09.ogg"]
+const _RUBBLE_FALL := [
+	"res://audio/rubble_fall_01.ogg", "res://audio/rubble_fall_02.ogg", "res://audio/rubble_fall_03.ogg",
+	"res://audio/rubble_fall_04.ogg", "res://audio/rubble_fall_05.ogg", "res://audio/rubble_fall_06.ogg",
+	"res://audio/rubble_fall_07.ogg",
+]
 const _STONE_FALL := ["res://audio/stone_fall_01.ogg", "res://audio/rubble_fall_01.ogg", "res://audio/rubble_fall_03.ogg"]
 const _DOOR_CREAK := ["res://audio/door_creak_01.ogg", "res://audio/door_creak_02.ogg", "res://audio/door_creak_03.ogg", "res://audio/door_creak_04.ogg", "res://audio/door_slam_01.ogg"]
 const _SHUFFLE := ["res://audio/shuffle_01.ogg", "res://audio/shuffle_02.ogg", "res://audio/shuffle_03.ogg"]
@@ -426,6 +435,8 @@ const SOUNDS := {
 	## Тот же огонь за скалой в конце демо (≈15 м, DemoEnd прибавляет ROCK_DB): обычно ≈ −44, щелчки до −30 дБFS.
 	"fire_crackle_far": {"file": "res://audio/fire_crackle_loop.ogg", "bus": "SFX", "db": 0.0, "loop": true,
 		"unit": 8.0, "range": 70.0},
+	## Молоток вблизи (уровень 2, крест): удары те же, без «улицы».
+	"hammer_nail": {"file": _HAMMER_NAIL, "bus": "SFX", "db": 0.0, "db_rand": 1.0, "unit": 4.0, "range": 60.0, "pitch": 0.04},
 	"hammer_far": {"file": _HAMMER_FAR, "bus": "SFX", "db": 2.0, "unit": 8.0, "range": 70.0, "pitch": 0.04},
 	"scream_pain": {"file": _SCREAM_PAIN, "bus": "Voices", "db": -2.0, "unit": 6.0, "range": 70.0, "pitch": 0.03},
 	"groan_pain": {"file": _GROAN_PAIN, "bus": "Voices", "db": 0.0, "unit": 6.0, "range": 60.0, "pitch": 0.03},
@@ -433,6 +444,11 @@ const SOUNDS := {
 		"unit": 8.0, "range": 70.0},
 
 	# ─── Ложные тревоги ───────────────────────────────────────────────────────────
+	## Прорыв (этап 8): осыпь; толчок и обвал — гул с ударами глыб (заглушка); топот босых ног вдалеке за спиной.
+	"rubble_fall": {"file": _RUBBLE_FALL, "bus": "SFX", "db": 6.0, "db_rand": 1.5, "unit": 5.0, "range": 60.0, "pitch": 0.08},
+	"quake": {"synth": "quake", "bus": "SFX", "db": -4.0, "variants": 2, "unit": 9.0, "range": 80.0, "pitch": 0.05},
+	"chase_steps": {"file": _STEPS_BAREFOOT, "bus": "SFX", "db": 6.0, "db_rand": 2.5, "unit": 9.0, "range": 70.0, "pitch": 0.08,
+		"occl_db": -3.0},
 	"alarm_stone_fall": {"file": _STONE_FALL, "bus": "SFX", "db": 2.0, "unit": 3.0, "range": 40.0, "pitch": 0.1},
 	"door_slam": {"file": "res://audio/door_slam_01.ogg", "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 35.0, "pitch": 0.05},
 	"alarm_door_creak": {"file": _DOOR_CREAK, "bus": "SFX", "db": -2.0, "unit": 3.0, "range": 40.0, "pitch": 0.08},
