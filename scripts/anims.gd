@@ -44,6 +44,14 @@ const LIST := {
 	"crucified_speak": ["loop", 0.0], "crucified_die": ["once", 0.0],
 	"hammer_feet": ["loop", 0.0], "hold_feet": ["loop", 0.0],
 	"drag_body": ["loop", 0.7], "drop_and_rise": ["once", 0.0],
+	"tuck_blanket": ["loop", 0.0],
+	"wash_body": ["loop", 0.0],
+	"wring_cloth": ["loop", 0.0],
+	"kneel_light_a": ["loop", 0.0],
+	"kneel_light_b": ["loop", 0.0],
+	"kneel_light_c": ["loop", 0.0],
+	"rank_stand_a": ["loop", 0.0],
+	"rank_stand_b": ["loop", 0.0],
 }
 
 ## Дорожка кости Root — для AnimationMixer.root_motion_track.
