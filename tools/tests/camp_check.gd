@@ -134,6 +134,7 @@ func _part_start() -> void:
 	_check(seen.has(C.QUESTIONS[1][1]) and not seen.has(C.QUESTIONS[0][1]) and not seen.has(C.QUESTIONS[2][1]), "ответ — на свой вопрос, один")
 	_check(seen.has(C.LAST_WORDS), "последние слова")
 	_check(_op.man.dead and not _op.can_ask() and not _pl.locked, "умер, второго вопроса нет, управление у героя")
+	_check(_gs.hints_shown.has("ask"), "подсказка «спросить» больше не всплывёт")
 	_check(_gs.current_checkpoint == "camp_cross", "чекпойнт: %s" % _gs.current_checkpoint)
 
 

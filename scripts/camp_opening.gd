@@ -321,6 +321,8 @@ func try_ask() -> bool:
 
 func _ask() -> void:
 	asking = true
+	# Уже спросил: недоигравшая подсказка не должна всплыть у мёртвого
+	GameState.hints_shown.ask = true
 	_player.set_locked(true)
 	var from := _player.get_look()
 	var to := _player.look_at_angles(man.head_point())
