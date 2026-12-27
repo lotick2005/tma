@@ -30,6 +30,9 @@ def tilt(x=0,y=0,z=0):
     return R.from_euler('xyz',[x,y,z],degrees=True)
 
 def pose(name,t,duration,rig):
+    if name in ("saint_run","edge_stand","bridge_fall"):
+        from chase_acts import chase
+        return chase(name,t,duration,rig)
     # Joint order of the project rigs (children precede parents).
     rest_pos,rest_rot,parent=rig
     offset={j:rest_pos[j]-rest_pos[p] for j,p in parent.items()}
