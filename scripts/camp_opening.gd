@@ -300,18 +300,20 @@ func _strike() -> void:
 
 # ─── Сотник: один вопрос ─────────────────────────────────────────────────────
 
-## Герой рядом и смотрит на него — можно спросить.
-func can_ask() -> bool:
+## Герой рядом и смотрит на него — можно спросить (загорается подсказка). slack — запас, м.
+func can_ask(slack := 0.0) -> bool:
 	if not done or was_asked or asking or _player.locked or Awaken.busy:
 		return false
 	var cam := _player.eye_camera()
 	var to := man.head_point() - cam.global_position
-	return Vector2(to.x, to.z).length() < float(_o.ask_range) and (-cam.global_basis.z).angle_to(to.normalized()) < 0.75
+	return Vector2(to.x, to.z).length() < float(_o.ask_range) + slack \
+		and (-cam.global_basis.z).angle_to(to.normalized()) < 0.75 + slack * 0.3
 
 
-## ПКМ (HeroHands.interact_hook).
+## ПКМ (HeroHands.interact_hook). Нажатие берёт дальше подсказки: герой встаёт, как только она загорелась,
+## камера откатывается с шага назад — и на самой границе ПКМ молчал бы.
 func try_ask() -> bool:
-	if not can_ask():
+	if not can_ask(0.6):
 		return false
 	_ask()
 	return true

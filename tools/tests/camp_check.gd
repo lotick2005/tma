@@ -89,9 +89,26 @@ func _part_start() -> void:
 			"%s ушёл от креста: %s, %.1f м" % [s.name, s.state_name(), s.global_position.distance_to(_op.man.global_position)])
 	# Вопрос: издалека — нельзя, вблизи — один
 	_check(not _op.can_ask(), "с холма не спросить")
-	_ask_place()
+	# Подходит сам и встаёт, как только загорелась подсказка
+	var f: Vector3 = -_op.man.global_basis.z
+	_pl.crouch(false)
+	_pl.teleport(_op.man.global_position + f * 4.6 + Vector3.UP * 0.1, atan2(f.x, f.z), 0.0)
 	await _frames(20)
+	_check(not _op.can_ask(), "за 4,6 м не спросить")
+	_press("move_forward", true)
+	for i in 300:
+		await physics_frame
+		if _op.can_ask():
+			break
+	_release()
 	_check(_op.can_ask(), "у креста можно спросить")
+	await _frames(40)
+	# Остановился на самой границе, камера откатилась с шага: подсказка ещё видна — ПКМ обязан сработать
+	var cam: Vector3 = _pl.eye_camera().global_position
+	var head: Vector3 = _op.man.head_point()
+	_pl.global_position += f * (float(C.OPENING.ask_range) + 0.1 - Vector2(cam.x - head.x, cam.z - head.z).length())
+	await _frames(3)
+	_check(not _op.can_ask(), "на границе подсказка уже не просится")
 	# Без экрана курсор не захватить — нажатие ПКМ отдаём туда же, куда его отдаёт HeroHands
 	_check(_pl.hands().interact_hook.call(), "ПКМ у креста — вопрос")
 	await _frames(60)
@@ -118,12 +135,6 @@ func _part_start() -> void:
 	_check(seen.has(C.LAST_WORDS), "последние слова")
 	_check(_op.man.dead and not _op.can_ask() and not _pl.locked, "умер, второго вопроса нет, управление у героя")
 	_check(_gs.current_checkpoint == "camp_cross", "чекпойнт: %s" % _gs.current_checkpoint)
-
-
-func _ask_place() -> void:
-	var f: Vector3 = -_op.man.global_basis.z
-	_pl.crouch(false)
-	_pl.teleport(_op.man.global_position + f * 2.0 + Vector3.UP * 0.1, atan2(f.x, f.z), 0.35)
 
 
 ## Что должно быть, когда управление вернулось, — и после пропуска тоже.

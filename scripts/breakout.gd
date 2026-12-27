@@ -694,6 +694,7 @@ func _squeeze_phase(delta: float) -> void:
 		_roll = 0.0
 		hero_s = trail.locate(at).x
 		_smooth_speed = 5.0
+		events.grace = float(_spec.grace)
 		_lvl.hints().request("run")
 		_set_phase(Phase.TRAIL)
 
@@ -747,7 +748,10 @@ func _trail_phase(delta: float) -> void:
 func _chase_line(delta: float) -> void:
 	var s := trail.locate(_player.global_position, hero_s if phase == Phase.TRAIL else -1.0).x if phase == Phase.TRAIL \
 		else _south_s(_player.global_position)
-	var safe := _safe()
+	var grace: float = events.get("grace", 0.0)
+	if grace > 0.0:
+		events.grace = grace - delta
+	var safe := _safe() or grace > 0.0
 	_slow_t = 0.0 if safe else _slow_t + delta
 	var hold: float = events.get("lead_hold", 0.0)
 	if hold > 0.0:
