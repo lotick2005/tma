@@ -32,6 +32,25 @@ func _run() -> void:
 	quit(1 if _bad else 0)
 
 
+func _click() -> void:
+	var e := InputEventAction.new()
+	e.action = "interact"
+	e.pressed = true
+	Input.parse_input_event(e)
+	await _frames(1)
+	var u := InputEventAction.new()
+	u.action = "interact"
+	Input.parse_input_event(u)
+
+
+## Поймали: дождаться, пока очнётся.
+func _wake() -> void:
+	for i in 1800:
+		await physics_frame
+		if not _aw.busy and not _pl.locked:
+			return
+
+
 func _camp() -> void:
 	if _lvl:
 		_cs.abort()

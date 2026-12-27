@@ -1041,6 +1041,30 @@ static func _make_beam() -> Mesh:
 	return b.commit()
 
 
+## Брус поперёк щели у ворот Антонии (набор gap_barricade): от стены (−X) до скалы (+X), края утоплены в них.
+static func _gap_beam(from: Vector3, to: Vector3, thick: float, tile: int) -> Mesh:
+	var b := PB.new()
+	var bs := Basis.looking_at(to - from, Vector3.UP)
+	var n := 3
+	# Из трёх кусков: текстура не тянется на два метра
+	for i in n:
+		var c := from.lerp(to, (i + 0.5) / n)
+		b.box(c, Vector3(thick, thick * 0.8, from.distance_to(to) / n), tile, bs)
+	return b.commit()
+
+
+static func _make_gap_beam_a() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.02, 0.0), Vector3(0.99, 1.72, 0.0), 0.15, Tile.WOOD_DARK)
+
+
+static func _make_gap_beam_b() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.78, 0.0), Vector3(0.99, 1.1, 0.0), 0.14, Tile.WOOD)
+
+
+static func _make_gap_beam_c() -> Mesh:
+	return _gap_beam(Vector3(-0.99, 1.3, 0.0), Vector3(0.99, 1.42, 0.0), 0.17, Tile.WOOD_DARK)
+
+
 ## Разбитый кувшин: черепки дугами на земле.
 static func _make_shards() -> Mesh:
 	var b := PB.new()

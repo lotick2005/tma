@@ -1,7 +1,7 @@
 class_name BreakoutSaint
 extends Saint
 ## Святой прорыва (scripts/breakout.gd): сам не слышит, не смотрит и не ищет путь — место и скорость каждый кадр даёт
-## сценарий (drive). Тело, голос погони, шаги и «схватил» — обычного святого. Пока не нужен — спит (rest).
+## сценарий (drive). Тело, голос погони и шаги — обычного святого. Пока не нужен — спит (rest).
 
 var _driven := false
 ## Клип и скорость этого кадра; пусто — стоит (stand_clip).
@@ -47,20 +47,12 @@ func hush() -> void:
 	_voice("silent")
 
 
-## Схватил: дальше — обычная поимка (Awaken).
-func seize() -> void:
-	_driven = false
-	_enter(State.CATCH)
-
-
 func _on_noise(_pos: Vector3, _radius: float, _source: String, _maker: Object) -> void:
 	pass
 
 
 func _physics_process(delta: float) -> void:
-	if not _driven or state == State.CATCH:
-		if state == State.CATCH:
-			super(delta)
+	if not _driven:
 		return
 	_moving = _run_clip != ""
 	_speed = _run_speed

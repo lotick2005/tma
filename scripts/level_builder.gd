@@ -23,6 +23,9 @@ var cell := 1.0
 var layer := 1
 ## true — следующие меши «местные» (см. выше).
 var local := false
+## Свой размер куска, м (0 — по виду пакета). На один меш движок светит не больше восьми огней, остальные молча пропадают:
+## где огней много (тропа прорыва, лагерь), куски мельче.
+var chunk := 0.0
 ## Дальше этого расстояния местные куски не рисуются, м.
 var detail_range := 45.0
 ## Созданные местные MeshInstance3D: им уровень меняет дальность при смене света.
@@ -66,7 +69,7 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 	if SceneLog.enabled:
 		SceneLog.add(mesh, xform)
 	var center := xform * mesh.get_aabb().get_center()
-	var size := LOCAL_CHUNK if local else CHUNK
+	var size := chunk if chunk > 0.0 else (LOCAL_CHUNK if local else CHUNK)
 	var cx := floori(center.x / size)
 	var cz := floori(center.z / size)
 	# Меш из нескольких поверхностей (модель с несколькими материалами): каждая — в пакет своего материала
@@ -74,7 +77,7 @@ func add_mesh(mesh: Mesh, xform: Transform3D, mat: Material) -> void:
 		var smat: Material = mesh.surface_get_material(s) if mesh.get_surface_count() > 1 else null
 		if smat == null:
 			smat = mat
-		var key := "%d:%d:%d:%d:%d" % [smat.get_instance_id(), layer, int(local), cx, cz]
+		var key := "%d:%d:%d:%.1f:%d:%d" % [smat.get_instance_id(), layer, int(local), size, cx, cz]
 		var st: SurfaceTool = _batches.get(key)
 		if st == null:
 			st = SurfaceTool.new()

@@ -1,13 +1,12 @@
 extends SceneTree
-## Прорыв — концовка уровня 1 (этап 8, часть 1; scripts/breakout.gd).
+## Прорыв — концовка уровня 1 (этап 8; scripts/breakout.gd): катсцена из глаз героя, игрок ничего не делает.
 ## Запуск: <godot> --headless --path . --fixed-fps 60 -s tools/tests/breakout_check.gd
-##  1. конец у ворот в полной игре: после креста управление вернулось, чекпойнт breakout, погоня идёт;
-##  2. бот бежит: растаскивает завал, протискивается, проходит всю тропу и не пойман;
-##  3. бот стоит у завала — пойман, очнулся у breakout, завал и святые на местах, погоня снова, сцена с крестом — нет;
-##     две поимки подряд — святые выходят с форой;
-##  4. бот встал на тропе — пойман (или накрыло обвалом); после этого концовка проходится;
-##  5. сборка itch (Breakout.force = 0): тропы нет, после креста — «Конец демо».
-## ONLY=run|stand|trail|itch — одна часть. Итог — «ПРОРЫВ: ошибок N» (должно быть 0).
+##  1. у ворот в полной игре: после креста сцена начинается сама, управление не возвращается;
+##  2. сцена доходит до конца без единого нажатия: завал разобран, все события, святые не бегут друг в друге, никто
+##     нигде не застрял, вещи завала лежат на площади, а не в стене; в конце — чернота;
+##  3. пауза посреди сцены её не ломает; «К воротам» — сцена с начала; пропуск (зажать E) — сразу чернота;
+##  4. сборка itch (Breakout.force = 0): тропы нет, после креста — «Конец демо».
+## ONLY=gates|run|skip|itch — одна часть. Итог — «ПРОРЫВ: ошибок N» (должно быть 0).
 
 const D := preload("res://data/level_1_western_street.gd")
 
@@ -18,8 +17,7 @@ var _gs
 var _aw
 var _bad := 0
 var _ended := false
-## Бот стоит, пока true (кадры: остановился за мостками и обернулся).
-var _halt := false
+var _free_frames := 0
 
 
 func _initialize() -> void:
@@ -72,23 +70,12 @@ func _release() -> void:
 		_press(a, false)
 
 
-func _click() -> void:
-	var e := InputEventAction.new()
-	e.action = "interact"
-	e.pressed = true
-	Input.parse_input_event(e)
-	await _frames(1)
-	var u := InputEventAction.new()
-	u.action = "interact"
-	Input.parse_input_event(u)
-
-
 func _look(at: Vector3) -> void:
 	var a: Vector2 = _pl.look_at_angles(at)
 	_pl.set_look(a.x, a.y * 0.3)
 
 
-## Подойти к воротам и дождаться погони (или «Конец демо»).
+## Подойти к воротам: начинается концовка.
 func _to_gates() -> void:
 	_lvl.debug_to_gate()
 	await _frames(20)
@@ -101,77 +88,42 @@ func _to_gates() -> void:
 	_release()
 
 
-func _wait_run(limit := 2400) -> bool:
-	for i in limit:
-		await physics_frame
-		if _bo.phase == _bo.Phase.RUN and not _pl.locked:
-			return true
-	return false
-
-
-## Бот бежит: к завалу, три рывка, тропа. stop_at — встать на тропе на этой отметке (м). Возвращает итог.
-func _sprint(stop_at := INF, log := false) -> String:
+## Сразу сцена прорыва, без креста (кадры, быстрые проверки).
+func _start_scene() -> void:
 	_ended = false
-	var id: int = _bo.catches
+	_lvl.debug_to_gate()
+	_lvl._finished = true
+	_pl.teleport(_lvl._gate_point + Vector3(0.6, 0.1, 5.0), 0.0, 0.5)
+	await _frames(10)
+	await _bo.prewarm()
+	_bo.begin()
+
+
+## Дождаться конца сцены; сколько секунд шла (−1 — не кончилась за limit с).
+func _watch_scene(limit := 60.0) -> float:
 	var t := 0.0
-	var last := -1
-	var near := INF
-	while t < 90.0:
+	while not _ended:
+		if t > limit:
+			return -1.0
 		await physics_frame
 		t += 1.0 / 60.0
-		if _ended:
-			_release()
-			return "конец"
-		if _bo.catches > id or _aw.busy:
-			_release()
-			return "пойман"
-		var gap: Vector3 = _lvl._gap_at
-		if _bo.phase == _bo.Phase.RUN:
-			var to := gap - (_pl.global_position as Vector3)
-			_look(gap + Vector3.UP)
-			_press("run", true)
-			_press("move_forward", not _bo._near_gap() and not _pl.pinned)
-			if _bo._near_gap() and not _bo._busy_pull:
-				await _click()
-			if to.length() < 1.0 and not _bo._near_gap() and _bo.pulls < 3 and not _pl.pinned:
-				_press("move_forward", false)
-		elif _bo.phase == _bo.Phase.TRAIL:
-			var s: float = _bo.hero_s
-			if s >= stop_at or _halt:
-				_release()
-				continue
-			var side := 0.0
-			if _bo._faller_t >= 0.0 and s < _bo._faller_s + 1.0:
-				side = -signf(_bo._faller_side) * 1.0
-			# Дёрнули из расселины — голова не его
-			if not _pl.pinned:
-				_look(_bo.trail.point(s + 2.4, side) + Vector3.UP * 1.5)
-			_press("run", true)
-			_press("move_forward", true)
-			var gap_now := INF
-			for i in 3:
-				if _bo.chasers[i].visible and not _bo._broken:
-					gap_now = minf(gap_now, s - float(_bo.chaser_s[i]))
-			near = minf(near, gap_now)
-			var every := 0.2 if OS.has_environment("VERBOSE") else 5.0
-			if log and int((s if every > 1.0 else t) / every) != last:
-				last = int((s if every > 1.0 else t) / every)
-				if every < 1.0:
-					for c in _pl.get_slide_collision_count():
-						var k = _pl.get_slide_collision(c)
-						print("        hit %s %s n %s" % [k.get_collider().get_path(), k.get_position(), k.get_normal()])
-					print("      %s v %.1f lock %s pin %s drive %s hold %.2f slow %.2f" % [_pl.global_position, _pl.velocity.length(), _pl.locked, _pl.pinned, _pl.drive, _bo._hold, _bo._slow_t])
-				print("    s %5.1f  t %5.1f  сзади %5.1f %5.1f %5.1f м  y %.2f" % [s, t, s - _bo.chaser_s[0], s - _bo.chaser_s[1], s - _bo.chaser_s[2], _pl.global_position.y])
-	_release()
-	return "время вышло (фаза %d, s %.1f, рывков %d, герой %s)" % [_bo.phase, _bo.hero_s, _bo.pulls, _pl.global_position]
+		if not _pl.locked and _bo.phase != _bo.Phase.IDLE:
+			_free_frames += 1
+	return t
 
 
-func _wake() -> void:
-	for i in 1500:
-		await physics_frame
-		if not _aw.busy and not _pl.locked:
-			break
-	await _frames(3)
+## Снять черноту и загрузку уровня 2: дальше — следующая часть проверки.
+func _clean() -> void:
+	await _frames(40)
+	var black: Node = get_first_node_in_group("travel_black")
+	if black:
+		black.remove_from_group("travel_black")
+		black.queue_free()
+	if current_scene:
+		current_scene.queue_free()
+		current_scene = null
+	paused = false
+	AudioServer.set_bus_mute(0, false)
 
 
 func _run() -> void:
@@ -179,81 +131,92 @@ func _run() -> void:
 	_gs = root.get_node("/root/GameState")
 	_aw = root.get_node("/root/Awaken")
 	var only := OS.get_environment("ONLY")
-	if only != "itch":
-		await _full(only)
+	if only in ["", "gates"]:
+		await _gates()
+	if only in ["", "run"]:
+		await _through()
+	if only in ["", "skip"]:
+		await _skipping()
 	if only in ["", "itch"]:
 		await _itch()
 	print("ПРОРЫВ: ошибок %d" % _bad)
 	quit(1 if _bad else 0)
 
 
-func _full(only: String) -> void:
+func _gates() -> void:
+	print("── 1. Ворота: крест, тишина, сцена началась сама")
 	await _load(1)
-	print("── 1. Ворота: крест, тишина, погоня")
 	await _to_gates()
 	_check(_lvl._finished, "концовка у ворот началась")
-	var ok := await _wait_run()
-	_check(ok, "управление вернулось")
-	_check(_gs.current_checkpoint == "breakout", "чекпойнт: %s" % _gs.current_checkpoint)
-	var start: Vector3 = _bo.chasers[0].global_position
-	print("    герой %s, до щели %.1f м, до святых %.1f м" % [_pl.global_position, _pl.global_position.distance_to(_lvl._gap_at), _pl.global_position.distance_to(start)])
-	if only in ["", "run"]:
-		print("── 2. Бот бежит")
-		var stamina: float = _pl.stamina
-		var res := await _sprint(INF, true)
-		_check(res == "конец", "добежал до конца тропы: %s" % res)
-		_check(_pl.stamina >= stamina - 0.01, "выносливость не тратится: %.2f → %.2f" % [stamina, _pl.stamina])
-		_check(_bo.events.has("quake") and _bo.events.has("hands") and _bo.events.has("faller") and _bo.events.has("bridge") and _bo.events.has("collapse"),
-			"пять событий: %s" % [_bo.events.keys()])
-		_check(_bo._broken and not _bo.chasers[0].visible, "мостки сломались под первым, он упал")
-		_check(_bo.chasers[1].visible and _bo.chasers[2].visible, "двое стоят у края")
-		if only == "run":
-			return
-		await _frames(120)
-		var black: Node = get_first_node_in_group("travel_black")
-		_check(black != null, "чернота на экране")
-		if black:
-			black.queue_free()
-		paused = false
-		AudioServer.set_bus_mute(0, false)
-		await _load(1)
-		await _to_gates()
-		await _wait_run()
-	if only in ["", "stand"]:
-		print("── 3. Бот стоит у ворот")
-		var cross := [0]
-		_lvl.child_entered_tree.connect(func(n: Node) -> void: if n.name == "DemoEnd": cross[0] += 1)
-		for k in 2:
-			var t := 0
-			while _bo.catches == k and t < 2400:
-				await physics_frame
-				t += 1
-			_check(_bo.catches == k + 1, "пойман через %.1f с" % (t / 60.0))
-			await _wake()
-			_check(_pl.global_position.distance_to(_gs.checkpoint_position) < 0.6, "очнулся у breakout")
-			_check(_bo.phase == _bo.Phase.RUN and _bo.pulls == 0, "погоня снова, завал цел")
-			_check((_bo.chasers[0].global_position as Vector3).distance_to(start) < 6.0 or not _bo.chasers[0].visible, "святые на старте")
-		_check(_bo._wait > 2.0, "фора после двух поимок: %.1f с" % _bo._wait)
-		_check(cross[0] == 0, "сцена с крестом не повторялась")
-	if only in ["", "trail"]:
-		for stop: float in [10.0, 33.0, 60.0]:
-			print("── 4. Бот встал на тропе, s = %.0f" % stop)
-			var res := await _sprint(stop)
-			_check(res == "пойман", "итог: %s" % res)
-			await _wake()
-			_check(_bo.phase == _bo.Phase.RUN, "концовка снова запущена")
-		var last := await _sprint()
-		_check(last == "конец", "после поимок тропа проходится: %s" % last)
-		await _frames(60)
-		var black: Node = get_first_node_in_group("travel_black")
-		if black:
-			black.queue_free()
-		paused = false
-		AudioServer.set_bus_mute(0, false)
+	for i in 2400:
+		await physics_frame
+		if _bo.phase != _bo.Phase.IDLE:
+			break
+	_check(_bo.phase == _bo.Phase.TURN, "после креста — прорыв")
+	await _frames(30)
+	_check(_pl.locked and root.get_node("/root/Cutscenes").playing, "управление у сценария, полосы на экране")
+
+
+func _through() -> void:
+	print("── 2. Сцена идёт сама, без нажатий")
+	await _load(1)
+	_free_frames = 0
+	var order := []
+	_bo.phase_changed.connect(func(p: int) -> void: order.append(p))
+	var gap: Vector3 = _lvl._gap_at
+	await _start_scene()
+	var t := await _watch_scene()
+	var P = _bo.Phase
+	_check(t > 0.0 and t < 50.0, "дошла до конца за %.1f с" % t)
+	_check(order == [P.TURN, P.GAP, P.SQUEEZE, P.TRAIL, P.END], "части по порядку: %s" % [order])
+	_check(_free_frames == 0, "управление не возвращалось: %d кадров" % _free_frames)
+	for e: String in ["shoulder", "quake", "hands", "faller", "bridge", "collapse"]:
+		_check(_bo.events.has(e), "событие: %s" % e)
+	_check(_bo.closest > 0.85, "святые друг в друге не бегут: ближе всего %.2f м" % _bo.closest)
+	_check(_bo.stuck == 0, "герой нигде не упёрся: %d" % _bo.stuck)
+	_check(_bo._broken and not _bo.chasers[0].visible, "мостки сломались под первым, он упал")
+	_check(_bo.chasers[1].visible and _bo.chasers[2].visible, "двое стоят у края")
+	var inside := []
+	for n: MeshInstance3D in _bo._home:
+		var ab: AABB = n.global_transform * n.mesh.get_aabb()
+		var wall := ab.position.z < gap.z + 0.55 and ab.position.x < gap.x - 0.98
+		var rock := ab.end.x > gap.x + 1.05
+		if wall or rock or ab.position.y < gap.y - 0.08:
+			inside.append("%s %s" % [n.get_meta("kind", "?"), ab])
+	_check(inside.is_empty(), "вещи завала не в стенах: %s" % [inside])
+	_check(get_first_node_in_group("travel_black") != null, "чернота на экране")
+	await _clean()
+
+
+func _skipping() -> void:
+	print("── 3. Пауза, «К воротам», пропуск")
+	await _load(1)
+	await _start_scene()
+	await _frames(500)
+	var s: float = _bo.hero_s
+	var at: Vector3 = _pl.global_position
+	paused = true
+	for i in 90:
+		await process_frame
+	_check(_pl.global_position.distance_to(at) < 0.02, "на паузе сцена стоит")
+	paused = false
+	await _frames(120)
+	_check(_pl.global_position.distance_to(at) > 0.2, "после паузы идёт дальше")
+	root.get_node("/root/Cutscenes").abort()
+	await _frames(4)
+	await _start_scene()
+	await _frames(200)
+	_check(_bo.phase == _bo.Phase.TURN and not _bo._home.keys().any(func(n: Node3D) -> bool: return not n.transform.is_equal_approx(_bo._home[n])),
+		"«К воротам» — с начала, завал цел")
+	root.get_node("/root/Cutscenes").skip()
+	await _frames(6)
+	_check(_ended, "пропуск — сцена кончилась сразу")
+	_check(get_first_node_in_group("travel_black") != null, "пропуск — чернота на экране")
+	await _clean()
 
 
 func _itch() -> void:
-	print("── 5. Сборка itch: прежний финал")
+	print("── 4. Сборка itch: прежний финал")
 	await _load(0)
 	_check(_bo == null, "прорыва нет")
 	_check(_lvl._trail == null, "тропы дальше ступеней нет")

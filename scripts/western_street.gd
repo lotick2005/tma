@@ -810,9 +810,7 @@ func _set_checkpoint(id: String, at: Vector3, yaw: float, held_at_entry: Array =
 	GameState.checkpoint_yaw = yaw
 	GameState.has_checkpoint = true
 	_take_snapshot(held_at_entry)
-	# В прорыве голову как раз дёрнуло назад: вспышка закрыла бы улицу
-	if id != "breakout":
-		_flash_checkpoint()
+	_flash_checkpoint()
 
 
 func _control_busy() -> bool:
@@ -898,8 +896,6 @@ func _respawn() -> void:
 		if sn != _first_saint:
 			sn.reset()
 	_place_first_saint()
-	if _breakout:
-		_breakout.on_respawn()
 
 
 ## Первый святой: герой ближе trigger_radius к устью переулка и видит его (в поле зрения, не за стеной) — катсцена.

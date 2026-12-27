@@ -191,6 +191,9 @@ var _chest_yaw := INF
 var _chest_mean := Vector3.INF
 ## Жест левой: {at, t, node (картинка вещи), from (где лежала), lamp}.
 var _reach := {}
+## Катсцена из глаз героя (прорыв): кисти ведёт сценарий, поверх всего остального. "Left" / "Right" →
+## {at — запястье, dir — куда пальцы, palm — куда ладонь (всё в мире), w — вес 0…1, curl — сгиб пальцев, °}.
+var script_hands := {}
 var _rung := Vector3.INF
 var _rung_w := 0.0
 ## Повороты костей рук прошлого кадра (в осях скелета) — для _finish.
@@ -327,7 +330,7 @@ func _process(delta: float) -> void:
 	_hold = move_toward(_hold, _hold_target, delta / 0.25)
 	_struggle = move_toward(_struggle, _struggle_target, delta / 0.2)
 	_struggle_t += delta
-	_pull = lerpf(_pull, _wall_pull(), 1.0 - exp(-10.0 * delta))
+	_pull = lerpf(_pull, _wall_pull() if script_hands.is_empty() else 0.0, 1.0 - exp(-10.0 * delta))
 	var running := _player != null and _player.move_mode == Player.MoveMode.RUN
 	_run = lerpf(_run, 1.0 if running else 0.0, 1.0 - exp(-5.0 * delta))
 	var given: bool = _reach.get("lamp", false)
@@ -551,6 +554,8 @@ func _apply(delta: float) -> void:
 	# Пальцы — своя поза, не из анимации (в ходьбе и беге не шевелятся): правая — у светильника, левая — у предмета
 	_curl("Right", lerpf(free_curl, finger_curl, raise))
 	_curl("Left", lerpf(free_curl, left_curl_neck if _hold_grip == "neck" else left_curl_palm, _hold))
+	for side: String in script_hands:
+		_script_hand(side, script_hands[side], to_skel, body_basis)
 
 	# Бросок: кости руки — из анимации (кадр ведёт HeroHands)
 	if throw_w > 0.001:
@@ -661,6 +666,18 @@ func _reach_hand(delta: float, to_skel: Transform3D, body_basis: Basis) -> void:
 	var wrist := sh + dir * clampf(to.length() - 0.1, 0.2, arm * 0.97)
 	var palm := (body_basis * Vector3(0.6, -0.8, 0.0) + Vector3.UP * 0.2).normalized()
 	_solve_arm("Left", Transform3D(_frame(dir, palm) * _left_geo.inverse(), wrist), body_basis * Vector3(-0.8, -1.0, 0.35), false, w)
+
+
+## Кисть по сценарию катсцены.
+func _script_hand(side: String, h: Dictionary, to_skel: Transform3D, body_basis: Basis) -> void:
+	var w: float = h.w
+	if w <= 0.001:
+		return
+	var geo := _left_geo if side == "Left" else _hand_geo
+	var basis_to := _frame(to_skel.basis * (h.dir as Vector3), to_skel.basis * (h.palm as Vector3)) * geo.inverse()
+	var pole := body_basis * Vector3(-0.8 if side == "Left" else 0.8, -0.9, 0.35)
+	_solve_arm(side, Transform3D(basis_to, to_skel * (h.at as Vector3)), pole, false, w)
+	_curl(side, lerpf(free_curl, h.get("curl", 45.0), w))
 
 
 ## Последний проход: кисти — снаружи корпуса и не в стене, суставы не прыгают за кадр.
