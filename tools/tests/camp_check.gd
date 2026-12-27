@@ -102,6 +102,10 @@ func _part_start() -> void:
 	down.pressed = true
 	Input.parse_input_event(down)
 	await _frames(4)
+	# Отпустить: иначе S («назад») остаётся зажатой, и в следующих частях бот пятится
+	var up := down.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
 	_check(_op._list.selected == 1, "S — следующий вопрос")
 	await _click()
 	var seen := {}
