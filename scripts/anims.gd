@@ -11,6 +11,9 @@ const DIR := "res://animations/"
 ## Имя → [тип, скорость записи м/с (0 — на месте)]. Тип: loop — цикл на месте, once — разово
 ## (смещение в кости Root, root motion), pose — один кадр.
 const LIST := {
+	"saint_run": ["loop", 5.6],
+	"edge_stand": ["loop", 0.0],
+	"bridge_fall": ["once", 0.0],
 	"idle": ["loop", 0.0], "idle_old": ["loop", 0.0], "idle_sway": ["loop", 0.0], "idle_sway_2": ["loop", 0.0],
 	"idle_defeated": ["loop", 0.0],
 	"walk": ["loop", 1.66], "walk_slow": ["loop", 0.53], "walk_calm": ["loop", 0.92], "walk_sad": ["loop", 0.76],
