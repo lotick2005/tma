@@ -10,7 +10,7 @@ extends Node
 ##     напевы святых, треск огня (fire_crackle_far), удары молотка по одному (hammer_far, паузы HAMMER_PAUSE), крик
 ##     (scream_pain), стоны (groan_pain); над краем скалы — отсвет огня (glow), на последних CROSS_TIME с на его фоне
 ##     медленно поднимается тёмный силуэт креста, без деталей, балка скрипит под нагрузкой (wood_strain);
-##  3. чернота и тишина (Master без звука, игра на паузе);
+##  3. (сборка itch; в полной игре после креста — прорыв, scripts/breakout.gd) чернота и тишина (Master без звука, игра на паузе);
 ##  4. название, «Конец демо», через паузу — «В главное меню (ПКМ)»: GameState.to_main_menu() — забег заново, главное меню.
 ## Узел работает и на паузе (PROCESS_MODE_ALWAYS), таймеры — тоже.
 
@@ -78,6 +78,8 @@ var _glow: MeshInstance3D
 var _view_point := Vector3.ZERO
 var _boxes: Array[AABB] = []
 var _gap := Vector3.INF
+## Полная игра: после креста — прорыв; null (сборка itch) — чернота и титр.
+var _breakout: Breakout
 
 
 func _ready() -> void:
@@ -87,8 +89,9 @@ func _ready() -> void:
 ## gate — середина створок у земли (со стороны героя), behind — откуда звук за скалой; boxes — коробки скалы,
 ## здания и башен Антонии и стены у ворот (край скалы на фоне неба).
 func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: Array, boxes: Array[AABB] = [],
-		gap := Vector3.INF) -> void:
+		gap := Vector3.INF, breakout: Breakout = null) -> void:
 	_level = level
+	_breakout = breakout
 	_gap = gap
 	_boxes = boxes
 	_player = player
@@ -103,6 +106,8 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	_build_screen()
 	# 1. Смотрит на створки, дёргает: заперто — створка гремит, засов лязгает в скобе
 	await _turn_to(_gate + Vector3.UP * 1.3, 0.7)
+	if _breakout:
+		_breakout.prewarm()
 	for i in GATE_TUGS:
 		AudioManager.play_3d("gate_rattle", _gate + Vector3.UP * 1.2)
 		# Засов бьёт в скобу вслед за рывком: створка подалась — и встала
@@ -140,7 +145,33 @@ func run(level: Node3D, player: Player, gate: Vector3, behind: Vector3, saints: 
 	var ct := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	ct.tween_property(_cross, "global_position", _cross_to, CROSS_TIME)
 	await _wait(CROSS_TIME + CROSS_HOLD)
-	_blackout()
+	if _breakout:
+		_hand_over()
+	else:
+		_blackout()
+
+
+## Полная игра (этап 8): пение за скалой обрывается на полуслове, SILENCE с тишины — и дальше ведёт прорыв (Breakout).
+func _hand_over() -> void:
+	_hammer_on = false
+	for em in _emitters:
+		if is_instance_valid(em):
+			em.queue_free()
+	_emitters.clear()
+	AudioManager.stop_one_shots()
+	AudioManager.duck_ambience(-30.0, 0.15)
+	var tw := create_tween()
+	tw.tween_method(func(a: float) -> void: _set_glow(a), GLOW_ALPHA, 0.0, 1.2)
+	await _wait(Breakout.D.BREAKOUT.silence)
+	AudioManager.duck_ambience(0.0, 6.0)
+	_cross.queue_free()
+	_glow.queue_free()
+	_layer.queue_free()
+	_player.eye_camera().set_cull_mask_value(FORTRESS_LAYER, true)
+	for cts in get_tree().get_nodes_in_group("click_to_start"):
+		cts.blocked = false
+	_breakout.begin()
+	queue_free()
 
 
 ## Удары молотка по одному, крик после SCREAM_AFTER-го, потом стоны — пока идёт пауза.
@@ -257,7 +288,7 @@ func _set_glow(a: float) -> void:
 
 
 ## Мягкое пятно 32×32: ярче в середине, к краям в ноль.
-func _glow_texture() -> ImageTexture:
+static func _glow_texture() -> ImageTexture:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
 	for y in 32:
 		for x in 32:

@@ -120,6 +120,11 @@ var carrying := false
 var carry_speed := 0.6
 ## Только шагом (полировка демо 12: балки сгоревшего дома) — бег не включается
 var walk_only := false
+## Прорыв (scripts/breakout.gd): бег не тратит выносливость; pinned — с места не сойти, но смотреть можно (растаскивает
+## завал, схватили); drive — ведёт сценарий: скорость в мире, м/с (управление при этом отнято).
+var free_run := false
+var pinned := false
+var drive := Vector3.ZERO
 ## Приставные лестницы: [{foot (точка у стены, низ), n (от стены наружу), top (верх стены — край крыши, Y)}].
 var ladders: Array = []
 ## Лестница, на которой герой сейчас ({} — не на лестнице): ступни встают на её перекладины (HeroLegs).
@@ -208,7 +213,8 @@ func _physics_process(delta: float) -> void:
 	if not crouch_toggle and not locked and not carrying:
 		_set_crouched(Input.is_action_pressed("crouch"))
 
-	var input := Vector2.ZERO if locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var led := drive.length_squared() > 0.0001
+	var input := Vector2.ZERO if locked or pinned or led else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var has_input := input.length_squared() > 0.01
 	var covering := _cover_want or eye_cover > 0.5
 	var wants_run := has_input and Input.is_action_pressed("run") and not carrying and not walk_only and not covering
@@ -216,7 +222,9 @@ func _physics_process(delta: float) -> void:
 		_set_crouched(false)
 	var running := wants_run and not _crouched and not _exhausted
 
-	if running:
+	if running and free_run:
+		pass
+	elif running:
 		stamina = maxf(0.0, stamina - delta)
 		if stamina <= 0.0:
 			_exhausted = true
@@ -231,7 +239,7 @@ func _physics_process(delta: float) -> void:
 	if covering:
 		speed = minf(speed, crouch_speed)
 	var dir := transform.basis * Vector3(input.x, 0.0, input.y)
-	var target := dir * speed
+	var target := drive if led else dir * speed
 	var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2(target.x, target.z), acceleration * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.y
@@ -239,7 +247,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_try_step(from, Vector3(target.x, 0.0, target.z) * delta)
 
-	var moving := has_input and horizontal.length() > 0.1
+	if led:
+		running = drive.length() > (walk_speed + run_speed) * 0.5
+	var moving := (has_input or led) and horizontal.length() > 0.1
 	var mode := MoveMode.STAND
 	if _crouched:
 		mode = MoveMode.CROUCH

@@ -18,7 +18,10 @@ const ATLAS_ROWS := 8
 
 ## Свойства предметов (коллизия, огоньки, модель, на что ставить…) — реестр data/props.gd (PROPS).
 const P := preload("res://data/props.gd")
+## Предметы лагеря (уровень 2): этот реестр дополняет основной, когда файл есть; до того — простые формы CampStubs.
+const CAMP_PATH := "res://data/props_camp.gd"
 
+static var _registry := {}
 static var _wind: ShaderMaterial
 static var _material: ShaderMaterial
 static var _meshes := {}
@@ -36,7 +39,7 @@ static func material() -> ShaderMaterial:
 ## Меш из нескольких поверхностей (модель с несколькими материалами, ниша со светильником-моделью) несёт материалы
 ## сам — тогда null (без material_override).
 static func material_for(kind: String) -> ShaderMaterial:
-	var inf: Dictionary = P.PROPS.get(kind, {})
+	var inf := info(kind)
 	if mesh(kind).get_surface_count() > 1:
 		return null
 	return base_material(kind)
@@ -44,7 +47,7 @@ static func material_for(kind: String) -> ShaderMaterial:
 
 ## Материал вида без учёта поверхностей меша.
 static func base_material(kind: String) -> ShaderMaterial:
-	var inf: Dictionary = P.PROPS.get(kind, {})
+	var inf := info(kind)
 	if inf.has("model"):
 		return CharacterModel.material(inf.model)
 	match inf.get("mat", ""):
@@ -88,6 +91,8 @@ static func mesh(kind: String) -> Mesh:
 		var maker := "_make_" + kind
 		if _static_has(maker):
 			m = Callable(PropLibrary, maker).call()
+		elif CampStubs.has(kind) and not info(kind).has("model"):
+			m = CampStubs.mesh(kind)
 		else:
 			var inf := info(kind)
 			assert(inf.has("model"), "PropLibrary: нет меша для «%s»" % kind)
@@ -95,6 +100,8 @@ static func mesh(kind: String) -> Mesh:
 			# model_at — сдвиг модели (полка гончара — задней стороной к стене, z = 0)
 			var mb := Basis(Vector3.UP, deg_to_rad(float(inf.get("model_yaw", 0.0)))).scaled(Vector3.ONE * float(inf.get("model_scale", 1.0)))
 			m = _model(inf.model, Transform3D(mb, inf.get("model_at", Vector3.ZERO)))
+		if info(kind).get("fell", false):
+			m = _lay_down(m)
 		if info(kind).get("upright_only", false) and info(kind).get("settle", false):
 			push_error("PropLibrary: «%s» — upright_only и settle вместе нельзя (только стоя)" % kind)
 		if rests(kind):
@@ -108,6 +115,17 @@ static func mesh(kind: String) -> Mesh:
 					m.surface_set_material(s, base_material(kind))
 		_meshes[kind] = m
 	return _meshes[kind]
+
+
+## Меш нарисован стоя, а в игре лежит (реестр: "fell" — поваленная сигна): лицом (−Z) вверх, верхушкой к +Z.
+static func _lay_down(m: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var st := SurfaceTool.new()
+		st.append_from(m, s, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO))
+		st.commit(out)
+		out.surface_set_material(s, m.surface_get_material(s))
+	return out
 
 
 ## Верх мебели под точкой (lx, lz) в координатах предмета: самый высокий видимый треугольник не выше hint + 0,15 м
@@ -163,15 +181,26 @@ static func kind_of(m: Mesh) -> String:
 
 
 static func info(kind: String) -> Dictionary:
-	return P.PROPS.get(kind, {})
+	return registry().get(kind, {})
 
 
 static func has(kind: String) -> bool:
-	return P.PROPS.has(kind)
+	return registry().has(kind)
 
 
 static func kinds() -> Array:
-	return P.PROPS.keys()
+	return registry().keys()
+
+
+## Весь реестр: data/props.gd и поверх него — строки data/props_camp.gd (поля модели заменяют, остальные остаются).
+static func registry() -> Dictionary:
+	if _registry.is_empty():
+		_registry = P.PROPS.duplicate()
+		if ResourceLoader.exists(CAMP_PATH):
+			var camp: Dictionary = (load(CAMP_PATH) as Script).get_script_constant_map().get("PROPS", {})
+			for kind: String in camp:
+				_registry[kind] = (P.PROPS.get(kind, {}) as Dictionary).merged(camp[kind], true)
+	return _registry
 
 
 # ─── Предметы-модели ─────────────────────────────────────────────────────────

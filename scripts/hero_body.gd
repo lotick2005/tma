@@ -56,6 +56,8 @@ signal foot_down
 
 ## Общая сила качания камеры (ползунок «Качание камеры»): 0 — стоит ровно, 1 — как задумано.
 @export_range(0.0, 2.0) var camera_sway := 1.0
+## Толчок камеры сценарием (прорыв, scripts/breakout.gd): наклон, поворот и крен поверх взгляда, рад.
+var camera_kick := Vector3.ZERO
 ## Какая доля хода таза доходит до глаз: шагом и в приседе, на бегу; при броске гасится почти вся.
 @export var sway_walk := 0.3
 @export var sway_run := 0.75
@@ -627,7 +629,7 @@ func _run_camera(delta: float) -> Vector3:
 	if not Cutscenes.playing:
 		# Плюс наклон выглядывания (Q / E, Player.lean)
 		_player.eye_camera().rotation = Vector3(-_nod, 0.0, _turn_roll - sway * deg_to_rad(run_bob_roll)
-			- _player.lean * deg_to_rad(_player.lean_roll))
+			- _player.lean * deg_to_rad(_player.lean_roll)) + camera_kick
 	return off
 
 

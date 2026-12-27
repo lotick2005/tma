@@ -324,7 +324,8 @@ func _sleep(t: float) -> void:
 	var gen := _gen
 	while left > 0.0 and not skipping and gen == _gen:
 		await get_tree().process_frame
-		left -= get_process_delta_time()
+		if not get_tree().paused:
+			left -= get_process_delta_time()
 
 
 ## Твин 0 → 1 за time: f(k) каждый кадр. При пропуске доходит до конца сразу.
@@ -649,7 +650,8 @@ func _shot(s: Dictionary) -> void:
 	var t := 0.0
 	while t < time and not skipping and id == _shot_id and (not alive.is_valid() or alive.call()):
 		await get_tree().process_frame
-		t += get_process_delta_time()
+		if not get_tree().paused:
+			t += get_process_delta_time()
 		if id != _shot_id:
 			break
 		if track or push > 0.0:
