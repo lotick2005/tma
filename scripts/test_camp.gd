@@ -40,6 +40,7 @@ func _ready() -> void:
 		var k := 1.46 if kind == "tent_command" else 1.0
 		views[kind] = [tent.position + Vector3(1.95, 1.52, -4.4)*k, tent.position + Vector3.UP*0.83*k]
 	views.fire = views.tent
+	_actors()
 	_show_view()
 	if "--qa" in OS.get_cmdline_user_args():
 		await get_tree().physics_frame
@@ -47,6 +48,22 @@ func _ready() -> void:
 		for key in views:
 			index = views.keys().find(key)
 			_show_view()
+			if actors.has(key):
+				var actor: CharacterModel = actors[key]
+				actor.anim.play(key)
+				actor.anim.seek(actors_time[key], true)
+				actor.anim.pause()
+				var sk := actor.skeleton
+				if key.begins_with("crucified"):
+					for side in ["Left", "Right"]:
+						assert(absf(sk.get_bone_global_pose(sk.find_bone(side + "Hand")).origin.y - 2.45) < 0.01)
+						assert(absf(sk.get_bone_global_pose(sk.find_bone(side + "Foot")).origin.y - 0.85) < 0.01)
+				if key == "hammer_feet":
+					var hand := sk.get_bone_global_pose(sk.find_bone("RightHand"))
+					var hit := hand * (_grip_basis * Vector3(0,0.208,0.085))
+					print("impact ", hit)
+					assert(hit.distance_to(Vector3(-0.045,0.85,0.45)) < 0.02)
+				print(key," ",actor.anim.current_animation_length," ",sk.get_bone_global_pose(sk.find_bone("RightHand")).origin," ",sk.get_bone_global_pose(sk.find_bone("LeftFoot")).origin)
 			if key == "fire":
 				first.ignite()
 				await get_tree().create_timer(1.8).timeout
@@ -69,6 +86,9 @@ func _check_entry() -> void:
 func _show_view() -> void:
 	var view: Array = views.values()[index]
 	camera.look_at_from_position(view[0], view[1])
+	var key: String = views.keys()[index]
+	if actors.has(key):
+		actors[key].play(key, 0.0, 1.0, true)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -78,3 +98,44 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_show_view()
 		if event.keycode == KEY_F:
 			first.ignite()
+
+
+var _grip_basis := Basis(Vector3.BACK, Vector3.LEFT, Vector3.DOWN).inverse()
+var actors := {}
+var actors_time := {
+	"crucified": 0.0, "crucified_scream": 0.23, "crucified_speak": 1.5, "crucified_die": 4.93,
+	"hammer_feet": 0.9, "hold_feet": 1.3, "drag_body": 0.26, "drop_and_rise": 0.6,
+}
+
+
+func _prop(kind: String, parent: Node3D, at: Vector3) -> Node3D:
+	var model := load("res://models/prop_%s.glb" % kind) as PackedScene
+	var prop := model.instantiate() as Node3D
+	parent.add_child(prop)
+	prop.position = at
+	return prop
+
+
+func _actors() -> void:
+	for key: String in actors_time:
+		var actor := CharacterModel.new()
+		var cross := key.begins_with("crucified")
+		actor.model = "centurion_camp" if cross else "saint_a"
+		actor.rotation.y = PI
+		actor.position = Vector3(actors.size()*6, 0, 14)
+		add_child(actor)
+		actor.play(key, 0)
+		actors[key] = actor
+		if cross:
+			_prop("cross", self, actor.position)
+		if key == "hammer_feet":
+			var grip := BoneAttachment3D.new()
+			actor.skeleton.add_child(grip)
+			grip.bone_name = "RightHand"
+			var hammer := _prop("hammer", grip, Vector3.ZERO)
+			hammer.basis = _grip_basis
+			hammer.position = hammer.basis * Vector3(0,-0.113,0)
+			_prop("nail", self, actor.position + Vector3(-0.045,0.85,0.59)).rotation.x = -PI/2
+		var eye := Vector3(1.43,1.79,3.4) if cross else Vector3(-1.78,1.13,1.68)
+		var aim := Vector3(0,1.55,0) if cross else Vector3(0,0.71,0.17)
+		views[key] = [actor.position + eye, actor.position + aim]

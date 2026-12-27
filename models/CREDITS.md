@@ -109,3 +109,4 @@
 «Часть анимаций — Universal Animation Library, Quaternius (quaternius.com) — CC0»
 
 - prop_tent, prop_tent_closed, prop_tent_fallen, prop_tent_command — собственные модели и текстуры, Blender, tools/models/camp.py.
+- prop_cross, prop_hammer, prop_nail — собственные модели, tools/models/camp_cross.py. centurion_camp — повторный импорт centurion с Mixamo BoneMap, авторство исходной модели без изменений. Клипы лагеря — собственные движения, tools/models/camp_motion.py.
