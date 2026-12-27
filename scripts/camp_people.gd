@@ -114,6 +114,13 @@ func _start_drag() -> void:
 	dragger.start_drag(_load, PI - float(_load.get_meta("head_yaw")), _points(d.path), d.speed)
 
 
+## Дальше far метров святых не рисовать: их всё равно закрыл туман. Те, что у ворот, — тени на белом свету, видны дальше.
+func set_range(far: float) -> void:
+	for sn in saints:
+		for n in sn.find_children("*", "GeometryInstance3D", true, false):
+			(n as GeometryInstance3D).visibility_range_end = maxf(far, 27.0) if sn in crowd else far
+
+
 func chased() -> bool:
 	return saints.any(func(sn: Saint) -> bool: return sn.state == Saint.State.CHASE)
 

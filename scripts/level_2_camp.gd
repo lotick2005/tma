@@ -67,8 +67,8 @@ func _ready() -> void:
 	# Вещи и нутро домов дальше тумана не рисуются (стены, крыши и палатки — всегда: их видно на фоне неба)
 	_b.detail_range = D.FOG_HILL.y
 	_b.inner_local = true
-	# Огней в лагере много, а на один меш движок светит не больше восьми: куски мельче обычного
-	_b.chunk = 9.0
+	# Огней в лагере много, а на один меш движок светит не больше шестнадцати: куски мельче обычного
+	_b.chunk = 12.0
 	_c = CampBuilder.new(_b, _m)
 	_build_ground()
 	_build_fort()
@@ -100,6 +100,7 @@ func _ready() -> void:
 	add_child(opening)
 	opening.setup(self, _player)
 	people.spawn()
+	people.set_range(D.FOG_HILL.y + 1.0)
 	use = CampUse.new()
 	use.name = "Use"
 	add_child(use)
@@ -716,6 +717,8 @@ func _set_fog(k: float) -> void:
 	# Полкуска запаса: дальность считается от середины куска
 	if absf(far + 6.0 - _b.detail_range) > 1.0 or k in [0.0, 1.0]:
 		_b.set_detail_range(far + 6.0)
+		if people:
+			people.set_range(far + 1.0)
 
 
 ## Идёт по воде — круги.
